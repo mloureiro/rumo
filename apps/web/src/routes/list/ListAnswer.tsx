@@ -22,7 +22,7 @@ import { replyDraftName } from '../task/compose.js';
 import { ErrorLine } from '../task/ErrorLine.js';
 import { PullRequestMark } from '../task/Attachments.js';
 import { showQuestionCard } from '../task/question-card.js';
-import { initialPicks, type Choice, type Question } from '../task/question-model.js';
+import { initialPicks, questionLead, type Choice, type Question } from '../task/question-model.js';
 import { QUESTION_HINT, QuestionCards, UnreadableQuestion } from '../task/QuestionCards.js';
 import {
   attemptCommand,
@@ -207,8 +207,10 @@ function Panel(props: ListAnswerProps & { readonly data: TaskData }): ReactNode 
       ({ note }) => note.author === 'agent' && note.kind === 'comment',
     );
     const asked = question?.questions?.map((entry) => entry.question) ?? [];
-    const said = loaded.thread.find(({ note }) => note.id === question?.noteId)?.body?.trim() ?? '';
-    const lead = said === '' || [...asked, asked.join(' ')].includes(said) ? null : said;
+    const lead = questionLead(
+      loaded.thread.find(({ note }) => note.id === question?.noteId)?.body ?? null,
+      question?.questions ?? [],
+    );
     const message =
       last === undefined ? null : (
         <ListMessage key={last.note.id} entry={last} now={now} asked={asked} />

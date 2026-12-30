@@ -148,6 +148,7 @@ function ToastNotice(props: { readonly toast: Toast; readonly hub: ToastHub }): 
 
 const MODAL_DIALOG = "[role='dialog'][aria-modal='true']";
 const LIST_PANEL = '.rumo-list-answer';
+const TASK_ERROR = '.rumo-task-page .rumo-task-error';
 
 const boxOf = (element: Element): Box => {
   const { left, top, right, bottom } = element.getBoundingClientRect();
@@ -211,6 +212,15 @@ function placeStack(stack: HTMLElement, message: string): readonly Box[] {
     stack.style.setProperty('--rumo-toast-under', `${below}px`);
     stack.setAttribute('data-slot', slot);
     return errors;
+  }
+  const taskErrors = document.querySelector(MODAL_DIALOG) === null ? shownBoxes(TASK_ERROR) : [];
+  if (taskErrors.length > 0) {
+    stack.style.setProperty(
+      '--rumo-toast-under',
+      `${Math.max(...taskErrors.map((error) => error.bottom))}px`,
+    );
+    stack.setAttribute('data-slot', 'under-error');
+    return taskErrors;
   }
   const lines = linesSaying(message, stack);
   const slot = chooseSlot({

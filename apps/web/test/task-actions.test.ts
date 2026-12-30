@@ -2,6 +2,7 @@ import {
   answerClientTaskRoute,
   applyPolishClientTaskRoute,
   dismissQuestionClientTaskRoute,
+  doneClientTaskRoute,
   editClientTaskRoute,
   forkClientTaskRoute,
   getClientTaskRoute,
@@ -1152,6 +1153,24 @@ describe('actions per status', () => {
     expect(world.moves[0]).toMatchObject({ status: 'todo', startInput: expect.any(String) });
   });
 
+  it.each([
+    ['Move to Todo', 'backlog', 'The task could not be moved.'],
+    ['Mark done', 'needs-me', 'Nothing was changed.'],
+  ] as const)(
+    '[web-513] a refused %s says that the task is running',
+    async (name, status, lead) => {
+      await world.seed({ id: ID, title: 'Taken', status });
+      world.refusedMoves = 'The task changed.';
+      world.failCommand = doneClientTaskRoute.path;
+      const { user } = openTask();
+      await user.click(await panelButton(name));
+
+      const sentence = `${lead} It is running: wait until it reports back.`;
+      await waitFor(() => expect(errorLine()).toHaveTextContent(sentence));
+      expect(toastOf()).toHaveTextContent(sentence);
+    },
+  );
+
   it('[web-513] Try again after a refused Discard and then a refused Start starts and does not discard', async () => {
     await seedProposal();
     world.failCommand = setClosedClientTaskRoute.path;
@@ -1162,7 +1181,7 @@ describe('actions per status', () => {
     world.failCommand = null;
     world.refusedMoves = 'The task changed.';
     await startFromDialog(user);
-    await waitFor(() => expect(errorLine()).toHaveTextContent('Nothing was changed.'));
+    await waitFor(() => expect(errorLine()).toHaveTextContent('The task could not be moved.'));
     const again = await screen.findByRole('button', { name: 'Try again' });
     world.refusedMoves = null;
     await user.click(again);
@@ -1703,6 +1722,30 @@ describe('questions', () => {
     expect(within(thread).getAllByText(/A warm colour/)).toHaveLength(1);
     expect(within(thread).queryByText(/Which colour should the badge use\?/)).toBeInTheDocument();
     expect(within(await form()).getByText(/A warm colour/)).toBeInTheDocument();
+  });
+
+  it('[web-669] puts what the agent said before its questions above their cards', async () => {
+    await world.seed({
+      id: ID,
+      title: 'Asking',
+      status: 'needs-me',
+      overrides: { openQuestion: true },
+    });
+    await world.seedNotes(ID, [
+      {
+        id: 'q1',
+        author: 'agent',
+        kind: 'question',
+        body: 'Two decisions on the badge.',
+        questions: [COLOUR, SCOPE],
+      },
+    ]);
+    openTask();
+    const cards = await form();
+
+    const thread = screen.getByRole('region', { name: 'Thread' });
+    const said = within(thread).getByText('Two decisions on the badge.');
+    expect(said.compareDocumentPosition(cards)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   it('[web-055] keeps Submit answer disabled and names the question without an answer', async () => {

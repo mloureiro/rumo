@@ -1,7 +1,8 @@
 import { Fragment, type CSSProperties, type ReactNode } from 'react';
 
 import { FormFailure, useFailure, type Failure } from '../../components/index.js';
-import { Eye, GitMerge, GitPullRequest, LockSimple, Prohibit, X } from '../../components/icons.js';
+import { Eye, GitMerge, GitPullRequest, LockSimple, X } from '../../components/icons.js';
+import { PullRequestClosed } from '../../components/PullRequestClosed.js';
 import type { TaskActions } from './task-data.js';
 import { UNREADABLE_PR, type TaskPr, type TaskWatch } from './task-model.js';
 
@@ -10,7 +11,7 @@ const ICON = 'var(--rumo-icon-md)';
 const PR_LOOKS = {
   open: { label: 'Open', icon: GitPullRequest, color: 'var(--rumo-pr-open)' },
   merged: { label: 'Merged', icon: GitMerge, color: 'var(--rumo-pr-merged)' },
-  closed: { label: 'Closed', icon: Prohibit, color: 'var(--rumo-pr-closed)' },
+  closed: { label: 'Closed', icon: null, color: 'var(--rumo-pr-closed)' },
 } as const;
 
 const lookOf = (pr: TaskPr) => (pr.state === null ? null : PR_LOOKS[pr.state]);
@@ -20,14 +21,18 @@ export function PullRequestMark(props: { readonly pr: TaskPr }): ReactNode {
   const look = lookOf(pr);
   const unreadable = pr.url === null && pr.label === UNREADABLE_PR;
   const Glyph = unreadable ? LockSimple : (look?.icon ?? GitPullRequest);
+  const shared = {
+    size: ICON,
+    'aria-hidden': true,
+    style: { color: (unreadable ? undefined : look?.color) ?? 'var(--rumo-text-muted)' },
+  };
   return (
     <>
-      <Glyph
-        size={ICON}
-        weight="bold"
-        aria-hidden="true"
-        style={{ color: (unreadable ? undefined : look?.color) ?? 'var(--rumo-text-muted)' }}
-      />
+      {pr.state === 'closed' && !unreadable ? (
+        <PullRequestClosed {...shared} />
+      ) : (
+        <Glyph weight="bold" {...shared} />
+      )}
       {pr.url === null ? (
         <span className="rumo-task-pr-link" data-unreadable={unreadable ? '' : undefined}>
           {pr.label}

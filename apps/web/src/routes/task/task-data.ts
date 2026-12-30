@@ -41,6 +41,7 @@ import {
   parseLinkRules,
   useFailure,
   useLoadError,
+  WHEN_RUNNING,
   type LinkRule,
   type OwnReasons,
 } from '../../components/index.js';
@@ -185,6 +186,7 @@ export async function attemptCommand(
 }
 
 const NOTHING_CHANGED = 'Nothing was changed.';
+const NOT_MOVED = 'The task could not be moved.';
 const UNANSWERED: readonly FailureKind[] = ['connection', 'unavailable'];
 const LOAD_FAILED = 'Could not load the task.';
 const LOAD_UNREADABLE: OwnReasons = { unreadable: LOAD_FAILED };
@@ -381,6 +383,7 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
   const command = (
     call: (client: ServerClient) => Promise<unknown>,
     lead = NOTHING_CHANGED,
+    own?: OwnReasons,
   ): Promise<boolean> => {
     panelFailure.clear();
     setAgain(null);
@@ -393,7 +396,7 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
         () => true,
         (error: unknown) => {
           panelFailure.report(
-            failureSentence(lead, error),
+            failureSentence(lead, error, own),
             !UNANSWERED.includes(failureKindOf(error)),
           );
           return false;
@@ -511,23 +514,41 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
         }),
       ),
     takeBack: () => command((client) => callRoute(client, takeBackClientTaskRoute, { id })),
-    done: () => command((client) => callRoute(client, doneClientTaskRoute, { id })),
-    rerun: () => command((client) => callRoute(client, rerunClientTaskRoute, { id })),
+    done: () =>
+      command(
+        (client) => callRoute(client, doneClientTaskRoute, { id }),
+        NOTHING_CHANGED,
+        WHEN_RUNNING,
+      ),
+    rerun: () =>
+      command(
+        (client) => callRoute(client, rerunClientTaskRoute, { id }),
+        NOTHING_CHANGED,
+        WHEN_RUNNING,
+      ),
     setClosed: (closed) =>
-      command((client) => callRoute(client, setClosedClientTaskRoute, { id, closed })),
+      command(
+        (client) => callRoute(client, setClosedClientTaskRoute, { id, closed }),
+        NOTHING_CHANGED,
+        WHEN_RUNNING,
+      ),
     move: (status, startText) =>
-      command(async (client) => {
-        const shape = taskOf().promptShape;
-        const startInput =
-          startText === undefined || shape === null
-            ? undefined
-            : await sealPromptAsUser(keys, id, shape, startText);
-        return callRoute(client, moveClientTaskRoute, {
-          id,
-          status,
-          ...(startInput === undefined ? {} : { startInput }),
-        });
-      }),
+      command(
+        async (client) => {
+          const shape = taskOf().promptShape;
+          const startInput =
+            startText === undefined || shape === null
+              ? undefined
+              : await sealPromptAsUser(keys, id, shape, startText);
+          return callRoute(client, moveClientTaskRoute, {
+            id,
+            status,
+            ...(startInput === undefined ? {} : { startInput }),
+          });
+        },
+        NOT_MOVED,
+        WHEN_RUNNING,
+      ),
     startAnyway: (startText) =>
       command(async (client) => {
         const shape = taskOf().promptShape;
