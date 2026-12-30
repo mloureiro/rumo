@@ -321,7 +321,7 @@ describe('client routes: keys, passkeys, machines, feeds, documents, account, pr
     expect(parse(list.response, { machines: row, onlineWithinSeconds: 270 }).success).toBe(true);
   });
 
-  it('[contract-032] machines/list takes withStoppedWorkers and then answers who is stopped and why', () => {
+  it('[contract-034] machines/list takes withStoppedWorkers and then answers who is stopped and why', () => {
     const list = route('client.machines.list');
     const stopped = { name: 'laptop', reason: 'keychain', since: '2026-12-29T12:48:02.000Z' };
     expect(FEATURES).toContain('stopped-workers');

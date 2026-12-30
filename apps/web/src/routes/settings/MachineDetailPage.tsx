@@ -139,7 +139,6 @@ function StatusBlock(props: {
   const marks = useSaveMarks();
   const { word, since } = presenceWord(present, now);
   const phone = usePhone();
-  const compact = phone && !revoked;
   const windows = currentWindows(usage?.windows ?? [], now);
   const lines = usage !== undefined && usage.windows.length === 0 ? usage.lines : [];
   return (
@@ -151,45 +150,28 @@ function StatusBlock(props: {
         <h2 id="rumo-machine-status">Status</h2>
       </div>
       <dl className="rumo-machine-facts-grid" data-phone={phone ? '' : undefined}>
-        {compact ? (
+        {word === null && since === null ? null : (
           <>
-            <dt>{since === null ? 'Added' : present.stopped ? 'Stopped' : 'Last seen'}</dt>
+            <dt>{word === null ? 'Presence' : <PresenceWord word={word} />}</dt>
+            <dd>{since ?? (revoked ? 'No CLI reported yet' : 'It has not checked in yet')}</dd>
+          </>
+        )}
+        {revoked ? null : (
+          <>
+            <dt>
+              <CliState status={machine.clientStatus} />
+            </dt>
             <dd>
-              {since === null
-                ? addedOn(machine.createdAt)
-                : since.replace(/^(Last seen|Stopped) /, '')}
+              <span>
+                {machine.clientVersion === null
+                  ? 'No CLI reported yet'
+                  : `Version ${machine.clientVersion}`}
+              </span>
             </dd>
           </>
-        ) : (
-          <>
-            {word === null && since === null ? null : (
-              <>
-                <dt>{word === null ? 'Presence' : <PresenceWord word={word} />}</dt>
-                <dd>{since ?? (revoked ? 'No CLI reported yet' : 'It has not checked in yet')}</dd>
-              </>
-            )}
-            {revoked ? null : (
-              <>
-                <dt>
-                  <CliState status={machine.clientStatus} />
-                </dt>
-                <dd>
-                  <span>
-                    {machine.clientVersion === null
-                      ? 'No CLI reported yet'
-                      : `Version ${machine.clientVersion}`}
-                  </span>
-                </dd>
-              </>
-            )}
-          </>
         )}
-        {compact ? null : (
-          <>
-            <dt>Added</dt>
-            <dd>{addedOn(machine.createdAt)}</dd>
-          </>
-        )}
+        <dt>Added</dt>
+        <dd>{addedOn(machine.createdAt)}</dd>
         {windows.length + lines.length === 0 ? null : (
           <>
             <dt>Usage</dt>
@@ -332,7 +314,6 @@ export function MachineDetailPage(): ReactNode {
   const now = useNow();
   const [reissuing, setReissuing] = useState(false);
   const inApp = useServers().transportContext.bridge !== null;
-  const phone = usePhone();
   const present = [...(presence.machines ?? []), ...presence.revoked].find(
     (entry) => entry.machine.name === name,
   );
@@ -384,7 +365,6 @@ export function MachineDetailPage(): ReactNode {
       titleEnd={
         <>
           {word === null ? null : <PresenceWord word={word} />}
-          {phone && !revoked ? <CliState status={status} /> : null}
           <RevokedTag machine={present.machine} />
         </>
       }

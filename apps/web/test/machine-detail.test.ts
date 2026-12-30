@@ -622,15 +622,16 @@ describe('the machine page on the middle tier', () => {
 });
 
 describe('the machine page on a phone', () => {
-  it('[web-118] shows both badges under the header, only the last seen and grant in Status, and the feed actions as buttons', async () => {
+  it('[web-118] shows the same facts in Status as a wide screen, says the CLI once, and keeps the feed actions as buttons', async () => {
     media.phone = true;
     const { user } = render('/settings/machines/mac-mini');
 
     const status = within(await screen.findByRole('region', { name: 'Status' }));
-    expect(await status.findByText('1 min ago')).toBeInTheDocument();
-    expect(status.queryByText('CLI')).not.toBeInTheDocument();
-    expect(status.queryByText('Added')).not.toBeInTheDocument();
-    expect(screen.getByText('CLI current')).toBeInTheDocument();
+    expect(await status.findByText('Last seen 1 min ago')).toBeInTheDocument();
+    expect(status.getByText('CLI current')).toBeInTheDocument();
+    expect(status.getByText('Version 0.4.2')).toBeInTheDocument();
+    expect(status.getByText('Added')).toBeInTheDocument();
+    expect(screen.getAllByText('CLI current')).toHaveLength(1);
     expect(screen.getByText('Read-only here:', { exact: false })).toBeInTheDocument();
 
     const row = within((await screen.findByText('github-issues')).closest('li') as HTMLElement);

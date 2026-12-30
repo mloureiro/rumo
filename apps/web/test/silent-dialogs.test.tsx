@@ -22,6 +22,7 @@ import { advance, silentServer } from './silent-server.js';
 import { chooseTaskMenuItem } from './task-menu.js';
 import { DIRECTORY_DOCS, DIRECTORY_REPO, SESSION } from './task-world.js';
 import { openTwoServers } from './two-servers.js';
+import { UpdatesWorld, updateState } from './updates-world.js';
 
 const EPIC_LAUNCH = '55555555-5555-4555-8555-555555555551';
 const DIRECTORY_NOTES = '99999999-9999-4999-8999-999999999991';
@@ -684,6 +685,33 @@ const ROWS: readonly Row[] = [
       const dialog = await dialogNamed('Revoke Old phone?');
       return {
         button: buttonIn(dialog, 'Revoke device'),
+        stays: () => expect(dialog).toBeInTheDocument(),
+      };
+    },
+  },
+  {
+    name: 'Update now',
+    label: 'Update now',
+    covers: ['routes/settings/UpdatesPanel.tsx'],
+    arrive: async () => {
+      const updates = new UpdatesWorld();
+      updates.update = updateState({ latest: { server: '0.0.2', web: null } });
+      await updates.seed({ id: 'task-a', title: 'Running', status: 'running' });
+      const server = silentServer({ check: updates.check, fetch: updates.fetch });
+      vi.stubGlobal('fetch', updates.fetch);
+      const { user } = renderApp({
+        path: '/settings/updates',
+        check: server.check,
+        clock: frozenClock,
+      });
+      return { user, server, fetch: updates.fetch };
+    },
+    fill: async (user) => {
+      await screen.findByRole('link', { name: 'Running' });
+      await user.click(screen.getByRole('button', { name: 'Update now' }));
+      const dialog = await dialogNamed('Update now?');
+      return {
+        button: buttonIn(dialog, 'Update now'),
         stays: () => expect(dialog).toBeInTheDocument(),
       };
     },

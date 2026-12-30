@@ -9,6 +9,7 @@ export const featuresServed = (config: ApiConfig): Feature[] =>
     if (feature === 'schedules') return config.scheduling;
     if (feature === 'feeds') return config.feeds;
     if (feature === 'stopped-workers') return config.control !== null;
+    if (feature === 'server-update') return config.updates !== null;
     if (feature === 'request-signature' || feature === 'pairing') return config.requestSignature;
     return true;
   });

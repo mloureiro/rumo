@@ -10,6 +10,7 @@ import {
   FormFailure,
   LoadFailed,
   LoadingShape,
+  Notice,
   failureSentence,
   useFailure,
 } from '../../components/index.js';
@@ -213,6 +214,8 @@ export function ProjectDirectoriesSection(props: {
   const loading = data.offered && directories === undefined && !data.failed;
   const noMachine = machines.length === 0;
   const canAdd = !props.archived && data.offered && !loading && !noMachine && offered.length > 0;
+  const empty = !data.failed && directories?.length === 0;
+  const unusable = empty && !props.archived;
   const showNote =
     !props.archived &&
     data.offered &&
@@ -333,9 +336,14 @@ export function ProjectDirectoriesSection(props: {
         <LoadFailed onRetry={data.retry}>{PROJECT_DIRECTORIES_FAILED}</LoadFailed>
       ) : null}
       {loading ? <LoadingShape shape="rows" /> : null}
-      {!data.failed && directories?.length === 0 ? (
+      {unusable ? (
+        <Notice tone="danger">
+          <div className="rumo-notice-title">{noDirectoryYet(props.project)}</div>
+        </Notice>
+      ) : null}
+      {empty && props.archived ? (
         <div className="rumo-settings-empty">
-          <p>{noDirectoryYet(props.project)}</p>
+          <p>No directory.</p>
         </div>
       ) : null}
       {directories !== undefined && directories.length > 0 ? (
@@ -375,6 +383,11 @@ export function ProjectDirectoriesSection(props: {
         <p className="rumo-settings-note">
           Every folder your machines declared is in {props.project}. To add another, declare it on
           its machine: {DECLARE_HOW}
+        </p>
+      ) : null}
+      {unusable && canAdd ? (
+        <p className="rumo-settings-note">
+          To add another folder, declare it on its machine: {DECLARE_HOW}
         </p>
       ) : null}
       <MoveDirectoryConfirm

@@ -21,6 +21,7 @@ const moduleEnabled = (route: AnyRoute, config: ApiConfig): boolean => {
   if (route.module === 'scheduling') return config.scheduling;
   if (route.module === 'feeds') return config.feeds;
   if (route.module === 'request-signature') return config.requestSignature;
+  if (route.module === 'updates') return config.updates !== null;
   return true;
 };
 

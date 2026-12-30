@@ -153,7 +153,7 @@ export function SignInPage(props: SignInPageProps): ReactNode {
     viaHandoff ? () => void startHandoff() : () => void own();
 
   const filled = (primary: boolean): 'filled' | 'default' =>
-    primary && !signingUp && handoff === null ? 'filled' : 'default';
+    primary && !signingUp ? 'filled' : 'default';
   const passkey =
     offered?.passkeys === true && (sameOrigin || viaHandoff) ? (
       <>
@@ -181,38 +181,9 @@ export function SignInPage(props: SignInPageProps): ReactNode {
         {signedOut ? <Text>Your session ended. Sign in to continue.</Text> : null}
         {intro}
         {error === null ? null : <Notice tone="danger">{error}</Notice>}
-        {config.isError ? <Text c="dimmed">The sign-in methods could not be loaded.</Text> : null}
-        <div className="rumo-gate-methods">
-          {passkeyPrimary ? null : passkey}
-          {offered?.oidc != null && (sameOrigin || viaHandoff) ? (
-            <Button
-              variant="default"
-              leftSection={<MethodIcon as={ShieldCheck} />}
-              onClick={methodAction(() => startRedirect(authOidcStartRoute))}
-            >
-              {offered.oidc.label}
-            </Button>
-          ) : null}
-          {offered?.saml != null && (sameOrigin || viaHandoff) ? (
-            <Button
-              variant="default"
-              leftSection={<MethodIcon as={ShieldCheck} />}
-              onClick={methodAction(() => startRedirect(authSamlStartRoute))}
-            >
-              {offered.saml.label}
-            </Button>
-          ) : null}
-          {allowHandoff ? (
-            <Button
-              variant={filled(!passkeyPrimary)}
-              leftSection={<MethodIcon as={ArrowSquareOut} />}
-              onClick={() => void startHandoff()}
-            >
-              {HANDOFF_LABEL}
-            </Button>
-          ) : null}
-          {passkeyPrimary ? passkey : null}
-        </div>
+        {config.isError && handoff === null ? (
+          <Text c="dimmed">The sign-in methods could not be loaded.</Text>
+        ) : null}
         {handoff !== null && channel !== null ? (
           <HandoffWaiting
             server={server}
@@ -225,25 +196,59 @@ export function SignInPage(props: SignInPageProps): ReactNode {
               setFailure(message);
             }}
           />
-        ) : null}
-        {offered?.signup === true && offered.passkeys && sameOrigin && client !== null ? (
-          signingUp ? (
-            <SignUpForm
-              client={client}
-              serverId={server.id}
-              requestSignature={requestSignature}
-              onSignedIn={() => session.signedIn(server.id)}
-            />
-          ) : (
-            <Button
-              variant="subtle"
-              leftSection={<MethodIcon as={UserPlus} />}
-              onClick={() => setSigningUp(true)}
-            >
-              Create account
-            </Button>
-          )
-        ) : null}
+        ) : (
+          <>
+            <div className="rumo-gate-methods">
+              {passkeyPrimary ? null : passkey}
+              {offered?.oidc != null && (sameOrigin || viaHandoff) ? (
+                <Button
+                  variant="default"
+                  leftSection={<MethodIcon as={ShieldCheck} />}
+                  onClick={methodAction(() => startRedirect(authOidcStartRoute))}
+                >
+                  {offered.oidc.label}
+                </Button>
+              ) : null}
+              {offered?.saml != null && (sameOrigin || viaHandoff) ? (
+                <Button
+                  variant="default"
+                  leftSection={<MethodIcon as={ShieldCheck} />}
+                  onClick={methodAction(() => startRedirect(authSamlStartRoute))}
+                >
+                  {offered.saml.label}
+                </Button>
+              ) : null}
+              {allowHandoff ? (
+                <Button
+                  variant={filled(!passkeyPrimary)}
+                  leftSection={<MethodIcon as={ArrowSquareOut} />}
+                  onClick={() => void startHandoff()}
+                >
+                  {HANDOFF_LABEL}
+                </Button>
+              ) : null}
+              {passkeyPrimary ? passkey : null}
+            </div>
+            {offered?.signup === true && offered.passkeys && sameOrigin && client !== null ? (
+              signingUp ? (
+                <SignUpForm
+                  client={client}
+                  serverId={server.id}
+                  requestSignature={requestSignature}
+                  onSignedIn={() => session.signedIn(server.id)}
+                />
+              ) : (
+                <Button
+                  variant="subtle"
+                  leftSection={<MethodIcon as={UserPlus} />}
+                  onClick={() => setSigningUp(true)}
+                >
+                  Create account
+                </Button>
+              )
+            ) : null}
+          </>
+        )}
       </Stack>
     </GateCard>
   );

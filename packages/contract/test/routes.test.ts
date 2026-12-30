@@ -46,6 +46,9 @@ const objectIssues = (schema: z.core.$ZodType, path: string, seen: Set<unknown>)
 
 const CREATES_ITS_OWN_ID: readonly string[] = ['client.projects.create'];
 
+// Read from a server app that can be newer than this contract.
+const ANSWER_MAY_GROW = /^client\.update\./;
+
 describe('route table', () => {
   it('[contract-003] route names are unique', () => {
     const names = routes.map((route) => route.name);
@@ -74,6 +77,7 @@ describe('route table', () => {
   it('[contract-003] every request and response schema is strict', () => {
     for (const route of routes) {
       expect(objectIssues(route.request, `${route.name}.request`, new Set())).toEqual([]);
+      if (ANSWER_MAY_GROW.test(route.name)) continue;
       expect(objectIssues(route.response, `${route.name}.response`, new Set())).toEqual([]);
     }
   });

@@ -176,7 +176,7 @@ fn waiting_for_keychain() -> Stop {
 }
 
 #[test]
-fn server_app_207_the_report_carries_the_reason_and_since_and_never_the_detail() {
+fn server_app_208_the_report_carries_the_reason_and_since_and_never_the_detail() {
     let fake = serve(Box::new(|_| Some((200, r#"{"ok":true}"#.into()))));
     let (mut reporter, _) = reporter(&fake);
 
@@ -195,7 +195,7 @@ fn server_app_207_the_report_carries_the_reason_and_since_and_never_the_detail()
 }
 
 #[test]
-fn server_app_208_a_report_is_sent_on_a_change_when_the_api_is_healthy_again_and_every_60_s() {
+fn server_app_209_a_report_is_sent_on_a_change_when_the_api_is_healthy_again_and_every_60_s() {
     let fake = serve(Box::new(|_| Some((200, r#"{"ok":true}"#.into()))));
     let (mut reporter, _) = reporter(&fake);
     let stop = waiting_for_keychain();
@@ -220,7 +220,7 @@ fn server_app_208_a_report_is_sent_on_a_change_when_the_api_is_healthy_again_and
 }
 
 #[test]
-fn server_app_209_an_api_without_the_command_is_logged_once_and_still_told() {
+fn server_app_210_an_api_without_the_command_is_logged_once_and_still_told() {
     let fake = serve(Box::new(|_| {
         Some((404, r#"{"error":"unknown command"}"#.into()))
     }));
@@ -238,7 +238,7 @@ fn server_app_209_an_api_without_the_command_is_logged_once_and_still_told() {
 }
 
 #[test]
-fn server_app_210_a_report_that_failed_is_tried_again_soon_and_logged_once() {
+fn server_app_211_a_report_that_failed_is_tried_again_soon_and_logged_once() {
     let fake = serve(Box::new(|_| Some((500, r#"{"error":"not yet"}"#.into()))));
     let (mut reporter, log) = reporter(&fake);
     let start = Instant::now();

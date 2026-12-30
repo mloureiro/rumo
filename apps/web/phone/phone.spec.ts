@@ -414,7 +414,7 @@ test.describe('phone journeys', () => {
       'Links',
       'Titles',
       'Agents',
-      'Versions',
+      'Updates',
     ]) {
       await index.getByRole('link', { name: new RegExp(`^${name}\\b`) }).click();
       await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();

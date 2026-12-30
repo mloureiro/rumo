@@ -913,7 +913,7 @@ describe('Settings › Account deletion', () => {
     await openSettings(user, 'Account');
     await user.click(await screen.findByRole('button', { name: 'Delete account' }));
     const dialog = within(await screen.findByRole('dialog'));
-    expect(await dialog.findByText(/0 tasks, 0 schedules/)).toBeInTheDocument();
+    expect(await dialog.findByRole('alert')).toHaveTextContent(/0 tasks, 0 schedules/);
     const confirm = dialog.getByRole('button', { name: 'Delete account' });
     expect(confirm).toBeDisabled();
 
@@ -943,14 +943,14 @@ describe('Settings › Account deletion', () => {
   });
 });
 
-describe('Settings › Versions', () => {
+describe('Settings › Updates, the versions', () => {
   it('[web-076] shows the client and server versions with their commits', async () => {
     const check = async () => ({
       state: 'up' as const,
       server: serverVersion({ server: { version: '2.3.4', commit: 'abc1234' } }),
     });
     const { user } = render(check);
-    await openSettings(user, 'Versions');
+    await openSettings(user, 'Updates');
     const table = await screen.findByRole('table', { name: 'Versions' });
     const client = within(
       within(table).getByRole('rowheader', { name: 'Browser client' }).closest('tr')!,
@@ -974,7 +974,7 @@ describe('Settings › Versions', () => {
     });
     const { user } = render(check);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
-    await openSettings(user, 'Versions');
+    await openSettings(user, 'Updates');
     const table = await screen.findByRole('table', { name: 'Versions' });
     const row = within(within(table).getByRole('rowheader', { name: 'Server' }).closest('tr')!);
     expect(row.getByText('development build (abcdef0)')).toBeInTheDocument();
@@ -992,7 +992,7 @@ describe('Settings › Versions', () => {
 
   it('[web-076] says when the server reports no commit', async () => {
     const { user } = render();
-    await openSettings(user, 'Versions');
+    await openSettings(user, 'Updates');
     const table = await screen.findByRole('table', { name: 'Versions' });
     const row = within(within(table).getByRole('rowheader', { name: 'Server' }).closest('tr')!);
     expect(row.getByText('1.0.0')).toBeInTheDocument();
@@ -1003,7 +1003,7 @@ describe('Settings › Versions', () => {
     const writeText = vi.fn(async () => undefined);
     const { user } = render();
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
-    await openSettings(user, 'Versions');
+    await openSettings(user, 'Updates');
     await user.click(await screen.findByRole('button', { name: 'Copy for a bug report' }));
     expect(await screen.findByRole('status')).toHaveTextContent('Copied.');
     expect(writeText).toHaveBeenCalledWith(

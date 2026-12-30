@@ -279,9 +279,7 @@ function DeleteDialog(props: {
             cannot be undone. Export first if you want a copy.
           </Text>
           {counts === undefined || counts === null ? null : (
-            <Text size="sm" c="dimmed">
-              {deletionSummary(counts)}
-            </Text>
+            <Notice tone="danger">{deletionSummary(counts)}</Notice>
           )}
           <TextInput
             label="Type your username"

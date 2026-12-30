@@ -327,7 +327,7 @@ test('[web-076] Copy for a bug report ends one card padding before the full-widt
   await page.setViewportSize({ width: 1280, height: 900 });
   await start(page, new PhoneWorld());
   const nav = await openSettings(page);
-  await nav.getByRole('link', { name: /^Versions\b/ }).click();
+  await nav.getByRole('link', { name: /^Updates\b/ }).click();
   const button = page.getByRole('button', { name: 'Copy for a bug report' });
   const table = page.getByRole('table', { name: 'Versions' });
   await expect(button).toBeVisible();

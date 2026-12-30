@@ -15,5 +15,6 @@ export * from './schedule.js';
 export * from './task.js';
 export * from './transcript.js';
 export * from './ui.js';
+export * from './update.js';
 export * from './user-actions.js';
 export * from './ui-machine.js';
