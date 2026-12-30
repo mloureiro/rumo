@@ -16,6 +16,7 @@ test.describe('connection check', () => {
   test('[web-006] a stopped server shows the retrying banner, keeps the cards, and the banner clears once it answers again, and New task keeps what was typed until it can send it', async ({
     page,
   }) => {
+    test.setTimeout(3 * OUTAGE_BUDGET_MS);
     const { board } = harness;
     const { user, key } = await seedAccount(board);
     const task = await createTask({ url: board.url }, user, key, {

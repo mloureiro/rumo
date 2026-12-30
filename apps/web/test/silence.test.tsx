@@ -244,6 +244,27 @@ describe('what a silent server blocks', () => {
   });
 });
 
+describe('a row opened in the List', () => {
+  it('[web-711] while its server does not answer says why, and loads at the first answer', async () => {
+    await world.seed({ id: 't3', title: 'Needs a reply', status: 'needs-me' });
+    const { user, server } = open('/list');
+    const reply = await screen.findByRole('button', { name: 'Reply' });
+    await server.fallSilent();
+
+    await user.click(reply);
+
+    const panel = await screen.findByRole('region', { name: 'Answer Needs a reply' });
+    expect(panel).toHaveTextContent('localhost is not answering. This task loads when it answers.');
+    await advance(60_000);
+    expect(within(panel).queryAllByRole('alert')).toHaveLength(0);
+    expect(panel.querySelector('.rumo-loading')).toBeNull();
+
+    await server.answerAgain();
+    expect(await within(panel).findByRole('textbox', { name: 'Reply' })).toBeInTheDocument();
+    expect(panel).not.toHaveTextContent('is not answering');
+  });
+});
+
 describe('an answer open in the List', () => {
   it('[web-665] adds no second notice while its server does not answer', async () => {
     await world.seed({ id: 't3', title: 'Needs a reply', status: 'needs-me' });

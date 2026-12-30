@@ -845,6 +845,45 @@ describe('the notice for a task answered from its row', () => {
     expect(titleLink('Pick a size')).toHaveFocus();
   });
 
+  it('[web-701] opens the next question, in view, when the recommended option was sent as it stood', async () => {
+    await world.seed({
+      id: 't5',
+      title: 'Pick a size',
+      status: 'needs-me',
+      overrides: { openQuestion: true },
+    });
+    await world.seedNotes('t5', [
+      { id: 'q5', author: 'agent', kind: 'question', body: 'Asked', questions: QUESTIONS },
+    ]);
+    const recommended = QUESTIONS.map((entry) => ({
+      ...entry,
+      options: [{ label: 'Red', recommended: true }, { label: 'Blue' }],
+    }));
+    await world.seedNotes('t1', [
+      { id: 'q1', author: 'agent', kind: 'question', body: 'Asked', questions: recommended },
+    ]);
+    const { user } = openList();
+    await open(user, 'Pick a colour');
+    const scrolled = scrolledRows();
+    const release = holdResponses(answerClientTaskRoute.path);
+    await user.click(screen.getByRole('button', { name: 'Submit answer' }));
+    await waitFor(() => expect(world.commandsTo(answerClientTaskRoute)).toHaveLength(1));
+    blur();
+
+    await poll();
+    await waitFor(() => expect(group('Todo')).toHaveAccessibleName('Todo 3'));
+    expect(screen.queryByText(/It stays here until you/)).toBeNull();
+    release();
+
+    await waitFor(() => expect(notice()).toHaveTextContent('Pick a colour moved to Todo.'));
+    expect(panels()).toEqual([panelOf('Pick a size')]);
+    expect(titleLink('Pick a size')).toHaveFocus();
+    await within(panelOf('Pick a size')).findByRole('radio', { name: /Red/ });
+    await advance(100);
+    expect(scrolled.at(-1)).toHaveClass('rumo-task-question-block');
+    expect(panelOf('Pick a size')).toContainElement(scrolled.at(-1)!);
+  });
+
   it('[web-609] says resuming for a task that resumes at the top of Todo', async () => {
     Object.assign(
       world.tasks.find((task) => task.id === 't1')!,
