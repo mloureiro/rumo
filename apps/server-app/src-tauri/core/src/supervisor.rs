@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use crate::durations::Durations;
 use crate::health;
@@ -204,6 +204,36 @@ impl Node {
         matches!(self.phase, Phase::Waiting(_))
     }
 
+    pub(crate) fn crashes(&self) -> u32 {
+        self.crashes
+    }
+
+    pub(crate) fn forget_crashes(&mut self) {
+        self.crashes = 0;
+    }
+
+    pub(crate) fn lived(&self) -> Option<Duration> {
+        match &self.phase {
+            Phase::Live(live) => Some(live.started.elapsed()),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn starts_now(&self) -> bool {
+        match self.phase {
+            Phase::Pending => true,
+            Phase::Waiting(until) => Instant::now() >= until,
+            _ => false,
+        }
+    }
+
+    // The crashes stay counted, so one more gives up again at once.
+    pub(crate) fn retry(&mut self) {
+        if self.gave_up() {
+            self.phase = Phase::Pending;
+        }
+    }
+
     fn ready(&self) -> bool {
         match &self.phase {
             Phase::Live(live) => self.spec.health_port.is_none() || live.healthy_since.is_some(),
@@ -360,6 +390,9 @@ impl Loop {
                 }) => Some(reason.clone()),
                 _ => None,
             },
+            worker_up: false,
+            worker_stop: None,
+            pair_unknown: false,
         }
     }
 }

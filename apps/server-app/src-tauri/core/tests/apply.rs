@@ -18,6 +18,7 @@ use rumo_server_core::log_file::{AppLog, LogFile};
 use rumo_server_core::login_item::Build;
 use rumo_server_core::overrides::Overrides;
 use rumo_server_core::paths::{AppPaths, Root};
+use rumo_server_core::status::Status;
 use rumo_server_core::updates::apply::{
     self, APP_MANAGEMENT, BUNDLED_UPDATER, can_go_back, launch_updater, stage_previous,
     staging_folder,
@@ -26,6 +27,8 @@ use rumo_server_core::updates::bundle;
 use rumo_server_core::updates::journal::{By, Job, Journal, Kind, Step, Swap, Verdict, When};
 use rumo_server_core::updates::launch::{Launcher, SystemLauncher};
 use rumo_server_core::updates::preferences::Preferences;
+use rumo_server_core::updates::started::Report;
+use rumo_server_core::worker_stop::{Known, Reason, stop};
 use tempfile::TempDir;
 
 const STUB: &str = env!("CARGO_BIN_EXE_stub_app");
@@ -429,6 +432,35 @@ fn server_app_137_the_worker_counts_only_when_it_ran_before() {
         }
         bed.installed_and_staged("s1", "noworker");
         bed.update(worker_ran);
+
+        bed.run_updater();
+
+        bed.wait_for_server(wanted);
+    }
+}
+
+#[test]
+fn server_app_196_a_new_version_that_waits_for_the_keychain_is_kept_and_one_that_crashes_goes_back()
+{
+    for (reason, wanted) in [(Reason::Keychain, NEW), (Reason::Crash, OLD)] {
+        let mut status = Status::initial();
+        status.worker_stop = Some(stop(
+            match reason {
+                Reason::Keychain => Known::Reading,
+                _ => Known::Process {
+                    exited: Some("worker-listen"),
+                    mark: None,
+                },
+            },
+            "2026-12-29T10:00:00.000Z",
+        ));
+        let said = Report::of(NEW, &status).stopped.expect("the reason");
+        let mut bed = Bed::new();
+        if wanted == OLD {
+            bed.report = EXPIRES;
+        }
+        bed.installed_and_staged("s1", &format!("noworker stopped={said}"));
+        bed.update(true);
 
         bed.run_updater();
 
