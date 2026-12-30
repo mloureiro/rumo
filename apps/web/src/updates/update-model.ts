@@ -203,13 +203,15 @@ export interface SwitchReason {
 
 export const APP_MANAGEMENT_ABOVE_TEXT =
   'It does not update by itself until you have done what the card above says.';
-export const TRIED_AGAIN_TEXT = 'It is tried again after the next check.';
-export const HELD_TEXT =
-  'This version is not tried again by itself. A newer version installs by itself.';
+export const triedAgainText = (version: string): string =>
+  `Version ${version} is tried again after the next check.`;
+export const heldText = (version: string): string =>
+  `Version ${version} is not tried again by itself. A newer version installs by itself.`;
 
 const APP_MANAGEMENT = 'app-management';
 
 const warning = (text: string): SwitchReason => ({ text, muted: false });
+const quiet = (text: string): SwitchReason => ({ text, muted: true });
 
 function blockedReason(
   state: UiUpdateState,
@@ -241,19 +243,17 @@ function blockedReason(
           : `Version ${version} needs you at the Mac: macOS asks for permission to read the worker's keys. Press ${button} while you are there, and choose Always Allow.`,
       );
     case 'tried':
-      return warning(
+      return quiet(
         version === null
           ? own
           : `The update to ${version} did not work, so it is not tried again by itself. A newer version installs by itself.`,
       );
     case 'cancelled':
-      return {
-        text:
-          version === null
-            ? own
-            : `You cancelled the update to ${version}. A newer version installs by itself.`,
-        muted: true,
-      };
+      return quiet(
+        version === null
+          ? own
+          : `You cancelled the update to ${version}. A newer version installs by itself.`,
+      );
     default:
       return warning(own);
   }
@@ -261,11 +261,10 @@ function blockedReason(
 
 function afterFailure(state: UiUpdateState): SwitchReason | null {
   const card = firstCard(state);
-  const failed =
-    card.kind === 'failed' && !isWeb(card.result) && !card.result.back ? card.result.to : null;
-  const version = failed ?? state.latest.server;
-  if (version !== null && state.held.includes(version)) return warning(HELD_TEXT);
-  return failed === null ? null : warning(TRIED_AGAIN_TEXT);
+  if (card.kind !== 'failed' || isWeb(card.result) || card.result.back) return null;
+  const { to } = card.result;
+  if (state.latest.server !== to) return null;
+  return quiet(state.held.includes(to) ? heldText(to) : triedAgainText(to));
 }
 
 // Why the switch does not do the update on offer, and what to do about it.

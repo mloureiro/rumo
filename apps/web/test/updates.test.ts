@@ -991,17 +991,24 @@ describe('Settings › Updates, by itself', () => {
     },
   );
 
-  it('[web-733] shows a cancelled update as a plain line, not as a warning', async () => {
-    world.update = updateState({ auto: true, latest: newer, blocked: blocked('cancelled') });
-    render();
-    expect((await under()).getByText(/^You cancelled the update/)).toBeInTheDocument();
-    expect((await under()).queryByRole('status')).not.toBeInTheDocument();
-  });
-
   const notInstalled = (over = {}) =>
     updateResult({ outcome: 'failed', reason: 'refused', ...over });
-  const AGAIN = 'It is tried again after the next check.';
-  const HELD = 'This version is not tried again by itself. A newer version installs by itself.';
+  const AGAIN = 'Version 0.0.2 is tried again after the next check.';
+  const HELD = 'Version 0.0.2 is not tried again by itself. A newer version installs by itself.';
+
+  it.each([
+    ['a cancelled update', { blocked: blocked('cancelled') }, /^You cancelled the update/, false],
+    ['a try that did not work', { blocked: blocked('tried') }, /^The update to 0\.0\.2/, false],
+    ['a version that is tried again', { result: notInstalled() }, AGAIN, false],
+    ['a version that is held', { held: ['0.0.2'], result: notInstalled() }, HELD, false],
+    ['what he has to do something about', { blocked: blocked('keychain') }, /^macOS would/, true],
+  ])('[web-733] speaks of %s under the switch', async (_name, over, text, warns) => {
+    world.update = updateState({ auto: true, latest: newer, ...over });
+    render();
+    expect((await under()).getByText(text)).toBeInTheDocument();
+    expect((await under()).queryByRole('status') !== null).toBe(warns);
+  });
+
   const ABOVE = 'It does not update by itself until you have done what the card above says.';
 
   it.each([
@@ -1030,11 +1037,16 @@ describe('Settings › Updates, by itself', () => {
     ['an update is queued', { result: notInstalled(), job: updateJob({ waitingFor: ['task-a'] }) }],
     ['a newer version than the failed one is ready', { result: notInstalled({ to: '0.0.15' }) }],
     ['going back is what failed', { result: notInstalled({ back: true }) }],
-  ])('[web-734] promises no new try when %s', async (_name, over) => {
+    [
+      'the failed version is not on offer any more',
+      { latest: { server: null, web: null }, result: notInstalled() },
+    ],
+    ['he went back from the version that is ready', { held: ['0.0.2'] }],
+  ])('[web-734] says nothing of a new try when %s', async (_name, over) => {
     world.update = updateState({ auto: true, latest: newer, ...over });
     render();
     await toggle();
-    expect((await under()).queryByText(AGAIN)).not.toBeInTheDocument();
+    expect((await under()).queryByText(/tried again/)).not.toBeInTheDocument();
   });
 
   it.each([
