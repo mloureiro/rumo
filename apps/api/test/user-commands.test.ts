@@ -211,6 +211,25 @@ describe('user-authored machine commands', () => {
     expect(unknown.status).toBe(404);
   });
 
+  it('[api-172] a granted machine that sends a reply twice with one note id writes one note', async () => {
+    const real = await startBoard();
+    try {
+      const name = uniqueName('resender');
+      const token = await issue(real, name);
+      await call(real, 'client.machines.set-grant', { name, grant: true });
+      await seedTask(real, { id: 'resent-task', status: 'needs-me' });
+      const reply = { id: 'resent-task', message: NOTE, resume: true, noteId: randomUUID() };
+      for (const attempt of ['first', 'again'])
+        expect((await call(real, 'machine.reply', reply, { token })).status, attempt).toBe(200);
+      const { notes } = (await call(real, 'machine.read-notes', { id: reply.id }, { token })).body;
+      expect(notes.filter((entry) => entry.author === 'user').map((entry) => entry.id)).toEqual([
+        reply.noteId,
+      ]);
+    } finally {
+      await real.close();
+    }
+  });
+
   it('[api-119] a granted machine on a build without the task layer gets unavailable, not a crash', async () => {
     const bare = await startBoard({ actions: unavailableUserActions });
     try {

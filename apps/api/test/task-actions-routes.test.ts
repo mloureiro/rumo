@@ -393,6 +393,27 @@ describe('task action routes on pglite', () => {
     expect(missing.statusCode).toBe(404);
   });
 
+  it('[api-172] a reply, a send and a stop sent twice over HTTP each leave one note', async () => {
+    const { id } = await startRun();
+    const sent = [
+      ['tasks/send', { id, message: note(), noteId: randomUUID() }],
+      ['tasks/reply', { id, message: note(), resume: false, noteId: randomUUID() }],
+      ['tasks/stop', { id, message: note(), noteId: randomUUID() }],
+    ] as const;
+    for (const [command, payload] of sent) {
+      expect((await client(command, payload)).statusCode, command).toBe(200);
+      expect((await client(command, payload)).statusCode, command).toBe(200);
+    }
+    const { thread } = (
+      await app.inject({ url: `/api/client/tasks/get?id=${id}`, headers: CONTRACT_HEADERS })
+    ).json();
+    expect(
+      thread
+        .filter((entry: { author: string }) => entry.author === 'user')
+        .map((entry: { id: string }) => entry.id),
+    ).toEqual(sent.map(([, payload]) => payload.noteId));
+  });
+
   it('[api-064] a note a machine adds shows in its notes and in the client thread', async () => {
     const { id } = await startRun();
     await machine('add-note', { id, ...note(), kind: 'comment' });
