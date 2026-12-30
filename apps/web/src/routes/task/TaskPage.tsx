@@ -34,6 +34,7 @@ import {
 } from './action-model.js';
 import { Composer, PinnedPanel } from './composer/index.js';
 import { QuestionCards, UnreadableQuestion } from './QuestionCards.js';
+import { questionLead } from './question-model.js';
 import { useAnswer } from './use-answer.js';
 import { attemptCommand, useTaskActions, useTaskData, type TaskData } from './task-data.js';
 import { DetailsSidebar } from './details/index.js';
@@ -318,6 +319,14 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
                     : {
                         noteId: question.noteId,
                         bare: question.questions === null,
+                        lead:
+                          question.questions === null
+                            ? null
+                            : questionLead(
+                                view.thread.find(({ note }) => note.id === question.noteId)?.body ??
+                                  null,
+                                question.questions,
+                              ),
                         card:
                           question.questions === null ? (
                             <UnreadableQuestion

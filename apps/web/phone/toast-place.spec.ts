@@ -200,6 +200,30 @@ for (const tag of ['', ' @desktop']) {
       expect(Math.abs(toast.y - (header.height + GAP))).toBeLessThanOrEqual(1);
     });
 
+    for (const width of [375, 768]) {
+      test(`[web-513] at ${width} px the toast of a refused move leaves the error line of the task in view${tag}`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width, height: 812 });
+        const world = await baseWorld();
+        await world.seed({
+          id: 'plain',
+          title: 'Rewrite the copy of the sign-in page so that it talks about passkeys',
+          status: 'backlog',
+        });
+        world.refusedMoves = 'The task changed.';
+        await start(page, world, '/tasks/plain');
+        await page.getByRole('button', { name: 'Move to Todo' }).click();
+
+        await expect(toastOf(page)).toContainText('The task could not be moved.');
+        const line = page.locator('.rumo-task-error');
+        await expect(line).toContainText('The task could not be moved.');
+        await expect
+          .poll(async () => overlap(await boxOf(toastOf(page)), await boxOf(line)))
+          .toBe(false);
+      });
+    }
+
     test(`[web-230] the task page switch keeps focus after a failed save${tag}`, async ({
       page,
     }) => {

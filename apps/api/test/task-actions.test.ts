@@ -1525,5 +1525,78 @@ describe.each(TARGETS)('task actions on $name', (target) => {
         );
       expect((await board.notesOf(id)).map((entry) => entry.id)).toHaveLength(4);
     });
+
+    it('[api-175] a wake sent again after the run parked the task anew leaves it waiting with one note', async () => {
+      const board = await newBoard();
+      const { id, run } = await sessionRun(board);
+      const caller = { machine: 'm1' };
+      const noteId = randomUUID();
+      const park = (inRun: string) =>
+        board.use((tx) =>
+          waitTask(
+            tx,
+            id,
+            { ...message(), wakeAt: new Date(Date.now() + 60 * MINUTE), check: false },
+            { ...caller, run: inRun },
+          ),
+        );
+      const wake = () => board.use((tx) => wakeTask(tx, id, message(), caller, noteId));
+      await park(run);
+      await wake();
+      await park((await board.use((tx) => claimTask(tx, id, 'm1'))).runId!);
+      expect(await unchangedBy(board, id, wake)).toMatchObject({
+        applied: true,
+        row: { status: 'waiting' },
+      });
+      expect((await board.notesOf(id)).filter((entry) => entry.id === noteId)).toHaveLength(1);
+    });
+
+    it('[api-175] a wake with a note id on a task that is not waiting is not applied and writes nothing', async () => {
+      const board = await newBoard();
+      const { id } = await board.add({ status: 'needs-me' });
+      const answer = await unchangedBy(board, id, () =>
+        board.use((tx) => wakeTask(tx, id, message(), { machine: 'm1' }, randomUUID())),
+      );
+      expect(answer.applied).toBe(false);
+    });
+
+    it('[api-175] [api-176] the id of a question or of a note of another task is a conflict for a wake and an add-note', async () => {
+      const board = await newBoard();
+      const { id, run } = await sessionRun(board);
+      const caller = { machine: 'm1' };
+      const question = await board.use((tx) =>
+        askTask(tx, id, { body: envelope(), questions: envelope() }, { ...caller, run }),
+      );
+      const other = await board.add({ status: 'needs-me' });
+      const elsewhere = randomUUID();
+      await board.use((tx) =>
+        addMachineNote(tx, other.id, { ...message(), author: 'system', noteId: elsewhere }, caller),
+      );
+      for (const noteId of [question.id, elsewhere]) {
+        const requests = [
+          () => board.use((tx) => wakeTask(tx, id, message(), caller, noteId)),
+          () =>
+            board.use((tx) =>
+              addMachineNote(tx, id, { ...message(), author: 'system', noteId }, caller),
+            ),
+        ];
+        for (const request of requests)
+          await unchangedBy(board, id, async () =>
+            expect(await refusal(request())).toBe('conflict'),
+          );
+      }
+    });
+
+    it('[api-174] the same add-note sent twice without a note id is two notes', async () => {
+      const board = await newBoard();
+      const { id } = await board.add({ status: 'needs-me' });
+      const note = { ...message(), author: 'system' } as const;
+      const add = () => board.use((tx) => addMachineNote(tx, id, note, { machine: 'm1' }));
+      await add();
+      await add();
+      expect((await board.notesOf(id)).filter((entry) => entry.author === 'system')).toHaveLength(
+        2,
+      );
+    });
   });
 });

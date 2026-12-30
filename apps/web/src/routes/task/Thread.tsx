@@ -157,29 +157,34 @@ function NoteView(props: {
           }
         />
       )}
+      {open === null || open.lead === null ? null : (
+        <p className="rumo-task-question-lead">{open.lead}</p>
+      )}
       {open?.card ?? (
-        <div className="rumo-task-bubble">
-          {entry.body === null ? (
-            <p className="rumo-task-quiet">This note could not be read.</p>
-          ) : (
-            <Markdown>{entry.body}</Markdown>
-          )}
-          {entry.questions === null ? null : <Questions source={entry.questions} />}
-          {entry.answers === null ? null : (
-            <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>
-              {answersText(entry.answers)}
-            </Text>
+        <div className="rumo-task-said">
+          <div className="rumo-task-bubble">
+            {entry.body === null ? (
+              <p className="rumo-task-quiet">This note could not be read.</p>
+            ) : (
+              <Markdown>{entry.body}</Markdown>
+            )}
+            {entry.questions === null ? null : <Questions source={entry.questions} />}
+            {entry.answers === null ? null : (
+              <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>
+                {answersText(entry.answers)}
+              </Text>
+            )}
+          </div>
+          {entry.body === null || entry.body === '' ? null : (
+            <div className="rumo-task-actions">
+              <CopyMarkdown
+                text={entry.body}
+                what={note.author === 'user' ? 'your note' : 'agent note'}
+              />
+            </div>
           )}
         </div>
       )}
-      {open === null && entry.body !== null && entry.body !== '' ? (
-        <div className="rumo-task-actions">
-          <CopyMarkdown
-            text={entry.body}
-            what={note.author === 'user' ? 'your note' : 'agent note'}
-          />
-        </div>
-      ) : null}
     </article>
   );
 }
@@ -217,6 +222,7 @@ export interface OpenQuestionCard {
   readonly noteId: string;
   readonly card: ReactNode;
   readonly bare: boolean;
+  readonly lead: string | null;
 }
 
 const isEvent = ({ note }: ThreadEntry): boolean =>

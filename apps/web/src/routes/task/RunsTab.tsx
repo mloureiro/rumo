@@ -228,7 +228,7 @@ function Items(props: {
                   {item.text}
                 </Text>
               ) : (
-                <div>
+                <div className="rumo-task-said">
                   <Markdown>{item.text}</Markdown>
                   {item.text === '' ? null : (
                     <div className="rumo-task-actions">

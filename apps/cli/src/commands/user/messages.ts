@@ -2,6 +2,7 @@ import { replyRoute, sendRoute, stopRoute } from '@rumo/contract';
 
 import { textOf } from '../../input/text.js';
 import type { Context } from '../context.js';
+import { sendOnce } from '../tasks/note-attempt.js';
 import { sealedNote } from '../tasks/notes.js';
 import { confirm, resolveTask, session, taskLink } from '../tasks/support.js';
 import { asOwner, userCommand } from './support.js';
@@ -17,13 +18,14 @@ export async function runReply(
   const s = await session(ctx);
   const id = await resolveTask(ctx, s, input);
   const message = await sealedNote(s.keys, id, 'user', 'comment', text);
+  const resume = options.resume === true;
+  const kind = resume ? 'deliver' : 'reply';
   await asOwner(s, id, () =>
-    s.command(replyRoute, { id, message, resume: options.resume === true }),
+    sendOnce(ctx, s, { kind, task: id, content: text }, (key) =>
+      s.command(replyRoute, { id, message, resume, ...key }),
+    ),
   );
-  confirm(
-    ctx,
-    `${options.resume === true ? 'replied and resumed' : 'replied on'} ${id}  ${taskLink(s, id)}`,
-  );
+  confirm(ctx, `${resume ? 'replied and resumed' : 'replied on'} ${id}  ${taskLink(s, id)}`);
 }
 
 export async function runSend(
@@ -36,7 +38,11 @@ export async function runSend(
   const s = await session(ctx);
   const id = await resolveTask(ctx, s, input);
   const message = await sealedNote(s.keys, id, 'user', 'comment', text);
-  await asOwner(s, id, () => s.command(sendRoute, { id, message }));
+  await asOwner(s, id, () =>
+    sendOnce(ctx, s, { kind: 'deliver', task: id, content: text }, (key) =>
+      s.command(sendRoute, { id, message, ...key }),
+    ),
+  );
   confirm(ctx, `sent to the agent on ${id}  ${taskLink(s, id)}`);
 }
 
@@ -49,10 +55,15 @@ export async function runStop(
   const text = words.length === 0 ? undefined : await textOf(ctx.rt, words);
   const s = await session(ctx);
   const id = await resolveTask(ctx, s, input);
-  const message =
-    text === undefined ? undefined : await sealedNote(s.keys, id, 'user', 'comment', text);
-  await asOwner(s, id, () =>
-    s.command(stopRoute, message === undefined ? { id } : { id, message }),
-  );
+  if (text === undefined) {
+    await asOwner(s, id, () => s.command(stopRoute, { id }));
+  } else {
+    const message = await sealedNote(s.keys, id, 'user', 'comment', text);
+    await asOwner(s, id, () =>
+      sendOnce(ctx, s, { kind: 'stop', task: id, content: text }, (key) =>
+        s.command(stopRoute, { id, message, ...key }),
+      ),
+    );
+  }
   confirm(ctx, `stopped ${id}  ${taskLink(s, id)}`);
 }

@@ -44,6 +44,7 @@ import {
   parseLinkRules,
   useFailure,
   useLoadError,
+  WHEN_RUNNING,
   type LinkRule,
   type OwnReasons,
 } from '../../components/index.js';
@@ -188,6 +189,10 @@ export async function attemptCommand(
   if (!done) actions.offerRetry(() => void attemptCommand(actions, call));
 }
 
+const unlessRunning =
+  (lead: string) =>
+  (error: unknown): string =>
+    failureSentence(lead, error, WHEN_RUNNING);
 const UNANSWERED: readonly FailureKind[] = ['connection', 'unavailable'];
 const LOAD_FAILED = 'Could not load the task.';
 const LOAD_UNREADABLE: OwnReasons = { unreadable: LOAD_FAILED };
@@ -533,10 +538,21 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
             ...noted(noteId),
           })),
     takeBack: () => command((client) => callRoute(client, takeBackClientTaskRoute, { id })),
-    done: () => command((client) => callRoute(client, doneClientTaskRoute, { id })),
-    rerun: () => command((client) => callRoute(client, rerunClientTaskRoute, { id })),
+    done: () =>
+      command(
+        (client) => callRoute(client, doneClientTaskRoute, { id }),
+        unlessRunning(NOTHING_CHANGED),
+      ),
+    rerun: () =>
+      command(
+        (client) => callRoute(client, rerunClientTaskRoute, { id }),
+        unlessRunning(NOTHING_CHANGED),
+      ),
     setClosed: (closed) =>
-      command((client) => callRoute(client, setClosedClientTaskRoute, { id, closed })),
+      command(
+        (client) => callRoute(client, setClosedClientTaskRoute, { id, closed }),
+        unlessRunning(NOTHING_CHANGED),
+      ),
     move: (status, startText) =>
       command(async (client) => {
         const shape = taskOf().promptShape;
@@ -549,7 +565,7 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
           status,
           ...(startInput === undefined ? {} : { startInput }),
         });
-      }),
+      }, unlessRunning('The task could not be moved.')),
     startAnyway: (startText) =>
       command(
         async (client) => {
