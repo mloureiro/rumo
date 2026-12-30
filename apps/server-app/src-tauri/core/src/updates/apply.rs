@@ -619,6 +619,9 @@ impl Updater<'_> {
     // Old copies and old apps go only once the new version has proved itself.
     fn finish(&self, mut task: Task) {
         task.job.step = Step::Returning;
+        if task.swap.back {
+            hold(&self.paths, &self.log, &task.job.from);
+        }
         let file = self.paths.update_journal();
         let mut journal = Journal::load(&file, &self.log);
         journal.installed = Some(task.job.to.clone());
@@ -632,9 +635,6 @@ impl Updater<'_> {
             return;
         }
         self.log.info(&format!("version {} is up", task.job.to));
-        if task.swap.back {
-            hold(&self.paths, &self.log, &task.job.from);
-        }
         self.backups(&task).prune_pre_update(&self.log);
         let _ = bundle::remove(&beside(&self.data_dir(&task), REPLACED));
         let kept = self.previous_of(&task.job.from);

@@ -309,3 +309,18 @@ mod on_a_mac {
         assert_eq!(left, ["0.0.5", "Someone Else.app"]);
     }
 }
+
+#[test]
+fn server_app_223_a_release_says_when_macos_would_ask_for_the_keychain_again() {
+    for (more, asks) in [
+        ("", false),
+        (r#","keychainHelper":1"#, false),
+        (r#","keychainHelper":2"#, true),
+        (r#","needsKeychain":true"#, true),
+    ] {
+        let text = format!(r#"{{"commit":"c","contract":1,"contractVersion":"1.0.0"{more}}}"#);
+        let manifest: rumo_server_core::updates::staging::Manifest =
+            serde_json::from_str(&text).unwrap();
+        assert_eq!(manifest.asks_for_the_keychain(), asks, "{more}");
+    }
+}

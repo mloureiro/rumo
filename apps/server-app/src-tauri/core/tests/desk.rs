@@ -22,6 +22,7 @@ use rumo_server_core::updates::journal::{
     By, Job, JobResult, Journal, Kind, Restart, Step, Swap, TaskState, Verdict, When,
 };
 use rumo_server_core::updates::releases::{NewerWeb, Trust};
+use rumo_server_core::updates::staging::{Manifest, Staged};
 use rumo_server_core::worker_stop::{Reason, Stop};
 use serde_json::{Value, json};
 use tempfile::TempDir;
@@ -49,6 +50,7 @@ struct Fake {
     down: AtomicBool,
     stop: Mutex<Option<Stop>>,
     newer_web: Mutex<Option<NewerWeb>>,
+    asks: AtomicBool,
 }
 
 fn page(folder: &Path, version: &str, contract: &str) {
@@ -174,7 +176,7 @@ impl Surroundings for Around {
         self.0.newest.lock().unwrap().clone()
     }
 
-    fn stage(&self, version: &str, into: &Path, cancel: &AtomicBool) -> Result<PathBuf, String> {
+    fn stage(&self, version: &str, into: &Path, cancel: &AtomicBool) -> Result<Staged, String> {
         self.0.stages.fetch_add(1, Ordering::SeqCst);
         while self.0.staging_blocked.load(Ordering::SeqCst) {
             if cancel.load(Ordering::SeqCst) {
@@ -184,7 +186,14 @@ impl Surroundings for Around {
             sleep(Duration::from_millis(5));
         }
         self.0.download.lock().unwrap().clone()?;
-        Ok(into.join(version).join("Rumo Server.app"))
+        Ok(Staged {
+            app: into.join(version).join("Rumo Server.app"),
+            version: version.to_string(),
+            manifest: Manifest {
+                needs_keychain: self.0.asks.load(Ordering::SeqCst),
+                ..Manifest::default()
+            },
+        })
     }
 
     fn newer_web(&self, _: &str, _: &str, _: &AtomicBool) -> Result<Option<NewerWeb>, String> {
@@ -274,6 +283,7 @@ impl Bed {
             down: AtomicBool::new(false),
             stop: Mutex::default(),
             newer_web: Mutex::default(),
+            asks: AtomicBool::new(false),
         });
         page(&dir.path().join("bundled"), OLD, NEW);
         Bed { dir, fake, app }
@@ -554,29 +564,26 @@ fn server_app_154_an_action_in_progress_holds_the_stop_back_until_it_ends() {
 #[test]
 fn server_app_155_each_check_before_the_stop_fails_the_job_with_its_reason_and_stops_nothing() {
     type Break = fn(&Bed, &mut Place);
-    let cases: [(&str, By, Break); 4] = [
-        ("not enough free disk", By::Owner, |bed, _| {
+    let cases: [(&str, Break); 3] = [
+        ("not enough free disk", |bed, _| {
             // Twice the app and the data once, less one byte.
             *bed.fake.free.lock().unwrap() = 2499;
         }),
-        ("cannot be written", By::Owner, |bed, place| {
+        ("cannot be written", |bed, place| {
             place.app = Some(bed.dir.path().join("nowhere/Rumo Server.app"));
         }),
-        ("temporary place", By::Owner, |bed, place| {
+        ("temporary place", |bed, place| {
             let app = bed.dir.path().join("AppTranslocation/x/Rumo Server.app");
             fs::create_dir_all(&app).unwrap();
             place.app = Some(app);
         }),
-        ("macOS would ask", By::Auto, |bed, _| {
-            *bed.fake.keychain.lock().unwrap() = Err("macOS would ask".to_string());
-        }),
     ];
-    for (why, by, broken) in cases {
+    for (why, broken) in cases {
         let bed = Bed::new();
         let mut place = bed.place(OLD);
         broken(&bed, &mut place);
         bed.write(&Journal {
-            job: Some(job(Step::Queued, When::Now, by, &[])),
+            job: Some(job(Step::Queued, When::Now, By::Owner, &[])),
             ..Journal::default()
         });
 
@@ -1547,8 +1554,11 @@ fn server_app_213_a_folder_removed_under_a_running_app_points_back_to_its_own_co
 
     fs::remove_dir_all(bed.fake.paths.root().join("web")).unwrap();
 
-    wait_for(&desk, "the link", |state| state["installedWeb"] == OLD);
-    assert_eq!(served(&bed), OLD);
+    // The removal can take away a link made again while it was still running.
+    let link = bed.fake.paths.root().join("web/current/index.html");
+    wait_for(&desk, "the link", |state| {
+        state["installedWeb"] == OLD && fs::read_to_string(&link).is_ok_and(|page| page == OLD)
+    });
 }
 
 #[test]
@@ -1583,4 +1593,309 @@ fn server_app_218_the_state_lists_the_tasks_running_at_the_moment_it_is_asked() 
     bed.fake.start_run("t1");
 
     assert_eq!(desk.ask(Request::Status).unwrap()["running"], json!(["t1"]));
+}
+
+const NEXT: &str = "0.0.7";
+
+fn auto_on(bed: &Bed) {
+    let preferences = bed.fake.paths.update_preferences();
+    fs::create_dir_all(preferences.parent().unwrap()).unwrap();
+    fs::write(preferences, r#"{"auto":true}"#).unwrap();
+}
+
+fn offers(bed: &Bed, version: &str) {
+    *bed.fake.newest.lock().unwrap() = Ok(Some(version.to_string()));
+}
+
+fn recheck(bed: &Bed, desk: &Desk) -> Value {
+    let checked = || bed.journal().last_check.map(|check| check.at);
+    let before = checked();
+    sleep(Duration::from_millis(5));
+    desk.ask(Request::Check).unwrap();
+    assert!(
+        eventually(10, || checked() != before
+            && desk.state()["checking"] == false),
+        "no check: {}",
+        desk.state()
+    );
+    desk.state()
+}
+
+fn queued_by_itself(desk: &Desk, to: &str) -> Value {
+    let state = wait_for(desk, "the job made by itself", |state| {
+        state["job"]["to"] == to && step(state) == "waiting"
+    });
+    assert_eq!(state["job"]["by"], "auto");
+    assert_eq!(state["job"]["when"], "idle");
+    state
+}
+
+fn nothing_happens(bed: &Bed, desk: &Desk) {
+    sleep(HOLD * 2);
+    assert_eq!(desk.state()["job"], Value::Null, "{}", desk.state());
+    assert_eq!(bed.fake.count("suspend"), 0);
+    assert_eq!(bed.fake.count("quit"), 0);
+}
+
+#[test]
+fn server_app_222_the_switch_is_off_until_turned_on_and_then_waits_for_the_tasks() {
+    let bed = Bed::new();
+    bed.fake.start_run("t1");
+    let preferences = bed.fake.paths.update_preferences();
+    fs::create_dir_all(preferences.parent().unwrap()).unwrap();
+    fs::write(&preferences, r#"{"held":[],"heldWeb":[]}"#).unwrap();
+    let desk = bed.desk();
+    assert_eq!(desk.state()["auto"], false);
+    nothing_happens(&bed, &desk);
+    assert_eq!(bed.fake.stages.load(Ordering::SeqCst), 0);
+
+    let state = desk.ask(Request::Auto(true)).unwrap();
+
+    assert_eq!(state["auto"], true);
+    let state = queued_by_itself(&desk, NEW);
+    assert_eq!(state["job"]["waitingFor"], json!(["t1"]));
+    assert!(describe(&state).contains(&"updates by itself: on".to_string()));
+    sleep(HOLD * 2);
+    assert_eq!(bed.fake.count("suspend"), 0);
+    bed.fake.end_run("t1");
+    until_called(&bed, "quit");
+}
+
+#[test]
+fn server_app_223_what_would_end_in_a_question_or_fail_keeps_it_from_starting_until_it_is_gone() {
+    type Cause = fn(&Bed, bool);
+    let causes: [(&str, Cause); 2] = [
+        ("keychain", |bed, on| {
+            *bed.fake.keychain.lock().unwrap() = match on {
+                true => Err("macOS would ask".to_string()),
+                false => Ok(()),
+            };
+        }),
+        ("disk", |bed, on| {
+            *bed.fake.free.lock().unwrap() = if on { 2499 } else { u64::MAX };
+        }),
+    ];
+    for (code, cause) in causes {
+        let bed = Bed::new();
+        auto_on(&bed);
+        cause(&bed, true);
+        let desk = bed.desk();
+        let state = desk.state();
+        assert_eq!(state["blocked"]["code"], code);
+        assert_eq!(state["blocked"]["stops"], "auto", "{code}");
+        nothing_happens(&bed, &desk);
+
+        cause(&bed, false);
+        let state = recheck(&bed, &desk);
+
+        assert_eq!(state["blocked"], Value::Null, "{code}");
+        until_called(&bed, "quit");
+    }
+}
+
+#[test]
+fn server_app_223_a_refusal_by_macos_keeps_it_from_starting() {
+    let bed = Bed::new();
+    auto_on(&bed);
+    bed.write(&Journal {
+        app_management: true,
+        ..Journal::default()
+    });
+
+    let desk = bed.desk();
+
+    assert_eq!(desk.state()["blocked"]["code"], APP_MANAGEMENT);
+    nothing_happens(&bed, &desk);
+}
+
+#[test]
+fn server_app_223_a_release_that_needs_the_keychain_again_waits_for_the_owner() {
+    let bed = Bed::new();
+    auto_on(&bed);
+    bed.fake.asks.store(true, Ordering::SeqCst);
+    let desk = bed.desk();
+
+    let state = wait_for(&desk, "the block", |state| {
+        state["blocked"]["code"] == "needs-keychain"
+    });
+    assert_eq!(state["blocked"]["stops"], "auto");
+    assert_eq!(state["result"], Value::Null);
+    recheck(&bed, &desk);
+    nothing_happens(&bed, &desk);
+    assert_eq!(bed.fake.stages.load(Ordering::SeqCst), 1);
+
+    desk.ask(Request::Start(When::Now)).unwrap();
+    until_called(&bed, "quit");
+}
+
+#[test]
+fn server_app_224_a_block_that_appears_while_queued_takes_the_job_away_without_a_failure() {
+    let bed = Bed::new();
+    auto_on(&bed);
+    bed.fake.start_run("t1");
+    let desk = bed.desk();
+    queued_by_itself(&desk, NEW);
+
+    *bed.fake.keychain.lock().unwrap() = Err("macOS would ask".to_string());
+    bed.fake.end_run("t1");
+
+    let state = wait_for(&desk, "the block", |state| state["job"].is_null());
+    assert_eq!(state["blocked"]["code"], "keychain");
+    assert_eq!(state["result"], Value::Null);
+    assert!(bed.fake.failures.lock().unwrap().is_empty());
+    nothing_happens(&bed, &desk);
+
+    *bed.fake.keychain.lock().unwrap() = Ok(());
+    recheck(&bed, &desk);
+    until_called(&bed, "quit");
+}
+
+#[test]
+fn server_app_225_a_version_that_went_back_or_failed_after_the_stop_is_not_tried_again() {
+    let held = Bed::new();
+    auto_on(&held);
+    fs::write(
+        held.fake.paths.update_preferences(),
+        json!({ "auto": true, "held": [NEW] }).to_string(),
+    )
+    .unwrap();
+
+    let failed = Bed::new();
+    auto_on(&failed);
+    *failed.fake.launch.lock().unwrap() = Err("the updater cannot be started".to_string());
+
+    for (bed, stops) in [(held, 0), (failed, 1)] {
+        let desk = bed.desk();
+        wait_for(&desk, "nothing under way", |state| state["job"].is_null());
+        assert!(eventually(10, || bed.fake.count("suspend") == stops));
+        recheck(&bed, &desk);
+        sleep(HOLD * 2);
+        assert_eq!(desk.state()["job"], Value::Null);
+        assert_eq!(bed.fake.count("suspend"), stops);
+
+        *bed.fake.launch.lock().unwrap() = Ok(());
+        offers(&bed, NEXT);
+        recheck(&bed, &desk);
+        until_called(&bed, "quit");
+        assert_eq!(bed.journal().job.unwrap().to, NEXT);
+    }
+}
+
+#[test]
+fn server_app_226_a_failed_download_is_tried_again_at_the_next_check_and_not_before() {
+    let bed = Bed::new();
+    auto_on(&bed);
+    *bed.fake.download.lock().unwrap() = Err("the download stopped".to_string());
+    let desk = bed.desk();
+    wait_for(&desk, "the failure", |state| {
+        state["result"]["outcome"] == "failed"
+    });
+    sleep(HOLD * 2);
+    assert_eq!(bed.fake.stages.load(Ordering::SeqCst), 1);
+
+    *bed.fake.download.lock().unwrap() = Ok(());
+    recheck(&bed, &desk);
+
+    until_called(&bed, "quit");
+    assert_eq!(bed.fake.stages.load(Ordering::SeqCst), 2);
+}
+
+#[test]
+fn server_app_227_the_switch_off_cancels_its_own_job_and_leaves_the_owners() {
+    let bed = Bed::new();
+    bed.fake.start_run("t1");
+    let desk = bed.desk();
+
+    desk.ask(Request::Auto(true)).unwrap();
+    queued_by_itself(&desk, NEW);
+    let state = desk.ask(Request::Auto(false)).unwrap();
+    assert_eq!(state["job"], Value::Null);
+    assert_eq!(state["auto"], false);
+
+    desk.ask(Request::Auto(true)).unwrap();
+    queued_by_itself(&desk, NEW);
+    let state = desk.ask(Request::Start(When::Idle)).unwrap();
+    assert_eq!(state["job"]["by"], "owner");
+    let state = desk.ask(Request::Auto(false)).unwrap();
+    assert_eq!(state["job"]["by"], "owner");
+}
+
+#[test]
+fn server_app_227_a_newer_version_takes_the_place_of_the_target_and_a_cancel_stays_cancelled() {
+    let bed = Bed::new();
+    auto_on(&bed);
+    bed.fake.start_run("t1");
+    let desk = bed.desk();
+    let first = queued_by_itself(&desk, NEW);
+
+    offers(&bed, NEXT);
+    recheck(&bed, &desk);
+    let second = queued_by_itself(&desk, NEXT);
+    assert_eq!(second["job"]["queuedAt"], first["job"]["queuedAt"]);
+
+    desk.ask(Request::Cancel).unwrap();
+    let state = recheck(&bed, &desk);
+    assert_eq!(state["job"], Value::Null);
+    assert_eq!(state["blocked"]["code"], "cancelled");
+
+    desk.ask(Request::Auto(false)).unwrap();
+    desk.ask(Request::Auto(true)).unwrap();
+    queued_by_itself(&desk, NEXT);
+}
+
+#[test]
+fn server_app_227_a_job_the_switch_made_does_not_come_back_after_it_is_off() {
+    let bed = Bed::new();
+    bed.write(&Journal {
+        job: Some(job(Step::Waiting, When::Idle, By::Auto, &[])),
+        ..Journal::default()
+    });
+
+    let desk = bed.desk_at(OLD);
+
+    assert_eq!(desk.state()["job"], Value::Null);
+}
+
+#[test]
+fn server_app_228_by_itself_the_browser_client_goes_first_and_the_server_waits_for_the_tasks() {
+    let bed = web_bed(false);
+    offers(&bed, NEW);
+    auto_on(&bed);
+    bed.fake.start_run("t1");
+    let desk = bed.desk_at(OLD);
+    desk.ask(Request::Check).unwrap();
+
+    let state = queued_by_itself(&desk, NEW);
+
+    assert_eq!(state["installedWeb"], NEW);
+    assert_eq!(served(&bed), NEW);
+    assert_eq!(state["result"]["kind"], "web");
+    assert_eq!(bed.fake.count("suspend"), 0);
+
+    let state = desk.ask(Request::Back).unwrap();
+    assert_eq!(state["installedWeb"], OLD);
+    assert_eq!(state["heldWeb"], json!([NEW]));
+    assert_eq!(state["auto"], true);
+    recheck(&bed, &desk);
+    queued_by_itself(&desk, NEW);
+    assert_eq!(served(&bed), OLD);
+}
+
+#[test]
+fn server_app_228_a_browser_client_put_in_by_itself_leaves_a_server_failure_to_be_read() {
+    let bed = web_bed(false);
+    auto_on(&bed);
+    bed.write(&Journal {
+        result: Some(ended(Verdict::WentBack, json!({}))),
+        ..Journal::default()
+    });
+    let desk = bed.desk_at(OLD);
+    desk.ask(Request::Check).unwrap();
+
+    wait_for(&desk, "the browser client", |state| {
+        state["installedWeb"] == NEW && state["job"].is_null()
+    });
+
+    assert_eq!(desk.state()["result"]["outcome"], "went-back");
+    assert_eq!(desk.state()["canGoBackWeb"], OLD);
 }

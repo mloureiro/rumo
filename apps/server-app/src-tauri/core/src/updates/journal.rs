@@ -184,6 +184,15 @@ pub struct Restart {
     pub extra: Fields,
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Left {
+    pub version: String,
+    pub code: String,
+    #[serde(flatten)]
+    pub extra: Fields,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Journal {
@@ -197,6 +206,7 @@ pub struct Journal {
     // The version going back returns the browser client to, while it was the last thing updated.
     pub web_back: Option<String>,
     pub app_management: bool,
+    pub left: Option<Left>,
     pub nudged: Vec<String>,
     // The tasks "continua" could not be sent to, with what the owner is told.
     pub unsent: BTreeMap<String, String>,
@@ -216,6 +226,7 @@ impl Default for Journal {
             restart: None,
             web_back: None,
             app_management: false,
+            left: None,
             nudged: Vec::new(),
             unsent: BTreeMap::new(),
             extra: Fields::new(),
@@ -236,6 +247,7 @@ impl Journal {
             restart: document::take(&mut fields, "restart", log),
             web_back: document::take(&mut fields, "webBack", log),
             app_management: document::take(&mut fields, "appManagement", log).unwrap_or_default(),
+            left: document::take(&mut fields, "left", log),
             nudged: document::take(&mut fields, "nudged", log).unwrap_or_default(),
             unsent: document::take(&mut fields, "unsent", log).unwrap_or_default(),
             extra: fields,

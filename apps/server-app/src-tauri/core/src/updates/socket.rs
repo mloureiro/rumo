@@ -43,6 +43,7 @@ impl Rules {
 struct Line {
     command: String,
     when: Option<String>,
+    on: Option<bool>,
 }
 
 // A request names no version, no path and no address.
@@ -52,13 +53,14 @@ pub fn request(line: &[u8]) -> Result<Request, Refusal> {
         message: message.to_string(),
     };
     let line: Line = serde_json::from_slice(line).map_err(|_| invalid("not a request"))?;
-    match (line.command.as_str(), line.when.as_deref()) {
-        ("status", None) => Ok(Request::Status),
-        ("check", None) => Ok(Request::Check),
-        ("start", Some("idle")) => Ok(Request::Start(When::Idle)),
-        ("start", Some("now")) => Ok(Request::Start(When::Now)),
-        ("cancel", None) => Ok(Request::Cancel),
-        ("back", None) => Ok(Request::Back),
+    match (line.command.as_str(), line.when.as_deref(), line.on) {
+        ("status", None, None) => Ok(Request::Status),
+        ("check", None, None) => Ok(Request::Check),
+        ("start", Some("idle"), None) => Ok(Request::Start(When::Idle)),
+        ("start", Some("now"), None) => Ok(Request::Start(When::Now)),
+        ("cancel", None, None) => Ok(Request::Cancel),
+        ("back", None, None) => Ok(Request::Back),
+        ("auto", None, Some(on)) => Ok(Request::Auto(on)),
         _ => Err(invalid("unknown request")),
     }
 }
@@ -219,13 +221,17 @@ impl Drop for Server {
 }
 
 pub fn ask(path: &Path, command: &str, when: Option<&str>) -> io::Result<Value> {
-    let mut stream = UnixStream::connect(path)?;
-    stream.set_read_timeout(Some(Duration::from_secs(70)))?;
-    stream.set_write_timeout(Some(CLIENT_LIMIT))?;
     let mut request = json!({ "command": command });
     if let Some(when) = when {
         request["when"] = json!(when);
     }
+    send(path, &request)
+}
+
+pub fn send(path: &Path, request: &Value) -> io::Result<Value> {
+    let mut stream = UnixStream::connect(path)?;
+    stream.set_read_timeout(Some(Duration::from_secs(70)))?;
+    stream.set_write_timeout(Some(CLIENT_LIMIT))?;
     stream.write_all(format!("{request}\n").as_bytes())?;
     let mut line = String::new();
     BufReader::new(stream).read_line(&mut line)?;

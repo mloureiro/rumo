@@ -2,7 +2,7 @@ use std::ffi::OsString;
 
 use crate::updates::command::UpdateCommand;
 
-pub const USAGE: &str = "usage: rumo-server [--headless | --uninstall [--delete-data] | setup status | setup remote (--public-url https://<host> | --off) | setup first-passkey [--done] | update (status | check | now | when-idle | cancel | back)]";
+pub const USAGE: &str = "usage: rumo-server [--headless | --uninstall [--delete-data] | setup status | setup remote (--public-url https://<host> | --off) | setup first-passkey [--done] | update (status | check | now | when-idle | cancel | back | auto (on | off))]";
 pub const USAGE_EXIT_CODE: i32 = 2;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -57,6 +57,8 @@ pub fn parse<I: IntoIterator<Item = OsString>>(args: I) -> Invocation {
         ["update", "when-idle"] => Invocation::Update(UpdateCommand::WhenIdle),
         ["update", "cancel"] => Invocation::Update(UpdateCommand::Cancel),
         ["update", "back"] => Invocation::Update(UpdateCommand::Back),
+        ["update", "auto", "on"] => Invocation::Update(UpdateCommand::Auto(true)),
+        ["update", "auto", "off"] => Invocation::Update(UpdateCommand::Auto(false)),
         _ => Invocation::Usage,
     }
 }
