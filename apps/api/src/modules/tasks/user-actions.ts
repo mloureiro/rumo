@@ -138,7 +138,15 @@ export const stopTask = async (
       .returning();
     return row!;
   }
-  if (current.status === 'todo' && current.next === 'resume' && !current.closed) {
+  const waiting = current.status === 'waiting';
+  const queuedResume = current.status === 'todo' && current.next === 'resume' && !current.closed;
+  if (input.message !== undefined && (waiting || queuedResume))
+    return replyToTask(
+      tx,
+      { id: current.id, message: input.message, noteId: input.noteId, resume: true },
+      actor,
+    );
+  if (queuedResume) {
     await recordServerEvent(
       tx,
       current.id,
@@ -147,7 +155,7 @@ export const stopTask = async (
     );
     return transitionTask(tx, current, { to: 'needs-me', by: 'user' });
   }
-  if (current.status === 'waiting') {
+  if (waiting) {
     await recordServerEvent(
       tx,
       current.id,

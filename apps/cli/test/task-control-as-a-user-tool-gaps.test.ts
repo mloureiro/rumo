@@ -195,6 +195,16 @@ describe('rumo reply, send and stop', () => {
     expect(await cli.run('stop', 'taskBBBB', 'enough', 'for', 'now')).toBe(0);
     expect(await noteBody(stub, 'taskBBBB')).toBe('enough for now');
     expect(stub.notes.get('taskBBBB')?.at(-1)?.author).toBe('user');
+    expect(cli.stdout()).toContain('stopped taskBBBB');
+  });
+
+  it('[cli-145] stop with a text on a waiting task says that the agent resumes with it', async () => {
+    const { stub, cli } = await rig();
+    await stub.addTask({ id: 'taskAAAA', status: 'waiting' });
+    expect(await cli.run('stop', 'taskAAAA', 'enough')).toBe(0);
+    expect(await noteBody(stub, 'taskAAAA')).toBe('enough');
+    expect(cli.stdout()).toContain('sent to the agent on taskAAAA, which resumes with it');
+    expect(cli.stdout()).not.toContain('stopped');
   });
 
   it('[cli-030] take-back takes back a run and exits 1 when the board refuses it', async () => {

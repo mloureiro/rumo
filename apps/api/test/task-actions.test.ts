@@ -22,6 +22,7 @@ import {
   getTask,
   heartbeatTask,
   listTasks,
+  markTaskDone,
   pauseTask,
   readNotes,
   readRunInbox,
@@ -1526,6 +1527,76 @@ describe.each(TARGETS)('task actions on $name', (target) => {
       const again = await unchangedBy(board, id, () => board.use((tx) => stopTask(tx, stop, user)));
       expect(again).toMatchObject({ status: 'todo', next: 'resume' });
       expect(await commentsOf(board, id)).toHaveLength(1);
+    });
+
+    const park = async (board: Awaited<ReturnType<typeof newBoard>>) => {
+      const { id, run } = await sessionRun(board);
+      const wakeAt = new Date(Date.now() + 60 * MINUTE);
+      await board.use((tx) =>
+        waitTask(tx, id, { ...message(), wakeAt, check: false }, { machine: 'm1', run }),
+      );
+      return id;
+    };
+
+    const queueResume = async (board: Awaited<ReturnType<typeof newBoard>>) => {
+      const { id } = await sessionRun(board);
+      await board.use((tx) => failTask(tx, id, message(), { machine: 'm1' }));
+      await board.use((tx) => replyToTask(tx, { id, message: message(), resume: true }, user));
+      return id;
+    };
+
+    it('[api-186] a stop with a message on a waiting task writes it once and resumes with it', async () => {
+      const board = await newBoard();
+      const id = await park(board);
+      const stop = draftOf(id);
+      const stopped = await board.use((tx) => stopTask(tx, stop, user));
+      expect(stopped).toMatchObject({ status: 'todo', next: 'resume', wakeAt: null });
+      const comments = await commentsOf(board, id);
+      expect(comments).toMatchObject([{ id: stop.noteId, kind: 'comment', pending: false }]);
+    });
+
+    it('[api-186] a stop with a message on a queued resume adds it once and leaves the task queued', async () => {
+      const board = await newBoard();
+      const id = await queueResume(board);
+      const earlier = await commentsOf(board, id);
+      const stop = draftOf(id);
+      const stopped = await board.use((tx) => stopTask(tx, stop, user));
+      expect(stopped).toMatchObject({ status: 'todo', next: 'resume' });
+      expect((await commentsOf(board, id)).map((entry) => entry.id)).toEqual([
+        ...earlier.map((entry) => entry.id),
+        stop.noteId,
+      ]);
+    });
+
+    it('[api-186] a stop with a message sent again writes, moves and resumes nothing', async () => {
+      const board = await newBoard();
+      for (const id of [await park(board), await queueResume(board)]) {
+        const stop = draftOf(id);
+        await board.use((tx) => stopTask(tx, stop, user));
+        await unchangedBy(board, id, () => board.use((tx) => stopTask(tx, stop, user)));
+      }
+    });
+
+    it('[api-186] a stop with a message on any other task that is not running is a conflict that writes nothing', async () => {
+      const board = await newBoard();
+      const fresh = await board.add();
+      const done = await board.add();
+      await board.use((tx) => markTaskDone(tx, done.id, user));
+      const closed = await queueResume(board);
+      await board.use((tx) => setTaskClosed(tx, closed, true, user));
+      const refused = {
+        needsMe: (await board.add({ status: 'needs-me' })).id,
+        backlog: (await board.add({ status: 'backlog' })).id,
+        done: done.id,
+        fresh: fresh.id,
+        closed,
+      };
+      for (const id of Object.values(refused))
+        await unchangedBy(board, id, async () =>
+          expect(await refusal(board.use((tx) => stopTask(tx, draftOf(id), user)))).toBe(
+            'conflict',
+          ),
+        );
     });
 
     it('[api-173] a note id held by another task or another author is a conflict that writes nothing', async () => {
