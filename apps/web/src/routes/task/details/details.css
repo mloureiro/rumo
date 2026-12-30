@@ -757,3 +757,8 @@ span.rumo-task-pr-link {
   width: var(--rumo-touch-target);
   height: var(--rumo-touch-target);
 }
+
+.rumo-details-watch-stops {
+  display: block;
+  margin-top: var(--rumo-space-3);
+}

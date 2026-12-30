@@ -7,6 +7,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 use crate::actions::Action;
+use crate::alerts::alert;
 use crate::app::Running;
 use crate::backup_desk::BackupView;
 use crate::console::{Console, Event};
@@ -21,6 +22,13 @@ const POLL: Duration = Duration::from_millis(25);
 pub fn emit(out: &mut impl Write, event: &Value) {
     let _ = writeln!(out, "{event}");
     let _ = out.flush();
+}
+
+fn emit_alert(out: &mut impl Write, last: &mut Status, next: Status, noted: usize) {
+    if let Some(alert) = alert(Some(last), &next, noted) {
+        emit(out, &alert.to_json());
+    }
+    *last = next;
 }
 
 pub fn state(
@@ -110,6 +118,7 @@ pub fn serve_with(
         }),
     );
 
+    let mut told = console.status();
     loop {
         if let Some(signal) = interrupted() {
             running
@@ -124,15 +133,17 @@ pub fn serve_with(
         };
         let line = match received {
             Input::Status => {
+                let status = console.status();
                 emit(
                     out,
                     &state(
                         running,
                         &console.settings(),
-                        &console.status(),
+                        &status,
                         &console.backup_view(),
                     ),
                 );
+                emit_alert(out, &mut told, status, console.open_tasks());
                 continue;
             }
             Input::Reply(reply) => {
@@ -178,6 +189,7 @@ pub fn serve_with(
             out,
             &state(running, &console.settings(), &last, &console.backup_view()),
         );
+        emit_alert(out, &mut told, last, console.open_tasks());
     }
     running.app_log.info("quit");
     emit(out, &json!({ "type": "quit" }));

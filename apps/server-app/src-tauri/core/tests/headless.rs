@@ -10,7 +10,9 @@ use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
 use common::Bed;
+use common::worker::{eventually, good_pair};
 use rumo_server_core::app::{self, Host, Running, Start};
+use rumo_server_core::credential_flow::write_pair;
 use rumo_server_core::durations::Durations;
 use rumo_server_core::handover::CommandRunner;
 use rumo_server_core::headless::serve_with;
@@ -79,11 +81,36 @@ fn start(host: &Host) -> Box<Running> {
     }
 }
 
+// The worker reads the pair in the background, and these actions ask about what it found.
+struct AfterTheFirstRead(Cursor<String>, bool);
+
+impl Read for AfterTheFirstRead {
+    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+        if !std::mem::replace(&mut self.1, true) {
+            std::thread::sleep(Duration::from_millis(500));
+        }
+        self.0.read(buffer)
+    }
+}
+
 fn drive(running: &Running, input: &str, opener: Arc<dyn Opener>) -> Vec<Value> {
+    drive_from(running, Cursor::new(input.to_string()), opener)
+}
+
+fn drive_after_the_read(running: &Running, input: &str, opener: Arc<dyn Opener>) -> Vec<Value> {
+    let input = AfterTheFirstRead(Cursor::new(input.to_string()), false);
+    drive_from(running, io::BufReader::new(input), opener)
+}
+
+fn drive_from(
+    running: &Running,
+    input: impl io::BufRead + Send + 'static,
+    opener: Arc<dyn Opener>,
+) -> Vec<Value> {
     let mut out = Vec::new();
     serve_with(
         running,
-        Cursor::new(input.to_string()),
+        input,
         &mut out,
         opener,
         Arc::new(RunnerRecorder::default()),
@@ -322,7 +349,7 @@ fn server_app_022_every_tray_action_is_parsed_and_the_unavailable_ones_are_refus
 fn server_app_022_the_state_line_carries_the_supervision_rows() {
     let bed = Bed::new();
     let running = start(&host(&bed));
-    let events = drive(&running, "state\n", Arc::new(Recorder::default()));
+    let events = drive_after_the_read(&running, "state\n", Arc::new(Recorder::default()));
 
     let supervision = &events[0]["supervision"];
     assert!(
@@ -487,12 +514,63 @@ fn server_app_120_quit_and_sigterm_end_the_run_while_the_helper_waits_for_an_ans
         );
         assert!(!alive(api));
         assert!(api_pid(&running).is_none());
+        // The read that was left behind kills its helper once the quit is out of time.
         for helper in fs::read_to_string(asked_file).unwrap().lines() {
-            assert!(!alive(helper.parse().unwrap()), "helper {helper} is left");
+            let deadline = Instant::now() + Duration::from_secs(2);
+            while alive(helper.parse().unwrap()) {
+                assert!(Instant::now() < deadline, "helper {helper} is left");
+                std::thread::sleep(Duration::from_millis(20));
+            }
         }
         let text = String::from_utf8(out).unwrap();
         assert!(text.trim_end().ends_with(r#"{"type":"quit"}"#), "{text}");
     }
+}
+
+#[test]
+fn server_app_191_a_stopped_worker_prints_its_alert_and_takes_it_back_at_quit() {
+    let bed = Bed::new();
+    let mut host = stub_host(&bed);
+    host.overrides.durations =
+        Durations::parse("grace=300,tick=5,startupProbe=10,workerDeadline=300");
+    let store = bed.store();
+    let service = host.root().unwrap().keychain_service();
+    write_pair(&store, &service, false, &good_pair()).unwrap();
+    fs::write(bed.dir.path().join("credentials.json.wait"), "").unwrap();
+    let running = start(&host);
+    let (mut keep_open, reader) = UnixStream::pair().unwrap();
+    let log = running.paths.app_log();
+    let writer = std::thread::spawn(move || {
+        let stopped = eventually(10, || {
+            fs::read_to_string(&log)
+                .unwrap_or_default()
+                .contains("worker stopped (keychain)")
+        });
+        std::thread::sleep(Duration::from_millis(200));
+        keep_open.write_all(b"quit\n").unwrap();
+        assert!(stopped);
+        keep_open
+    });
+
+    let mut out = Vec::new();
+    serve_with(
+        &running,
+        io::BufReader::new(reader),
+        &mut out,
+        Arc::new(Recorder::default()),
+        Arc::new(RunnerRecorder::default()),
+        &|| None,
+    );
+    let _open = writer.join().unwrap();
+
+    let alerts: Vec<String> = String::from_utf8(out)
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str::<Value>(line).unwrap())
+        .filter(|event| event["type"] == "alert")
+        .map(|event| event["alert"].as_str().unwrap().to_string())
+        .collect();
+    assert_eq!(alerts, ["show", "withdraw"]);
 }
 
 #[test]

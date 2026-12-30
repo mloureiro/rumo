@@ -264,7 +264,7 @@
 
 .rumo-list-answer .rumo-task-error {
   position: sticky;
-  top: 0;
+  top: var(--rumo-header-height, var(--rumo-header-h));
   z-index: 25;
 }
 

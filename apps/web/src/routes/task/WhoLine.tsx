@@ -7,7 +7,7 @@ export function WhoLine(props: {
   readonly author: string;
   readonly by?: string | undefined;
   readonly robot: boolean;
-  readonly kind: string;
+  readonly kind?: string;
   readonly createdAt: string;
   readonly now: number;
   readonly before?: ReactNode;
@@ -20,7 +20,8 @@ export function WhoLine(props: {
       {before}
       {robot ? <Robot size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" /> : null}
       <span>
-        <strong title={by}>{author}</strong> · {kind}
+        <strong title={by}>{author}</strong>
+        {kind === undefined ? null : ` · ${kind}`}
         {created === null ? null : (
           <time dateTime={createdAt} title={fullDateText(created)}>
             {' '}

@@ -6,6 +6,7 @@ use crate::credentials::{
     WORKER_DATA_KEY, WORKER_TOKEN,
 };
 use crate::keychain_helper::open_store;
+use crate::worker_stop::{Mark, MarkState};
 
 pub const TOKEN_VARIABLE: &str = "RUMO_TOKEN";
 pub const DATA_KEY_VARIABLE: &str = "RUMO_DATA_KEY";
@@ -97,19 +98,25 @@ pub fn run_command(host: &Host, pending: bool, out: &mut impl Write) -> i32 {
         }
     };
     let store = open_store(&host.overrides, &root, &host.resources_dir()).store;
-    match read_pair(store.as_ref(), &root.keychain_service(), pending) {
+    // The mark tells the app why a process of the worker ended. It never holds a value.
+    let mark = root.paths().credentials_mark();
+    let note = |state, error: Option<&str>, refused| {
+        if !pending && let Err(failed) = Mark::write(&mark, state, error, refused) {
+            eprintln!("the credentials mark was not written: {failed}");
+        }
+    };
+    note(MarkState::Asking, None, false);
+    let (failed, refused) = match read_pair(store.as_ref(), &root.keychain_service(), pending) {
         Ok(Some(pair)) => {
+            note(MarkState::Ok, None, false);
             let _ = out.write_all(render_command_output(&pair).as_bytes());
             let _ = out.flush();
-            0
+            return 0;
         }
-        Ok(None) => {
-            eprintln!("no worker credentials are stored");
-            1
-        }
-        Err(error) => {
-            eprintln!("{error}");
-            1
-        }
-    }
+        Ok(None) => ("no worker credentials are stored".to_string(), false),
+        Err(error) => (error.to_string(), error.is_refused()),
+    };
+    note(MarkState::Failed, Some(&failed), refused);
+    eprintln!("{failed}");
+    1
 }

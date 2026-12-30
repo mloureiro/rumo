@@ -1,3 +1,4 @@
+mod notifications;
 mod tray;
 
 use std::io::{self, Write};

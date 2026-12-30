@@ -16,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { RESOURCES_DIR } from '../scripts/layout.ts';
 import {
   agentsOf,
+  keepResumedSessionsRunning,
   mentioning,
   missing,
   startApp,
@@ -41,20 +42,6 @@ function infoPlist(version: string): string {
     .map(([key, value]) => `<key>${key}</key><string>${value}</string>`)
     .join('');
   return `<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict>${body}</dict></plist>\n`;
-}
-
-// The stand-in ends a resumed session at once. This one stays, as a session at work does.
-function keepResumedSessionsRunning(toolDir: string): void {
-  const claude = join(toolDir, 'claude');
-  const resumed = join(toolDir, 'resumed-session.mjs');
-  writeFileSync(resumed, 'setInterval(() => undefined, 1000);\n');
-  writeFileSync(
-    claude,
-    readFileSync(claude, 'utf8').replace(
-      'exec ',
-      `case " $* " in *" --resume "*) exec "${process.execPath}" "${resumed}" "$@" ;; esac\nexec `,
-    ),
-  );
 }
 
 function makeApp(app: string, version: string): string {

@@ -161,12 +161,6 @@
   .rumo-board-sections > .rumo-col {
     scroll-margin-top: calc(-1 * var(--rumo-touch-target));
   }
-
-  html:has(.rumo-board-sections) .rumo-header {
-    position: sticky;
-    top: 0;
-    z-index: 30;
-  }
 }
 
 .rumo-col {
