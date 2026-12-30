@@ -449,7 +449,7 @@ fn server_app_233_a_failure_is_quoted_in_the_clis_own_words_only() {
             "The agent stopped with an error on mac",
         ),
         (
-            "The worker could not start: /Users/someone/secret is missing",
+            "The worker could not start: /srv/secret is missing",
             "The worker could not start",
         ),
         (
