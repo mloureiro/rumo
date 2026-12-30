@@ -1025,7 +1025,7 @@ describe('New epic from the task page', () => {
     await user.click(await readyEpicRow('Epic: No epic'));
     expect(screen.queryByRole('option', { name: /Make this task/ })).not.toBeInTheDocument();
     await user.click(await screen.findByRole('option', { name: NEW_EPIC }));
-    const dialog = await newEpicDialog();
+    const dialog = await newEpicDialog('Alpha');
     expect(within(dialog).getByRole('textbox', { name: 'Name' })).toHaveValue('');
     expect(within(dialog).getByText('This task and its follow-ups join it.')).toBeInTheDocument();
     await user.type(within(dialog).getByRole('textbox', { name: 'Name' }), 'Payments{Enter}');

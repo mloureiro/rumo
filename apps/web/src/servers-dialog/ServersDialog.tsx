@@ -45,7 +45,7 @@ export function ServersDialog(props: {
           />
         </DialogBody>
         <DialogFoot>
-          <Button variant="subtle" color="var(--rumo-text)" onClick={props.onClose}>
+          <Button variant="subtle" color="var(--rumo-text)" data-autofocus onClick={props.onClose}>
             Close
           </Button>
           <Button

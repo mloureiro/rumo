@@ -121,7 +121,7 @@ test.describe('the focus ring', () => {
 
       await opener.click();
       const dialog = page.getByRole('dialog', { name: 'Servers' });
-      const close = dialog.getByRole('button', { name: 'Close dialog' });
+      const close = dialog.getByRole('button', { name: 'Close', exact: true });
       await expect(close).toBeFocused();
       expect((await outline(close)).style).toBe('none');
 

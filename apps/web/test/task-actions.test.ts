@@ -328,7 +328,7 @@ describe('fork', () => {
       expect(await within(dialog).findByRole('alert')).toHaveTextContent(
         `${reason} The fork may have been created. Trying again will not make a second one.`,
       );
-      await user.click(screen.getByRole('button', { name: 'Close dialog' }));
+      await user.click(screen.getByRole('button', { name: 'Cancel' }));
       await forkClosed();
       await chooseTaskMenuItem(user, 'Fork');
       const reopened = await screen.findByRole('dialog', { name: 'Fork' });
@@ -395,7 +395,7 @@ describe('prompt dialog buttons', () => {
     await chooseTaskMenuItem(user, 'Fork');
     const fork = await screen.findByRole('dialog', { name: 'Fork' });
     expect(within(fork).getByRole('button', { name: 'Fork' }).querySelector('svg')).not.toBeNull();
-    await user.click(within(fork).getByRole('button', { name: 'Close dialog' }));
+    await user.click(within(fork).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
     await chooseTaskMenuItem(user, 'Edit prompt');
