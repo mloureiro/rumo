@@ -913,7 +913,7 @@ describe('Settings › Account deletion', () => {
     await openSettings(user, 'Account');
     await user.click(await screen.findByRole('button', { name: 'Delete account' }));
     const dialog = within(await screen.findByRole('dialog'));
-    expect(await dialog.findByText(/0 tasks, 0 schedules/)).toBeInTheDocument();
+    expect(await dialog.findByRole('alert')).toHaveTextContent(/0 tasks, 0 schedules/);
     const confirm = dialog.getByRole('button', { name: 'Delete account' });
     expect(confirm).toBeDisabled();
 

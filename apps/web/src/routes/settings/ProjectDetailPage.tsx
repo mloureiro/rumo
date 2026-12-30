@@ -85,7 +85,7 @@ function ProjectDetail(props: {
         }
         titleEnd={
           <span className="rumo-title-marks">
-            {project.isDefault && project.name !== null ? <DefaultTag /> : null}
+            {project.isDefault ? <DefaultTag /> : null}
             {project.archived ? <ArchivedTag archivedAt={project.archivedAt} /> : null}
             {management.renaming === id ? null : <SaveMark marks={marks} name={`name:${id}`} />}
             <SaveMark marks={marks} name={`icon:${id}`} />

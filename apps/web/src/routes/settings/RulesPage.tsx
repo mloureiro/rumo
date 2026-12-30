@@ -12,7 +12,6 @@ import {
 } from '../../components/index.js';
 import type { DocumentName, LoadedDocument } from '../../pages/index.js';
 import {
-  CHANGED_ELSEWHERE,
   isReadable,
   useRulesEditor,
   useRulesLoad,
@@ -50,13 +49,7 @@ function SaveState(props: {
   readonly invalid: number;
 }): ReactNode {
   const { editor, invalid } = props;
-  if (editor.conflict) {
-    return (
-      <span className="rumo-rules-state" data-tone="danger">
-        {CHANGED_ELSEWHERE}
-      </span>
-    );
-  }
+  if (editor.conflict) return null;
   if (invalid > 0) {
     return (
       <span className="rumo-rules-state" data-tone="danger">
@@ -90,6 +83,7 @@ function RulesFooter<Rule>(props: {
   const nothingToDiscard = !editor.dirty && !editor.conflict;
   const silent = useSilentReason('Save rules');
   const silentId = useId();
+  const conflictId = useId();
   useEffect(() => {
     if (!shown || !focusSaved.current) return;
     focusSaved.current = false;
@@ -99,7 +93,9 @@ function RulesFooter<Rule>(props: {
   return (
     <div className="rumo-rules-footer">
       {editor.error === null ? null : (
-        <Notice tone={editor.conflict ? 'warn' : 'danger'}>{editor.error}</Notice>
+        <Notice tone={editor.conflict ? 'warn' : 'danger'}>
+          <span id={conflictId}>{editor.error}</span>
+        </Notice>
       )}
       {shown ? (
         <div ref={savedNotice} tabIndex={-1}>
@@ -137,7 +133,9 @@ function RulesFooter<Rule>(props: {
               size="xs"
               loading={editor.saving}
               disabled={!editor.dirty || editor.conflict || invalid > 0 || silent !== null}
-              aria-describedby={silent === null ? undefined : silentId}
+              aria-describedby={
+                editor.conflict ? conflictId : silent === null ? undefined : silentId
+              }
               onClick={() => {
                 focusSaved.current = document.activeElement === saveButton.current;
                 void editor.save();

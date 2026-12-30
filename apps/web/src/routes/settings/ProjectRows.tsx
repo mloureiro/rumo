@@ -196,7 +196,6 @@ export function ProjectRow(
   const { project, count, directories, folders, marks, ...controls } = props;
   const { id, label } = project;
   const phone = usePhone();
-  const named = project.name !== null;
   const meta = [unreadable(project) ? SEALED_ELSEWHERE : null, openTasks(count)].filter(
     (part): part is string => part !== null,
   );
@@ -208,7 +207,7 @@ export function ProjectRow(
           <Link className="rumo-settings-row-title" to={projectPageHref(id)}>
             {label}
           </Link>
-          {project.isDefault && named ? <DefaultTag /> : null}
+          {project.isDefault ? <DefaultTag /> : null}
           <SaveMark marks={marks} name={`name:${id}`} />
           <SaveMark marks={marks} name={`icon:${id}`} />
           <SaveMark marks={marks} name={`archive:${id}`} />
