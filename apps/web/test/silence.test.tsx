@@ -191,34 +191,43 @@ describe('what a silent server blocks', () => {
     expect(await screen.findByRole('dialog', { name: 'New task' })).toBeInTheDocument();
   });
 
-  it('[web-664] Move merged to Done says why it is blocked and moves nothing', async () => {
-    await world.seed({
-      id: 't2',
-      title: 'Merged work',
-      status: 'needs-me',
-      overrides: {
-        prs: [
-          {
-            id: 'p1',
-            pr: await seal(await OWNER_KEYS, bindings.pr('p1'), 'https://example.test/pull/1'),
-            state: 'merged',
-          },
-        ],
-      },
-    });
-    const { user, server } = open();
-    const move = await screen.findByRole('button', { name: 'Move merged to Done (1)' });
-    await server.fallSilent();
-    const sent = world.fetch.mock.calls.length;
+  it.each([
+    ['the board', '/'],
+    ['the List', '/list'],
+  ])(
+    '[web-664] Move merged to Done on %s says why it is blocked and moves nothing',
+    async (_name, path) => {
+      await world.seed({
+        id: 't2',
+        title: 'Merged work',
+        status: 'needs-me',
+        overrides: {
+          prs: [
+            {
+              id: 'p1',
+              pr: await seal(await OWNER_KEYS, bindings.pr('p1'), 'https://example.test/pull/1'),
+              state: 'merged',
+            },
+          ],
+        },
+      });
+      const { user, server } = open(path);
+      const move = await screen.findByRole('button', { name: 'Move merged to Done (1)' });
+      await server.fallSilent();
+      const sent = world.fetch.mock.calls.length;
 
-    expect(move).toHaveAccessibleDescription(
-      'localhost is not answering. Move merged to Done works again when it answers.',
-    );
-    await user.click(move);
-    expect(
-      world.fetch.mock.calls.slice(sent).filter(([, init]) => init?.method === 'POST'),
-    ).toEqual([]);
-  });
+      expect(move).toHaveAccessibleDescription(
+        'localhost is not answering. Move merged to Done works again when it answers.',
+      );
+      await user.click(move);
+      expect(
+        world.fetch.mock.calls.slice(sent).filter(([, init]) => init?.method === 'POST'),
+      ).toEqual([]);
+
+      await server.answerAgain();
+      await waitFor(() => expect(move).not.toHaveAttribute('aria-disabled'));
+    },
+  );
 
   it.each([
     ['the board', '/'],
@@ -232,6 +241,22 @@ describe('what a silent server blocks', () => {
     expect(banner()).toBeInTheDocument();
     expect(screen.queryByText(/^Could not refresh/)).toBeNull();
     expect(screen.queryByTitle(/^Rumo last read the server at /)).toBeNull();
+  });
+});
+
+describe('an answer open in the List', () => {
+  it('[web-665] adds no second notice while its server does not answer', async () => {
+    await world.seed({ id: 't3', title: 'Needs a reply', status: 'needs-me' });
+    const { user, server } = open('/list');
+    await user.click(await screen.findByRole('button', { name: 'Reply' }));
+    const panel = await screen.findByRole('region', { name: 'Answer Needs a reply' });
+    await within(panel).findByRole('textbox');
+    await server.fallSilent();
+    await advance(60_000);
+
+    expect(banner()).toBeInTheDocument();
+    expect(panel).toBeInTheDocument();
+    expect(screen.queryByText(/^Could not refresh/)).toBeNull();
   });
 });
 

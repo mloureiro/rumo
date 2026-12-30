@@ -11,7 +11,12 @@ import { Link } from 'react-router';
 
 import { ArrowUpRight } from '../../components/icons.js';
 import { useDraftStore } from '../../drafts/index.js';
-import { LinkRulesProvider, useCompactShell, usePhone } from '../../components/index.js';
+import {
+  LinkRulesProvider,
+  useCompactShell,
+  useIsSilent,
+  usePhone,
+} from '../../components/index.js';
 import type { OfflineMachine } from '../../components/machines/index.js';
 import { ServerScope, type ServerEntry } from '../../servers/index.js';
 import { useListOrigin } from '../../tasks/task-origin.js';
@@ -161,6 +166,7 @@ function Panel(props: ListAnswerProps & { readonly data: TaskData }): ReactNode 
   const question = view === undefined ? null : openQuestionOf(view);
   const answer = useAnswer(taskId, question);
   const now = useNow();
+  const silent = useIsSilent();
   const compact = useCompactShell();
   const phone = usePhone();
   const origin = useListOrigin();
@@ -222,7 +228,7 @@ function Panel(props: ListAnswerProps & { readonly data: TaskData }): ReactNode 
           errors={taskErrors({
             action: actions.failure?.sentence ?? null,
             run: runErrorOf(loaded),
-            refreshFailed: data.failure !== null,
+            refreshFailed: data.failure !== null && !silent,
           })}
           now={now}
           compact={compact}

@@ -1,7 +1,7 @@
 import { Button } from '@mantine/core';
 import { Fragment, useCallback, useMemo, type ReactNode } from 'react';
 
-import { CheckCircle, GitMerge } from '../../components/icons.js';
+import { CheckCircle } from '../../components/icons.js';
 import { LoadFailed, LoadingWords, usePhone } from '../../components/index.js';
 import { LastRead } from '../../components/LastRead.js';
 import { offlineMachine, usageHoldUntil } from '../../components/machines/index.js';
@@ -16,6 +16,7 @@ import type { SourceData } from '../board/BoardSources.js';
 import { TaskWarnings } from '../board/Board.js';
 import { EmptyColumnBox } from '../board/EmptyColumnBox.js';
 import { useMoveMerged } from '../board/move-merged.js';
+import { MoveMergedButton } from '../board/MoveMergedButton.js';
 import { ProposalStartDialog } from '../board/ProposalStartDialog.js';
 import { LIST_KEYS, shownKeys, type ListKey } from './list-filter.js';
 import { groupsOf, keptInNeedsMe } from './list-groups.js';
@@ -61,11 +62,11 @@ import { NOTICE_KEY, rowWith, useListWrites } from './use-list-writes.js';
 
 const SEEN_KEY = 'seen';
 const MERGED_KEY = 'merged';
+const MERGED_LOOK = { color: 'var(--rumo-text)' };
 const LIST_BOXES = ['proposals', 'backlog', 'todo'] as const;
 const onlyInside = (from: BoardBox): string =>
   `Here a row only changes place inside ${BOX_LOOKS[from].label}.`;
 const MARK_SEEN_FAILED = "Couldn't mark the proposals as seen.";
-const ICON = 'var(--rumo-icon-md)';
 
 export function ListView(props: {
   readonly sources: readonly SourceData[];
@@ -452,19 +453,14 @@ export function ListView(props: {
     const moving = merged.moving !== undefined;
     if (key === 'needs-me' && (merged.count > 0 || moving)) {
       return (
-        <Button
+        <MoveMergedButton
           ref={leaveMerged}
-          variant="subtle"
-          color="var(--rumo-text)"
-          leftSection={<GitMerge size={ICON} weight="bold" aria-hidden="true" />}
-          aria-disabled={moving || undefined}
-          {...(moving ? { 'data-disabled': true } : {})}
-          onClick={() => {
-            if (!moving) void merged.run();
-          }}
-        >
-          Move merged to Done ({merged.moving ?? merged.count})
-        </Button>
+          count={merged.moving ?? merged.count}
+          moving={moving}
+          silentServer={merged.silentServer}
+          onMove={() => void merged.run()}
+          look={MERGED_LOOK}
+        />
       );
     }
     return undefined;

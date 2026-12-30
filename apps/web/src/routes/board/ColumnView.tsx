@@ -77,6 +77,8 @@ function Heading(props: {
   );
 }
 
+const MERGED_LOOK = { className: 'rumo-col-merged', size: 'compact-sm', fullWidth: true };
+
 export function ColumnView(props: ColumnViewProps): ReactNode {
   const { box, cards, now, projectNameFor, serverNameFor, usageHoldFor, offlineFor } = props;
   const layout = props.layout ?? 'column';
@@ -203,6 +205,7 @@ export function ColumnView(props: ColumnViewProps): ReactNode {
               moving={moving}
               silentServer={props.mergedServer ?? null}
               onMove={props.onMoveMerged}
+              look={MERGED_LOOK}
             />
           )}
           {failures.map((failure) => (
