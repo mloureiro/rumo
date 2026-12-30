@@ -754,6 +754,18 @@
   gap: 10px;
 }
 
+.rumo-task-question-lead {
+  margin: 0;
+  color: var(--rumo-text-strong);
+  font-size: var(--rumo-text-body);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.rumo-task-message > .rumo-task-said {
+  display: contents;
+}
+
 .rumo-task-bubble {
   display: flex;
   flex-direction: column;
@@ -781,7 +793,7 @@
   justify-content: flex-end;
 }
 
-.rumo-task-message[data-author='user'] > .rumo-task-bubble {
+.rumo-task-message[data-author='user'] .rumo-task-bubble {
   background: var(--rumo-accent-subtle);
 }
 
@@ -1742,23 +1754,6 @@
   }
 }
 
-@media not (min-width: 75em) {
-  :root:root:root:has(.rumo-task-page .rumo-task-error) .rumo-toasts:not([data-slot='bottom']) {
-    top: calc(
-      var(--rumo-header-height, var(--rumo-header-h)) + var(--task-toast-clear) +
-        var(--rumo-space-4)
-    );
-  }
-
-  :root:has(.rumo-task-page .rumo-task-error) {
-    --task-toast-clear: 93px;
-  }
-
-  :root:has(.rumo-task-page[data-phone] .rumo-task-error) {
-    --task-toast-clear: 138px;
-  }
-}
-
 .rumo-task-notice-link:hover {
   text-decoration: underline;
 }
@@ -1867,6 +1862,54 @@
     :is(.rumo-task-message, .rumo-transcript-event):is(:hover, :focus-within)
     .rumo-task-copy[data-state='idle'] {
     opacity: 1;
+  }
+
+  .rumo-task-page:not([data-compact]) .rumo-task-said {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--rumo-space-1) var(--rumo-space-2);
+  }
+
+  .rumo-task-page:not([data-compact]) .rumo-task-message[data-author='user'] .rumo-task-said {
+    flex-direction: row-reverse;
+  }
+
+  .rumo-task-page:not([data-compact]) .rumo-task-said .rumo-task-copy {
+    min-width: 68px;
+  }
+
+  .rumo-task-page:not([data-compact]) .rumo-task-said > .rumo-task-actions {
+    position: static;
+  }
+
+  .rumo-task-page:not([data-compact]) .rumo-task-said .rumo-copy-refused {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    z-index: 1;
+    padding: 2px var(--rumo-space-2);
+    border-radius: var(--rumo-radius-control);
+    background: var(--rumo-surface-raised);
+    box-shadow: var(--rumo-shadow-float);
+    white-space: nowrap;
+  }
+
+  .rumo-task-page:not([data-compact])
+    .rumo-task-message[data-author='user']
+    .rumo-copy-refused.rumo-copy-refused {
+    right: 0;
+    left: auto;
+  }
+
+  .rumo-task-page:not([data-compact]) .rumo-transcript-event > .rumo-task-said {
+    flex: 1;
+  }
+
+  .rumo-task-page:not([data-compact]) .rumo-task-said > .markdown {
+    flex: 1 1 0;
+    min-width: 0;
   }
 }
 

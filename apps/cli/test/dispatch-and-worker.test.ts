@@ -38,7 +38,7 @@ import { createRunFiles, systemProcessOps } from '../src/shutdown/index.js';
 import { openSession } from '../src/transport/session.js';
 import { writePendingMigration } from '../src/update/migrations.js';
 import { runWatchUnit } from '../src/watch/run.js';
-import { scanWatches, type ScanDeps } from '../src/watch/scan.js';
+import { scanWatches, touchHeartbeat, type ScanDeps } from '../src/watch/scan.js';
 import { WatchStore, type WatchDef, type WatchEvent } from '../src/watch/store.js';
 import { NOT_MARKED_DONE } from '../src/worker/messages.js';
 import { runWorker } from '../src/worker/run.js';
@@ -822,6 +822,86 @@ describe('waits and watches in a tick', () => {
     expect(stub.tasks.get('sleepAAA')?.status).toBe('waiting');
   });
 
+  async function twoEvents() {
+    const rigged = await rig({ env: PROCESS });
+    const { stub } = rigged;
+    const store = new WatchStore(contextOf(rigged).dirs.state);
+    await stub.addTask({ id: 'eventAAA', status: 'waiting', machine: 'test-machine' });
+    stub.patch('eventAAA', { wakeAt: future(60) });
+    store.writeEvent(eventOf('eventAAA'));
+    store.writeEvent({ ...eventOf('eventAAA'), id: 'e2', name: 'lint', text: 'lint passed' });
+    return { ...rigged, store };
+  }
+
+  it('[cli-133] two events of a waiting task are one wake and one comment, each a note of its own', async () => {
+    const { stub, cli, store } = await twoEvents();
+    expect(await cli.run('internal', 'dispatch')).toBe(0);
+    expect(stub.bodies('wake').map((body) => body.noteId)).toEqual(['e1']);
+    expect(stub.bodies('add-note').map((body) => body.noteId)).toContain('e2');
+    expect(stub.notes.get('eventAAA')?.map((note) => note.id)).toEqual(
+      expect.arrayContaining(['e1', 'e2']),
+    );
+    const written = await noteTexts(stub, 'eventAAA');
+    expect(written.filter((text) => text.includes('CI passed'))).toHaveLength(1);
+    expect(written.filter((text) => text.includes('lint passed'))).toHaveLength(1);
+    expect(store.events('eventAAA')).toHaveLength(0);
+  });
+
+  it('[cli-133] two events whose wake answer is lost end as one note each after a scan', async () => {
+    const rigged = await twoEvents();
+    const { stub, cli, store } = rigged;
+    stub.loseAnswerOnce('wake');
+    expect(await cli.run('internal', 'dispatch')).toBe(0);
+    const ctx = contextOf(rigged);
+    await scanWatches(
+      {
+        s: await openSession({ rt: ctx.rt, dirs: ctx.dirs, dryRun: false }),
+        store,
+        dryRun: false,
+        now: () => new Date(),
+        log: () => undefined,
+        exec: () => Promise.resolve({ code: 1, stdout: '' }),
+        isAlive: () => false,
+      },
+      { timeLeftMs: 5_000 },
+    );
+    const written = await noteTexts(stub, 'eventAAA');
+    expect(written.filter((text) => text.includes('CI passed'))).toHaveLength(1);
+    expect(written.filter((text) => text.includes('lint passed'))).toHaveLength(1);
+    expect(store.events('eventAAA')).toHaveLength(0);
+  });
+
+  it('[cli-133] a later event that fails stays for the next scan, and the watches are published', async () => {
+    const rigged = await twoEvents();
+    const { stub, cli, store } = rigged;
+    store.write(watchOf('eventAAA', 'build', 'aaaaaaaaaaaaaaaa'));
+    touchHeartbeat(contextOf(rigged).dirs.state, new Date());
+    stub.failOnce('add-note');
+    await cli.run('internal', 'dispatch');
+    expect(store.events('eventAAA').map((event) => event.id)).toEqual(['e2']);
+    expect(stub.bodies('set-watches')).toHaveLength(1);
+    expect(
+      JSON.parse(await stub.open(bindings.watches('eventAAA'), stub.watches.get('eventAAA') ?? '')),
+    ).toMatchObject({ watches: [{ name: 'build' }], pendingEvents: 1 });
+    expect(await noteTexts(stub, 'eventAAA')).toEqual([expect.stringContaining('CI passed')]);
+    const ctx = contextOf(rigged);
+    await scanWatches(
+      {
+        s: await openSession({ rt: ctx.rt, dirs: ctx.dirs, dryRun: false }),
+        store,
+        dryRun: false,
+        now: () => new Date(),
+        log: () => undefined,
+        exec: () => Promise.resolve({ code: 1, stdout: '' }),
+        isAlive: () => false,
+      },
+      { timeLeftMs: 5_000 },
+    );
+    const written = await noteTexts(stub, 'eventAAA');
+    expect(written.filter((text) => text.includes('lint passed'))).toHaveLength(1);
+    expect(store.events('eventAAA')).toHaveLength(0);
+  });
+
   it('[cli-064] drops the watches of a finished task and applies the stops of the user', async () => {
     const rigged = await rig({ env: PROCESS });
     const { stub, cli } = rigged;
@@ -1043,6 +1123,68 @@ describe('the watch runner', () => {
     expect((await noteTexts(rigged.stub, 'taskAAAA'))[0]).toContain('all ready');
     expect(store.list('taskAAAA').defs).toHaveLength(0);
     expect(store.events('taskAAAA')).toHaveLength(0);
+  });
+
+  it('[cli-131] a wake whose answer is lost is one note with one id when the event goes again', async () => {
+    const rigged = await rig({ env: PROCESS });
+    const { stub } = rigged;
+    const { store, deps } = await runner(rigged);
+    await stub.addTask({ id: 'taskAAAA', status: 'waiting', machine: 'test-machine' });
+    store.write(command('taskAAAA'));
+    stub.loseAnswerOnce('wake');
+    await scanWatches(deps(0, 'all ready\n'), { timeLeftMs: 5_000 });
+    await scanWatches(deps(0, 'all ready\n'), { timeLeftMs: 5_000 });
+    const written = await noteTexts(stub, 'taskAAAA');
+    expect(written).toHaveLength(1);
+    expect(written[0]).toContain('all ready');
+    expect(stub.tasks.get('taskAAAA')?.status).toBe('todo');
+    expect(store.events('taskAAAA')).toHaveLength(0);
+    const [woken] = stub.bodies('wake');
+    expect(woken?.noteId).toEqual(expect.any(String));
+    expect(stub.bodies('add-note').map((body) => body.noteId)).toEqual([woken?.noteId]);
+  });
+
+  it('[cli-131] a comment whose answer is lost is one note when the event goes again', async () => {
+    const rigged = await rig({ env: PROCESS });
+    const { stub } = rigged;
+    const { store, deps } = await runner(rigged);
+    await stub.addTask({ id: 'needsAAA', status: 'needs-me' });
+    store.write(command('needsAAA'));
+    stub.loseAnswerOnce('add-note');
+    await scanWatches(deps(0, 'all ready\n'), { timeLeftMs: 5_000 });
+    await scanWatches(deps(0, 'all ready\n'), { timeLeftMs: 5_000 });
+    expect(await noteTexts(stub, 'needsAAA')).toHaveLength(1);
+    expect(store.events('needsAAA')).toHaveLength(0);
+  });
+
+  it('[cli-131] a wake the server did not apply is applied once when the event goes again', async () => {
+    const rigged = await rig({ env: PROCESS });
+    const { stub } = rigged;
+    const { store, deps } = await runner(rigged);
+    await stub.addTask({ id: 'taskAAAA', status: 'waiting', machine: 'test-machine' });
+    store.write(command('taskAAAA'));
+    stub.failOnce('wake');
+    await scanWatches(deps(0, 'all ready\n'), { timeLeftMs: 5_000 });
+    expect(stub.tasks.get('taskAAAA')?.status).toBe('todo');
+    expect(await noteTexts(stub, 'taskAAAA')).toHaveLength(1);
+    expect(store.events('taskAAAA')).toHaveLength(0);
+  });
+
+  it('[cli-132] a server without message-note-id gets the event and no note id', async () => {
+    const features = FEATURES.filter((feature) => feature !== 'message-note-id');
+    const rigged = await rig({ env: PROCESS, board: { features } });
+    const { stub } = rigged;
+    const { store, deps } = await runner(rigged);
+    await stub.addTask({ id: 'taskAAAA', status: 'waiting', machine: 'test-machine' });
+    await stub.addTask({ id: 'needsAAA', status: 'needs-me' });
+    store.write(command('taskAAAA'));
+    store.write(command('needsAAA'));
+    await scanWatches(deps(0, 'all ready\n'), { timeLeftMs: 5_000 });
+    expect(await noteTexts(stub, 'taskAAAA')).toHaveLength(1);
+    expect(await noteTexts(stub, 'needsAAA')).toHaveLength(1);
+    const sent = [...stub.bodies('wake'), ...stub.bodies('add-note')];
+    expect(sent).toHaveLength(2);
+    for (const body of sent) expect(body).not.toHaveProperty('noteId');
   });
 
   it('[cli-064] a command that fails is kept with its last result, and one that is not due is not run', async () => {

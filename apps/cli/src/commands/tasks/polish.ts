@@ -4,6 +4,7 @@ import { UsageError } from '../../errors.js';
 import { checkedSize } from '../../domain/rules.js';
 import { readNoteFile } from '../../input/note-file.js';
 import type { Context } from '../context.js';
+import { sendOnce } from './note-attempt.js';
 import { sealedNote } from './notes.js';
 import { confirm, resolveTask, session, taskLink } from './support.js';
 
@@ -33,19 +34,17 @@ export async function runPolish(
       'a task cannot post a polished prompt for itself; name the task to polish',
     );
   }
-  const note = await sealedNote(
-    s.keys,
-    run,
-    'agent',
-    'polish',
-    JSON.stringify({ target, title, prompt }),
+  const content = JSON.stringify({ target, title, prompt });
+  const note = await sealedNote(s.keys, run, 'agent', 'polish', content);
+  await sendOnce(ctx, s, { kind: 'polish', task: run, content }, (key) =>
+    s.command(addNoteRoute, {
+      id: run,
+      author: 'agent',
+      kind: 'polish',
+      body: note.body,
+      preview: note.preview,
+      ...key,
+    }),
   );
-  await s.command(addNoteRoute, {
-    id: run,
-    author: 'agent',
-    kind: 'polish',
-    body: note.body,
-    preview: note.preview,
-  });
   confirm(ctx, `posted a polished prompt for ${target} on ${run}  ${taskLink(s, run)}`);
 }

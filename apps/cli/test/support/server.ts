@@ -13,6 +13,8 @@ export interface Answer {
   readonly body?: unknown;
   readonly headers?: Record<string, string>;
   readonly delayMs?: number;
+  readonly drop?: boolean;
+  readonly cut?: boolean;
   readonly stream?: (response: http.ServerResponse) => void;
 }
 
@@ -41,6 +43,15 @@ export async function startServer(handler: Handler): Promise<FakeServer> {
         status: 404,
         body: { error: { code: 'not-found', message: 'no route' } },
       };
+      if (answer.drop === true) {
+        response.destroy();
+        return;
+      }
+      if (answer.cut === true) {
+        response.writeHead(answer.status ?? 200, { 'content-type': 'application/json' });
+        response.write('{', () => setTimeout(() => response.destroy(), 20));
+        return;
+      }
       if (answer.stream !== undefined) {
         response.writeHead(answer.status ?? 200, {
           'content-type': 'text/event-stream',
