@@ -682,7 +682,6 @@ test.describe('the Model row in Details', () => {
 
     test(`[web-526] stays one row with ${entry.name} on a 768 px screen`, async ({ page }) => {
       await page.setViewportSize({ width: 768, height: 1024 });
-      // Every name here fits the row at this width, the long one included.
       await check(page, { ...entry, cut: false });
     });
 

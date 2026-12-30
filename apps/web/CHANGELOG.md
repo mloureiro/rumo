@@ -40,8 +40,8 @@ set-up guide send one id for as long as they are open, so a second click after a
 creates also give up after 20 seconds, and none of them waits for the board to reload.
 
 Settings › Task defaults sets the model and the effort a new task or schedule gets when they are left at Default, and a
-project's page sets its own. A pick is saved at once. The account export carries these values. New task names what Default writes and can leave one
-task to Claude Code, and an empty model or effort reads Claude Code default.
+project's page sets its own. A pick is saved at once. The account export carries these values. New task names what
+Default writes and can leave one task to Claude Code, and an empty model or effort reads Claude Code default.
 
 It declares contract level 1 and the sealing package it was built with, and states clearly when a server is too old or
 too new. The build writes `dist/version.json` with the part version and the contract level.
