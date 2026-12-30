@@ -34,7 +34,7 @@ describe('the Updates page on a server that updates itself', { timeout: 420_000 
   afterEach(async () => {
     await browser?.close();
     browser = undefined;
-    disposeApps(apps, sources as Source[]);
+    disposeApps(apps, sources);
   });
 
   it('[server-app-207] the page stays open through an update queued behind a task and through one forced, and shows the task that came back', async () => {

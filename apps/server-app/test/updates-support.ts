@@ -162,7 +162,7 @@ export RUMO_APP_VERSION
   return { app, source: source as Source, installed, env };
 }
 
-export function disposeApps(apps: RealApp[], sources: Source[]): void {
+export function disposeApps(apps: RealApp[], sources: { close(): void }[]): void {
   for (const source of sources.splice(0)) source.close();
   for (const app of apps.splice(0).reverse()) {
     // The new version and the updater are not children of this process.
