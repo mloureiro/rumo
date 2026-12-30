@@ -140,7 +140,8 @@ export async function startUpdatableApp(options: UpdatableOptions = {}): Promise
     RUMO_KEYCHAIN_PROMPTS: 'off',
     RUMO_DESK_TIMINGS:
       options.deskTimings ?? 'gap=0,poll=200,hold=1000,look=500,wait=20000,nudge=15000,tick=100',
-    RUMO_UPDATE_TIMINGS: 'lock=60000,report=90000,steady=2000,start=60000,stop=60000,relaunch=90000,poll=200',
+    RUMO_UPDATE_TIMINGS:
+      'lock=60000,report=90000,steady=2000,start=60000,stop=60000,relaunch=90000,poll=200',
   };
   const app = await startApp({
     env,
