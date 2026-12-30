@@ -55,6 +55,7 @@ export interface ReasonContext {
 }
 
 export const UNREADABLE_QUESTION = 'The question cannot be read';
+const UNSENT_QUESTION = 'Waits for your answer';
 
 export const offlineSentence = (machine: string, offline: OfflineMachine, now: number): string => {
   const { stopped } = offline;
@@ -78,9 +79,10 @@ const reason = (
 function needsMeReason(card: BoardCard): CardReason | null {
   const { task, note } = card;
   if (task.openQuestion) {
-    return note === null
-      ? reason('question', 'needs-me', 'locked', UNREADABLE_QUESTION)
-      : reason('question', 'needs-me', 'question', note);
+    if (note !== null) return reason('question', 'needs-me', 'question', note);
+    return (task.lastNote?.preview ?? null) === null
+      ? reason('question', 'needs-me', 'question', UNSENT_QUESTION)
+      : reason('question', 'needs-me', 'locked', UNREADABLE_QUESTION);
   }
   const failure = failureOf(task.lastNote, task.status, note);
   if (failure !== null) {

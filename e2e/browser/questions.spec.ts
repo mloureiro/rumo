@@ -1,16 +1,21 @@
+import { writeFileSync } from 'node:fs';
+
+import { bindings } from '@rumo/sealing';
 import { expect, test, type Page } from '@playwright/test';
 
 import { useBoard } from '../src/harness/playwright.js';
-import { column } from '../src/steps/board.js';
+import { UI_TIMEOUT_MS, cardIn, column } from '../src/steps/board.js';
 import {
   COLOUR_QUESTION,
   NAMES,
   SCOPE_QUESTION,
   askPrompt,
+  detailPill,
   expectStdinContaining,
   newTask,
   openBoard,
   openTask,
+  panelAction,
   panelButton,
   questionForm,
   releaseTask,
@@ -28,6 +33,8 @@ import {
 
 const OTHER_ANSWER = 'Only the intro paragraph';
 const ANSWER_NOTE = 'Keep the wording short';
+const FAILURE = 'The agent stopped with an error on task-page: boom.';
+const OWNER_COMMENT = 'I will look at this tonight';
 
 async function askingTask(w: TaskWorld, marker: string, questions: readonly unknown[]) {
   const task = await newTask(w, {
@@ -44,6 +51,48 @@ async function expectQuestionClosed(w: TaskWorld, id: string): Promise<void> {
   await expect
     .poll(async () => (await taskOf(w, id)).openQuestion, { timeout: 60_000 })
     .toBe(false);
+}
+
+async function claimedTask(w: TaskWorld, marker: string) {
+  const task = await newTask(w, { prompt: marker, title: marker });
+  await w.machine.ok('machine.claim-task', { id: task.id, machine: w.machine.name });
+  return task;
+}
+
+async function failRun(w: TaskWorld, id: string): Promise<void> {
+  const bind = (field: 'note.body' | 'note.preview') =>
+    bindings.note({ field, taskId: id, author: 'system', kind: 'event' });
+  await w.machine.ok('machine.fail', {
+    id,
+    body: await w.key.seal(bind('note.body'), FAILURE),
+    preview: await w.key.seal(bind('note.preview'), FAILURE),
+  });
+}
+
+async function askByCli(w: TaskWorld, id: string): Promise<void> {
+  const file = w.machine.tmp.path(`ask-${id}.json`);
+  writeFileSync(file, JSON.stringify({ questions: [COLOUR_QUESTION] }));
+  const asked = await w.machine.cli(['ask', id, '--file', file]);
+  expect(asked.code, asked.stderr).toBe(0);
+}
+
+// The page offers no Comment while a question it can read is open, so the note goes through the client API.
+async function commentThroughApi(w: TaskWorld, id: string, text: string): Promise<void> {
+  const bind = (field: 'note.body' | 'note.preview') =>
+    bindings.note({ field, taskId: id, author: 'user', kind: 'comment' });
+  await w.user.ok('client.tasks.reply', {
+    id,
+    message: {
+      body: await w.key.seal(bind('note.body'), text),
+      preview: await w.key.seal(bind('note.preview'), text),
+    },
+    resume: false,
+  });
+}
+
+function needsMeCard(page: Page, title: string) {
+  const card = cardIn(page, 'needs-me', title);
+  return { card, link: card.getByRole('link', { name: title }) };
 }
 
 function todoCards(page: Page) {
@@ -231,5 +280,54 @@ test.describe('reply with resume without a worker', () => {
     await expect(todoCards(page).first()).toContainText(target.title);
     await expect(todoCards(page).filter({ hasText: first.title })).toHaveCount(1);
     await expect(todoCards(page).filter({ hasText: second.title })).toHaveCount(1);
+  });
+});
+
+test.describe('the reason of a card in Needs me', () => {
+  test.describe.configure({ timeout: 120_000 });
+  const harness = useBoard({ parts: ['api', 'web', 'cli'], features: [], auth: 'no-login' });
+  const world = useWorld(harness, { listener: false });
+
+  test('[web-490] a card still says the failure after the owner comments and changes the priority', async ({
+    page,
+  }) => {
+    const w = await world.get();
+    const task = await claimedTask(w, 'failed-then-commented-marker-11');
+    await failRun(w, task.id);
+    await openTask(page, w, task);
+    await replyBox(page).fill(OWNER_COMMENT);
+    await panelAction(page, NAMES.comment);
+    await expect(thread(page).getByText(OWNER_COMMENT)).toBeVisible();
+    await detailPill(page, 'Priority').click();
+    await page.getByRole('option', { name: /^high$/i }).click();
+    await expect.poll(async () => (await taskOf(w, task.id)).priority).toBe('high');
+
+    await openBoard(page, w);
+
+    const { card, link } = needsMeCard(page, task.title);
+    await expect(card).toContainText('High', { timeout: UI_TIMEOUT_MS });
+    await expect(card).toContainText(FAILURE);
+    await expect(card).not.toContainText(OWNER_COMMENT);
+    await expect(link).toHaveAccessibleDescription(`Run failed: ${FAILURE}`);
+  });
+
+  test('[web-490] a card waits for the answer to a question of the CLI, before and after a comment', async ({
+    page,
+  }) => {
+    const w = await world.get();
+    const task = await claimedTask(w, 'asked-then-commented-marker-12');
+    await askByCli(w, task.id);
+    await openBoard(page, w);
+    const { card, link } = needsMeCard(page, task.title);
+    await expect(card).toContainText('Waits for your answer', { timeout: UI_TIMEOUT_MS });
+    await expect(link).toHaveAccessibleDescription('Question: Waits for your answer.');
+
+    await commentThroughApi(w, task.id, OWNER_COMMENT);
+    await page.reload();
+    await unlockIfAsked(page, w.key.passphrase);
+
+    await expect(card).toContainText('Waits for your answer', { timeout: UI_TIMEOUT_MS });
+    await expect(card).not.toContainText(OWNER_COMMENT);
+    await expect(link).toHaveAccessibleDescription('Question: Waits for your answer.');
   });
 });
