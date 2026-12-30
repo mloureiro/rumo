@@ -2,6 +2,7 @@ import { createClientEpicRoute, createClientProjectRoute } from '@rumo/contract'
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { PROJECT_ALPHA, PROJECT_HOME_ID } from '../test/projects-world.js';
+import { SESSION } from '../test/task-world.js';
 import {
   PhoneWorld,
   serve,
@@ -19,7 +20,12 @@ async function start(page: Page, path: string, width: number): Promise<void> {
     { id: PROJECT_HOME_ID, name: null, icon: null, isDefault: true },
     { id: PROJECT_ALPHA, name: 'Alpha', icon: null, isDefault: false },
   ]);
-  await world.seed({ id: 't1', title: 'A task', status: 'todo' });
+  await world.seed({
+    id: 't1',
+    title: 'A task',
+    status: 'todo',
+    overrides: { sessionId: SESSION },
+  });
   await serve(page.context(), world);
   await page.goto(path);
   await unlock(page);
@@ -238,7 +244,7 @@ test.describe('a dialog returns focus to what opened it', () => {
         await page.getByRole('menuitem', { name: 'Edit prompt' }).click();
       },
       opener,
-      dialog.locator('.mantine-Modal-close'),
+      dialog.getByRole('button', { name: 'Cancel' }),
     );
   });
 });
@@ -284,4 +290,117 @@ test.describe('Discard changes? returns focus', () => {
     await expect(page).toHaveURL(/\/settings\/titles$/);
     await expect(page.locator('#page-start')).toBeFocused();
   });
+});
+
+interface Shape {
+  readonly headLine: string;
+  readonly footLine: string;
+  readonly closeButtons: number;
+  readonly labelGaps: readonly number[];
+  readonly helpGaps: readonly number[];
+}
+
+const shapeOf = (dialog: Locator): Promise<Shape> =>
+  dialog.evaluate((node) => {
+    const lineOf = (selector: string, side: 'borderTopWidth' | 'borderBottomWidth'): string => {
+      const part = node.querySelector(selector);
+      return part === null ? 'missing' : getComputedStyle(part)[side];
+    };
+    const fields = [...node.querySelectorAll('.mantine-InputWrapper-root')].map((field) => ({
+      label: field.querySelector('.mantine-InputWrapper-label')?.getBoundingClientRect(),
+      input: field.querySelector('input, textarea')?.getBoundingClientRect(),
+      help: field.querySelector('.mantine-InputWrapper-description')?.getBoundingClientRect(),
+    }));
+    return {
+      headLine: lineOf('.mantine-Modal-header', 'borderBottomWidth'),
+      footLine: lineOf('.rumo-dialog-foot', 'borderTopWidth'),
+      closeButtons: node.querySelectorAll('.mantine-Modal-close').length,
+      labelGaps: fields.flatMap(({ label, input }) =>
+        label === undefined || input === undefined ? [] : [input.top - label.bottom],
+      ),
+      helpGaps: fields.flatMap(({ help, input }) =>
+        help === undefined || input === undefined ? [] : [help.top - input.bottom],
+      ),
+    };
+  });
+
+const fromButton =
+  (name: string) =>
+  (page: Page): Promise<void> =>
+    page.getByRole('main').getByRole('button', { name }).first().click();
+
+const fromTaskMenu =
+  (name: string) =>
+  async (page: Page): Promise<void> => {
+    await page.getByRole('button', { name: 'Task actions menu' }).click();
+    await page.getByRole('menuitem', { name }).click();
+  };
+
+const SHAPED: readonly {
+  readonly title: string;
+  readonly path: string;
+  readonly fields: number;
+  readonly help: number;
+  readonly closeButtons?: number;
+  open(page: Page): Promise<void>;
+}[] = [
+  {
+    title: 'Delete account?',
+    path: '/settings/account',
+    fields: 1,
+    help: 1,
+    open: fromButton('Delete account'),
+  },
+  {
+    title: 'Add machine',
+    path: '/settings/machines',
+    fields: 1,
+    help: 1,
+    closeButtons: 1,
+    open: fromButton('Add machine'),
+  },
+  {
+    title: 'New project',
+    path: '/settings/projects',
+    fields: 1,
+    help: 0,
+    open: fromButton('New project'),
+  },
+  {
+    title: 'Add server',
+    path: '/settings/servers',
+    fields: 2,
+    help: 0,
+    open: fromButton('Add server'),
+  },
+  {
+    title: 'Edit prompt',
+    path: '/tasks/t1',
+    fields: 2,
+    help: 0,
+    open: fromTaskMenu('Edit prompt'),
+  },
+  { title: 'Fork', path: '/tasks/t1', fields: 2, help: 0, open: fromTaskMenu('Fork') },
+];
+
+test.describe('every form dialog has the same shape', () => {
+  for (const { width, tag } of [
+    { width: 375, tag: '' },
+    { width: 1280, tag: ' @desktop' },
+  ])
+    for (const { title, path, fields, help, closeButtons = 0, open } of SHAPED)
+      test(`[web-123] [web-712] ${title} has a head, a foot, and room around its fields at ${width}${tag}`, async ({
+        page,
+      }) => {
+        await start(page, path, width);
+        await open(page);
+        const dialog = page.getByRole('dialog', { name: title, exact: true });
+        await expect(dialog).toBeVisible();
+        const shape = await shapeOf(dialog);
+        expect(shape).toMatchObject({ headLine: '1px', footLine: '1px', closeButtons });
+        expect(shape.labelGaps).toHaveLength(fields);
+        expect(Math.min(...shape.labelGaps)).toBeGreaterThanOrEqual(5);
+        expect(shape.helpGaps).toHaveLength(help);
+        for (const gap of shape.helpGaps) expect(gap).toBeGreaterThanOrEqual(5);
+      });
 });

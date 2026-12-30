@@ -1,5 +1,5 @@
 import { deleteClientAccountRoute } from '@rumo/contract';
-import { Button, Text, TextInput } from '@mantine/core';
+import { Button, TextInput } from '@mantine/core';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   useEffect,
@@ -12,6 +12,7 @@ import {
 } from 'react';
 
 import { downloadText } from '../../components/download.js';
+import { GATE_FIELD_ORDER } from '../../components/gate-parts.js';
 import { DownloadSimple, Trash, UploadSimple } from '../../components/icons.js';
 import {
   Notice,
@@ -274,24 +275,25 @@ function DeleteDialog(props: {
       onSubmit={submit}
       fields={
         <>
-          <Text>
+          <p>
             This deletes <strong>{owner}</strong> and everything stored for it on this server. It
             cannot be undone. Export first if you want a copy.
-          </Text>
+          </p>
           {counts === undefined || counts === null ? null : (
             <Notice tone="danger">{deletionSummary(counts)}</Notice>
           )}
           <TextInput
             label="Type your username"
             description={`Type ${owner} to confirm.`}
+            inputWrapperOrder={GATE_FIELD_ORDER}
             value={typed}
             onChange={(event) => setTyped(event.currentTarget.value)}
             data-autofocus
           />
           {failure === null ? null : <Notice tone="danger">{failure.sentence}</Notice>}
-          <SilentReason id={silentId} reason={silent} />
         </>
       }
+      notes={<SilentReason id={silentId} reason={silent} />}
       footer={
         <Button
           type="submit"

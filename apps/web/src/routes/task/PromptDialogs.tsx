@@ -1,4 +1,4 @@
-import { Button, Modal, Stack, Text, TextInput, Textarea } from '@mantine/core';
+import { Button, Modal, Text, TextInput, Textarea } from '@mantine/core';
 import { useId, useState, type ReactNode } from 'react';
 
 import {
@@ -8,10 +8,13 @@ import {
   useFailure,
   useSilentReason,
 } from '../../components/index.js';
+import { DialogBody, DialogFoot, useDialogFrame } from '../../components/DialogFrame.js';
 import { Check, GitFork } from '../../components/icons.js';
 import { useDraft, useDraftStore } from '../../drafts/index.js';
 import { useCreateTask, type SentCreate } from '../../new-task/use-create-task.js';
 import type { PolishRewrite } from './action-model.js';
+
+const WIDTH = 620;
 
 const glyph = (Icon: typeof Check): ReactNode => (
   <Icon size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />
@@ -38,6 +41,7 @@ function PromptForm(props: {
   readonly submitIcon: ReactNode;
   readonly textFirst?: boolean;
   readonly submit: PromptSubmit;
+  readonly onCancel: () => void;
 }): ReactNode {
   const [titleDraft, setTitleDraft] = useDraft(`${props.draftKey}:title`, props.initial.title);
   const [textDraft, setTextDraft] = useDraft(`${props.draftKey}:text`, props.initial.text);
@@ -79,6 +83,7 @@ function PromptForm(props: {
   );
   return (
     <form
+      className="rumo-dialog-form"
       onSubmit={(event) => {
         event.preventDefault();
         if (!ready || submit.busy || silent !== null) return;
@@ -88,24 +93,30 @@ function PromptForm(props: {
         });
       }}
     >
-      <Stack>
+      <DialogBody>
         {props.textFirst === true ? [textField, titleField] : [titleField, textField]}
-        <div className="rumo-failure-foot">
-          <FormFailure reason={submit.failure} />
-          <SilentReason id={silentId} reason={silent} />
-          <div className="rumo-failure-actions">
-            <Button
-              type="submit"
-              disabled={!ready || silent !== null}
-              aria-describedby={silent === null ? undefined : silentId}
-              aria-disabled={submit.busy || undefined}
-              leftSection={props.submitIcon}
-            >
-              {props.submitLabel}
-            </Button>
-          </div>
-        </div>
-      </Stack>
+      </DialogBody>
+      <DialogFoot
+        notes={
+          <>
+            <FormFailure reason={submit.failure} />
+            <SilentReason id={silentId} reason={silent} />
+          </>
+        }
+      >
+        <Button variant="subtle" color="var(--rumo-text)" onClick={props.onCancel}>
+          Cancel
+        </Button>
+        <Button
+          type="submit"
+          disabled={!ready || silent !== null}
+          aria-describedby={silent === null ? undefined : silentId}
+          aria-disabled={submit.busy || undefined}
+          leftSection={props.submitIcon}
+        >
+          {props.submitLabel}
+        </Button>
+      </DialogFoot>
     </form>
   );
 }
@@ -136,6 +147,7 @@ function ForkForm(props: {
       textLabel="Instructions"
       submitLabel="Fork"
       submitIcon={glyph(GitFork)}
+      onCancel={props.onDone}
       textFirst
       submit={{
         busy: fork.submitting,
@@ -157,8 +169,9 @@ export function ForkDialog(props: {
   readonly onClose: () => void;
   readonly onFork: Fork;
 }): ReactNode {
+  const frame = useDialogFrame(WIDTH);
   return (
-    <Modal opened={props.opened} onClose={props.onClose} title="Fork" centered size="lg">
+    <Modal opened={props.opened} onClose={props.onClose} title="Fork" {...frame}>
       <ForkForm taskId={props.taskId} onFork={props.onFork} onDone={props.onClose} />
     </Modal>
   );
@@ -180,6 +193,7 @@ function EditPromptForm(props: {
       textLabel="Prompt"
       submitLabel="Save"
       submitIcon={glyph(Check)}
+      onCancel={props.onDone}
       submit={{
         busy,
         failure: failure?.sentence ?? null,
@@ -209,8 +223,9 @@ export function EditPromptDialog(props: {
   readonly onClose: () => void;
   readonly onSave: (value: PromptValue) => Promise<string | null>;
 }): ReactNode {
+  const frame = useDialogFrame(WIDTH);
   return (
-    <Modal opened={props.opened} onClose={props.onClose} title="Edit prompt" centered size="lg">
+    <Modal opened={props.opened} onClose={props.onClose} title="Edit prompt" {...frame}>
       <EditPromptForm
         taskId={props.taskId}
         initial={props.initial}
@@ -228,6 +243,7 @@ export function PolishDialog(props: {
   readonly onApply: (rewrite: PolishRewrite) => Promise<string | null>;
 }): ReactNode {
   const { rewrite } = props;
+  const frame = useDialogFrame(WIDTH);
   const [busy, setBusy] = useState(false);
   const { failure, report, clear } = useFailure();
   const silent = useSilentReason('Apply prompt');
@@ -237,49 +253,48 @@ export function PolishDialog(props: {
     props.onClose();
   };
   return (
-    <Modal
-      opened={rewrite !== null}
-      onClose={close}
-      title="Apply the polished prompt?"
-      centered
-      size="lg"
-    >
+    <Modal opened={rewrite !== null} onClose={close} title="Apply the polished prompt?" {...frame}>
       {rewrite === null ? null : (
-        <Stack>
-          <Text size="sm">
-            This replaces the title and prompt of {props.parentTitle}. The old text stays in its
-            thread as a note.
-          </Text>
-          <Text fw={600}>{rewrite.title}</Text>
-          <Markdown>{rewrite.prompt}</Markdown>
-          <div className="rumo-failure-foot">
-            <FormFailure reason={failure?.sentence ?? null} />
-            <SilentReason id={silentId} reason={silent} />
-            <div className="rumo-failure-actions">
-              <Button variant="subtle" color="var(--rumo-text)" onClick={close}>
-                Cancel
-              </Button>
-              <Button
-                aria-disabled={busy || undefined}
-                disabled={silent !== null}
-                aria-describedby={silent === null ? undefined : silentId}
-                leftSection={glyph(Check)}
-                onClick={() => {
-                  if (busy) return;
-                  setBusy(true);
-                  clear();
-                  void props.onApply(rewrite).then((reason) => {
-                    setBusy(false);
-                    if (reason === null) close();
-                    else report(reason);
-                  });
-                }}
-              >
-                Apply prompt
-              </Button>
-            </div>
-          </div>
-        </Stack>
+        <>
+          <DialogBody>
+            <p>
+              This replaces the title and prompt of {props.parentTitle}. The old text stays in its
+              thread as a note.
+            </p>
+            <Text fw={600}>{rewrite.title}</Text>
+            <Markdown>{rewrite.prompt}</Markdown>
+          </DialogBody>
+          <DialogFoot
+            notes={
+              <>
+                <FormFailure reason={failure?.sentence ?? null} />
+                <SilentReason id={silentId} reason={silent} />
+              </>
+            }
+          >
+            <Button variant="subtle" color="var(--rumo-text)" onClick={close}>
+              Cancel
+            </Button>
+            <Button
+              aria-disabled={busy || undefined}
+              disabled={silent !== null}
+              aria-describedby={silent === null ? undefined : silentId}
+              leftSection={glyph(Check)}
+              onClick={() => {
+                if (busy) return;
+                setBusy(true);
+                clear();
+                void props.onApply(rewrite).then((reason) => {
+                  setBusy(false);
+                  if (reason === null) close();
+                  else report(reason);
+                });
+              }}
+            >
+              Apply prompt
+            </Button>
+          </DialogFoot>
+        </>
       )}
     </Modal>
   );

@@ -35,7 +35,7 @@ describe('drafts in the task editors', () => {
     await chooseTaskMenuItem(user, 'Edit prompt');
     let dialog = within(await screen.findByRole('dialog', { name: 'Edit prompt' }));
     await user.type(dialog.getByRole('textbox', { name: 'Prompt' }), ' with more');
-    await user.click(screen.getByRole('button', { name: 'Close dialog' }));
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
     await chooseTaskMenuItem(user, 'Edit prompt');
@@ -70,7 +70,7 @@ describe('drafts in the task editors', () => {
     let dialog = within(await screen.findByRole('dialog', { name: 'Fork' }));
     await user.type(dialog.getByRole('textbox', { name: 'Instructions' }), 'Second pass');
     await user.type(dialog.getByRole('textbox', { name: 'Title' }), 'Follow-up');
-    await user.click(screen.getByRole('button', { name: 'Close dialog' }));
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
     await chooseTaskMenuItem(user, 'Fork');

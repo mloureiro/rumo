@@ -113,8 +113,9 @@ describe('Settings › Links', () => {
     await user.click(screen.getByRole('button', { name: 'Save rules' }));
 
     const notice = await inPlace(CONFLICT_TEXT);
-    expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.getAllByText(/changed somewhere else/)).toHaveLength(1);
+    expect(toastOf()).toHaveTextContent(CONFLICT_TEXT);
+    const main = within(screen.getByRole('main'));
+    expect(main.getAllByText(/changed somewhere else/)).toHaveLength(1);
     expect(notice.closest('[role="status"]')).not.toBeNull();
     expect(notice.closest('.rumo-toasts')).toBeNull();
     expect(world.documentWrites).toEqual([]);
@@ -126,7 +127,7 @@ describe('Settings › Links', () => {
 
     await user.type(screen.getByLabelText('Pattern 2'), 'y');
     expect(screen.getByRole('button', { name: 'Save rules' })).toBeDisabled();
-    expect(screen.getAllByText(/changed somewhere else/)).toHaveLength(1);
+    expect(main.getAllByText(/changed somewhere else/)).toHaveLength(1);
     await user.type(screen.getByLabelText('Pattern 2'), '{Backspace}');
 
     await user.click(screen.getByRole('button', { name: 'Discard changes' }));
