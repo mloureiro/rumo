@@ -17,6 +17,7 @@ import {
   mayBeRestarting,
   pausedAndContinued,
   useRunningTasks,
+  useSilentTooLong,
   useTaskTitles,
   useUpdate,
   useUpdateAction,
@@ -71,6 +72,7 @@ export function UpdatesPanel(): ReactNode {
   };
 
   const now = useNow();
+  const tooLong = useSilentTooLong(serverId, query.dataUpdatedAt);
   const oneMachine = machines !== undefined && machines.length <= 1;
   const machineOf = (id: string): string | null =>
     (machines?.length ?? 0) > 1
@@ -122,7 +124,8 @@ export function UpdatesPanel(): ReactNode {
                 (machines?.length ?? 0) > 0 && machines?.every((one) => !one.machine.grant) === true
               }
               titleOf={titleOf}
-              silentSince={query.isError ? query.dataUpdatedAt : null}
+              silent={query.isError}
+              tooLong={tooLong}
               busy={busy}
               headingRef={heading}
               onAction={run}

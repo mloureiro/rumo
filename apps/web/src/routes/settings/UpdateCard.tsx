@@ -7,7 +7,6 @@ import { Notice } from '../../components/index.js';
 import { useNow } from '../../time/clock.js';
 import { parseTime } from '../../time/format.js';
 import {
-  SILENT_TOO_LONG_MS,
   canStillCancel,
   checkedText,
   firstCard,
@@ -43,7 +42,8 @@ export interface UpdateCardProps {
   readonly oneMachine: boolean;
   readonly mayNeedYou: boolean;
   readonly titleOf: TitleOf;
-  readonly silentSince: number | null;
+  readonly silent: boolean;
+  readonly tooLong: boolean;
   readonly busy: UpdateAction | null;
   readonly headingRef: Ref<HTMLHeadingElement>;
   readonly onAction: (action: UpdateAction) => void;
@@ -185,7 +185,6 @@ function Actions({ card, ...props }: UpdateCardProps & { readonly card: FirstCar
 
 function Body({ card, ...props }: UpdateCardProps & { readonly card: FirstCard }): ReactNode {
   const { running, titleOf } = props;
-  const now = useNow(5_000);
   const where = props.oneMachine ? ' on this Mac' : '';
   // Nothing is going to restart, so nothing is said about a restart or its tasks.
   if ((card.kind === 'ready' || card.kind === 'queued') && stopsAll(props.state)) return null;
@@ -226,7 +225,7 @@ function Body({ card, ...props }: UpdateCardProps & { readonly card: FirstCard }
   }
   if (card.kind === 'working') {
     const { job } = card;
-    const silent = props.silentSince !== null && mayBeRestarting(job);
+    const silent = props.silent && mayBeRestarting(job);
     const listed = running.length === 0 || props.oneMachine ? running.length : null;
     const tasks = job.tasks.length === 0 ? listed : job.tasks.length;
     const judged = job.tasks.filter((task) => task.state !== null);
@@ -234,9 +233,7 @@ function Body({ card, ...props }: UpdateCardProps & { readonly card: FirstCard }
       <>
         <UpdateSteps steps={updateSteps(job, tasks, silent)} />
         <UpdateTaskRows label="Tasks" rows={verdictRows(judged)} titleOf={titleOf} />
-        {silent && now - (props.silentSince as number) > SILENT_TOO_LONG_MS ? (
-          <Notice tone="warn">{NOT_BACK_TEXT}</Notice>
-        ) : null}
+        {silent && props.tooLong ? <Notice tone="warn">{NOT_BACK_TEXT}</Notice> : null}
       </>
     );
   }

@@ -56,8 +56,8 @@ export function useUpdate({ page }: { readonly page: boolean }) {
   return { serverId, availability, query };
 }
 
-export const useHeldUpdate = (serverId: string): UiUpdateState | undefined =>
-  useQuery<UiUpdateState>({ queryKey: updateKey(serverId), queryFn: skipToken }).data;
+export const useHeldUpdate = (serverId: string) =>
+  useQuery<UiUpdateState>({ queryKey: updateKey(serverId), queryFn: skipToken });
 
 export type UpdateAction = 'check' | 'idle' | 'now' | 'cancel' | 'back';
 

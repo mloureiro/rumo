@@ -459,6 +459,8 @@ describe('Settings › Updates, through the restart', () => {
     renderApp({ path: '/settings/updates', check: server.check });
     await card('Updating to version 0.0.2');
 
+    // A long life of the tab is not a silence.
+    await advance(10 * 60_000);
     await server.fallSilent();
     const current = () => screen.getByRole('listitem', { current: 'step' });
     expect(current()).toHaveTextContent('Starting version 0.0.2');
@@ -468,8 +470,15 @@ describe('Settings › Updates, through the restart', () => {
     expect(screen.queryByText(/could not be read/)).not.toBeInTheDocument();
     expect(screen.queryByText(/has not come back yet/)).not.toBeInTheDocument();
 
-    await advance(4 * 60_000);
+    await advance(3 * 60_000);
+    expect(screen.getByText(/is updating/)).toBeInTheDocument();
+    expect(screen.queryByText(/is not answering/)).not.toBeInTheDocument();
+
+    await advance(60_000);
     expect(screen.getByText(/has not come back yet/)).toBeInTheDocument();
+    expect(screen.getByText(/is not answering/)).toBeInTheDocument();
+    expect(screen.getByText(/^Last answer/)).toBeInTheDocument();
+    expect(screen.queryByText(/is updating/)).not.toBeInTheDocument();
 
     world.update = updateState({ installed: '0.0.2', result: updateResult() });
     await server.answerAgain();
@@ -478,6 +487,24 @@ describe('Settings › Updates, through the restart', () => {
       await screen.findByRole('heading', { name: 'Updated from 0.0.1 to 0.0.2' }),
     ).toBeInTheDocument();
     expect(screen.queryByText(/has not come back yet/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/is not answering|is updating/)).not.toBeInTheDocument();
+  });
+
+  it('[web-643] gives up at once on a tab that slept through the limit', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    world.update = updateState({ job: updateJob({ step: 'stopping', when: 'now' }) });
+    const server = silentServer({ check: world.check, fetch: world.fetch });
+    vi.stubGlobal('fetch', world.fetch);
+    renderApp({ path: '/', check: server.check });
+    await advance(100);
+    await server.fallSilent();
+    expect(await screen.findByText(/is updating/)).toBeInTheDocument();
+
+    // The wall clock moves and no timer fires, as while a Mac or a phone sleeps.
+    vi.setSystemTime(Date.now() + 60 * 60_000);
+    await advance(1_000);
+    expect(screen.getByText(/is not answering/)).toBeInTheDocument();
+    expect(screen.queryByText(/is updating/)).not.toBeInTheDocument();
   });
 
   it('[web-643] says the read failed when no update is running', async () => {

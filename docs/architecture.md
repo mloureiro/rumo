@@ -219,7 +219,7 @@ naming the variables involved (api-021).
 | feeds             | `FEEDS` (`on`, `off`)                                                                                                                                             | `on`                      | api-023, 092          |
 | web               | `WEB_ROOT` (a directory holding the browser client's build)                                                                                                       | unset: no static files    | api-108–110           |
 | control           | `CONTROL_SOCKET` (a Unix socket path)                                                                                                                             | unset: no control channel | api-111, 120          |
-| updates           | `APP_SOCKET` (the server app's Unix socket), `SERVER_OWNER` (a user name)                                                                                         | unset: no server updates  | api-160–164           |
+| updates           | `APP_SOCKET` (the server app's Unix socket), `SERVER_OWNER` (a user name)                                                                                         | unset: no server updates  | api-164–168           |
 | access log        | `ACCESS_LOG` (a file path): lines of `<UTC time> <METHOD> <path> <status> <n>ms`, rotated to `.1` at 10 MiB; from 1,000 ms a `WARN` on stderr, with or without it | unset                     | api-112, 156–158      |
 | tls (conditional) | `TLS_CERT`, `TLS_KEY`, or `TLS_SELF_SIGNED_DIR`                                                                                                                   | unset                     | api-124               |
 

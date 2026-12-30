@@ -2,7 +2,12 @@ import type { ReactNode } from 'react';
 import { useLocation } from 'react-router';
 
 import { isNotAnswering, useServers, type ServerEntry } from '../servers/index.js';
-import { UpdateNotice, mayBeRestarting, useHeldUpdate } from '../updates/index.js';
+import {
+  UpdateNotice,
+  mayBeRestarting,
+  useHeldUpdate,
+  useSilentTooLong,
+} from '../updates/index.js';
 import { useNow } from '../time/clock.js';
 import { agoText } from '../time/format.js';
 import { Notice } from './Notice.js';
@@ -29,8 +34,10 @@ export const UPDATING_TEXT = 'Rumo Server is updating. It comes back in a moment
 function DownBanner({ server }: { readonly server: ServerEntry }): ReactNode {
   const { lastAnswerAt } = useServers();
   const at = lastAnswerAt(server.id);
-  const job = useHeldUpdate(server.id)?.job ?? null;
-  if (job !== null && mayBeRestarting(job)) {
+  const held = useHeldUpdate(server.id);
+  const tooLong = useSilentTooLong(server.id, held.dataUpdatedAt);
+  const job = held.data?.job ?? null;
+  if (job !== null && mayBeRestarting(job) && !tooLong) {
     return (
       <Notice tone="info">
         <span className="rumo-connection-text">{UPDATING_TEXT}</span>
