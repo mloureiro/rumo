@@ -474,12 +474,12 @@ describe('Settings › Updates, through the restart', () => {
     vi.setSystemTime(Date.now() + 3 * 60_000);
     await advance(1_000);
     expect(screen.getByText(/is updating/)).toBeInTheDocument();
-    expect(screen.queryByText(/is not answering/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/is not answering\. Rumo retries/)).not.toBeInTheDocument();
 
     vi.setSystemTime(Date.now() + 60_000);
     await advance(1_000);
     expect(screen.getByText(/has not come back yet/)).toBeInTheDocument();
-    expect(screen.getByText(/is not answering/)).toBeInTheDocument();
+    expect(screen.getByText(/is not answering\. Rumo retries/)).toBeInTheDocument();
     expect(screen.getByText(/^Last answer/)).toBeInTheDocument();
     expect(screen.queryByText(/is updating/)).not.toBeInTheDocument();
 
@@ -508,7 +508,7 @@ describe('Settings › Updates, through the restart', () => {
     // The wall clock moves and no timer fires, as while a Mac or a phone sleeps.
     vi.setSystemTime(Date.now() + 60 * 60_000);
     await advance(1_000);
-    expect(screen.getByText(/is not answering/)).toBeInTheDocument();
+    expect(screen.getByText(/is not answering\. Rumo retries/)).toBeInTheDocument();
     expect(screen.queryByText(/is updating/)).not.toBeInTheDocument();
   });
 
