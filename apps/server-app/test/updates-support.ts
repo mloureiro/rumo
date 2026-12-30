@@ -6,6 +6,7 @@ import {
   cpSync,
   createReadStream,
   mkdirSync,
+  readdirSync,
   readFileSync,
   statSync,
   writeFileSync,
@@ -171,10 +172,29 @@ export function disposeApps(apps: RealApp[], sources: Source[]): void {
   }
 }
 
+// The released page carries its version in the built script, so a copy of the bundle gets it written in,
+// under new names because a browser keeps an asset for ever.
+function stampPage(site: string, version: string): void {
+  const assets = join(site, 'assets');
+  const own = join(assets, version);
+  const names = readdirSync(assets);
+  mkdirSync(own);
+  let stamped = 0;
+  for (const name of names) {
+    const content = readFileSync(join(assets, name), 'utf8');
+    stamped += content.split(`\`${OLD}\``).length - 1;
+    writeFileSync(join(own, name), content.replaceAll(`\`${OLD}\``, `\`${version}\``));
+  }
+  if (stamped === 0) throw new Error(`the built page does not carry ${OLD}`);
+  const index = join(site, 'index.html');
+  writeFileSync(index, readFileSync(index, 'utf8').replaceAll('/assets/', `/assets/${version}/`));
+}
+
 export interface WebSource {
   url: string;
   // Releases the bundled browser client as `version`, with its page marked and one asset of its own.
-  publish(version: string): void;
+  // `working` keeps a page that runs and was built as that version.
+  publish(version: string, working?: boolean): void;
   close(): void;
 }
 
@@ -184,7 +204,7 @@ export async function webReleaseSource(scratch: string): Promise<WebSource> {
   let base = '';
   const sha = (content: Buffer | string): string =>
     createHash('sha256').update(content).digest('hex');
-  const publish = (version: string): void => {
+  const publish = (version: string, working = false): void => {
     const folder = join(scratch, 'web-release', version);
     const site = join(folder, 'site');
     cpSync(join(RESOURCES_DIR, 'web'), site, { recursive: true });
@@ -193,7 +213,8 @@ export async function webReleaseSource(scratch: string): Promise<WebSource> {
       contractVersion: string;
     };
     writeFileSync(join(site, 'version.json'), JSON.stringify({ ...stamp, version }));
-    writeFileSync(join(site, 'index.html'), `<html>browser client ${version}</html>`);
+    if (working) stampPage(site, version);
+    else writeFileSync(join(site, 'index.html'), `<html>browser client ${version}</html>`);
     writeFileSync(join(site, 'assets', `marker-${version}.js`), version);
     const archive = join(folder, 'rumo-web.zip');
     execFileSync('/usr/bin/zip', ['-qr', archive, '.'], { cwd: site });
