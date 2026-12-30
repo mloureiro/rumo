@@ -23,11 +23,14 @@
     "@rumo/contract": "workspace:^1.0.0",
     "@rumo/sealing": "workspace:^1.0.0",
     "@tanstack/react-query": "^5.108.4",
+    "hast-util-to-jsx-runtime": "2.3.7",
+    "lowlight": "^3.3.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-markdown": "^10.1.0",
     "react-router": "^8.5.2",
-    "rehype-sanitize": "^6.0.0"
+    "rehype-sanitize": "^6.0.0",
+    "remark-gfm": "^4.0.1"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",
