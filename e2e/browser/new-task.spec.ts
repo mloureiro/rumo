@@ -304,7 +304,7 @@ test.describe('task defaults', () => {
     auth: 'no-login',
   });
 
-  test('[web-756] the account default model set in Settings reaches claude for a task created with Model left at Default', async ({
+  test('[web-757] the account default model set in Settings reaches claude for a task created with Model left at Default', async ({
     page,
   }) => {
     test.setTimeout(RUN_TIMEOUT_MS + 60_000);

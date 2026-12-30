@@ -1,3 +1,4 @@
+import { QueryClient } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -88,12 +89,12 @@ describe('Settings › Updates, the first card', () => {
       ['Check now', 'Try again'],
     ],
     [
-      'a version that did not start',
+      'a version that did not work',
       updateState({
         latest: { server: '0.0.2', web: null },
         result: updateResult({ outcome: 'went-back', reason: 'it did not report' }),
       }),
-      'Version 0.0.2 did not start',
+      'Version 0.0.2 did not work',
       /You have 0\.0\.1/,
       ['Check now', 'Try again'],
     ],
@@ -917,6 +918,7 @@ describe('Settings › Updates, by itself', () => {
   const APP_MANAGEMENT =
     'macOS does not let Rumo Server replace itself yet. On the Mac, open System Settings, Privacy & Security, App Management, and turn on Rumo Server.';
   const FIRST = 'The first update needs you at the Mac, because macOS may ask for permission.';
+  const PAUSED = 'The last update of the server did not work, so newer versions wait for you.';
 
   it.each([
     [
@@ -954,6 +956,11 @@ describe('Settings › Updates, by itself', () => {
       blocked('cancelled'),
       'You cancelled the update to 0.0.2. A newer version installs by itself.',
     ],
+    [
+      'a version that did not work',
+      blocked('went-back'),
+      `${PAUSED} Press Update while you can watch it, or turn this off and on again.`,
+    ],
     ['a reason this page does not know', blocked('new-one', 'macOS said no'), 'macOS said no.'],
   ])('[web-725] says under the switch what to do about %s', async (_name, reason, text) => {
     world.update = updateState({ auto: true, latest: newer, blocked: reason });
@@ -977,6 +984,11 @@ describe('Settings › Updates, by itself', () => {
       'first-by-hand',
       `${FIRST} When the next version is ready, update once by hand. After that it updates by itself.`,
     ],
+    [
+      'a version that did not work',
+      'went-back',
+      `${PAUSED} When the next version is ready, update once by hand, or turn this off and on again.`,
+    ],
   ])(
     '[web-732] names no button about %s when no server version is on offer',
     async (_name, code, text) => {
@@ -997,16 +1009,46 @@ describe('Settings › Updates, by itself', () => {
   const HELD = 'Version 0.0.2 is not tried again by itself. A newer version installs by itself.';
 
   it.each([
-    ['a cancelled update', { blocked: blocked('cancelled') }, /^You cancelled the update/, false],
-    ['a try that did not work', { blocked: blocked('tried') }, /^The update to 0\.0\.2/, false],
-    ['a version that is tried again', { result: notInstalled() }, AGAIN, false],
-    ['a version that is held', { held: ['0.0.2'], result: notInstalled() }, HELD, false],
-    ['what he has to do something about', { blocked: blocked('keychain') }, /^macOS would/, true],
-  ])('[web-733] speaks of %s under the switch', async (_name, over, text, warns) => {
+    [
+      'a cancelled update',
+      { blocked: blocked('cancelled') },
+      /^You cancelled the update/,
+      false,
+      true,
+    ],
+    [
+      'a try that did not work',
+      { blocked: blocked('tried') },
+      /^The update to 0\.0\.2/,
+      false,
+      true,
+    ],
+    ['a version that is tried again', { result: notInstalled() }, AGAIN, false, false],
+    ['a version that is held', { held: ['0.0.2'], result: notInstalled() }, HELD, false, true],
+    [
+      'what he has to do something about',
+      { blocked: blocked('keychain') },
+      /^macOS would/,
+      true,
+      false,
+    ],
+    [
+      'updating paused by a version that went back',
+      {
+        held: ['0.0.2'],
+        result: notInstalled({ outcome: 'went-back' }),
+        blocked: blocked('went-back'),
+      },
+      /^The last update of the server did not work/,
+      true,
+      false,
+    ],
+  ])('[web-733] speaks of %s under the switch', async (_name, over, text, warns, promises) => {
     world.update = updateState({ auto: true, latest: newer, ...over });
     render();
     expect((await under()).getByText(text)).toBeInTheDocument();
     expect((await under()).queryByRole('status') !== null).toBe(warns);
+    expect(screen.queryByText(/newer version installs by itself/) !== null).toBe(promises);
   });
 
   const ABOVE = 'It does not update by itself until you have done what the card above says.';
@@ -1108,10 +1150,15 @@ describe('Settings › Updates, by itself', () => {
   });
 
   it.each([
-    ['says what Cancel does with the switch on', true, 1],
-    ['says nothing about it with the switch off', false, 0],
-  ])('[web-728] %s', async (_name, auto, lines) => {
-    world.update = updateState({ auto, job: updateJob({ by: 'auto', waitingFor: ['task-a'] }) });
+    ['says what Cancel does with the switch on', true, null, 1],
+    ['says nothing about it with the switch off', false, null, 0],
+    ['says nothing about it while updating is paused', true, blocked('went-back'), 0],
+  ])('[web-728] %s', async (_name, auto, reason, lines) => {
+    world.update = updateState({
+      auto,
+      blocked: reason,
+      job: updateJob({ by: 'owner', waitingFor: ['task-a'] }),
+    });
     render();
     const first = await card('Version 0.0.2 waits for 1 task');
     expect(buttons(first)).toEqual(['Cancel update', 'Update now']);
@@ -1143,6 +1190,27 @@ describe('Settings › Updates, by itself', () => {
 describe('the shell notices about updates', () => {
   const FAILED = 'The update to 0.0.2 did not work. The previous version is running.';
 
+  const openShell = () => {
+    const mounted = vi.spyOn(QueryClient.prototype, 'mount');
+    const view = render('/');
+    const client = mounted.mock.contexts.at(-1) as QueryClient;
+    mounted.mockRestore();
+    return { ...view, client };
+  };
+
+  const noticesReady = async (client: QueryClient) => {
+    await waitFor(() => {
+      const read = client
+        .getQueryCache()
+        .getAll()
+        .filter((query) => query.state.data !== undefined)
+        .map((query) => query.queryKey);
+      expect(read.some((key) => key[0] === 'server-update')).toBe(true);
+      expect(read.some((key) => key.at(-1) === 'settings-document')).toBe(true);
+    });
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
+  };
+
   it('[web-685] keeps a closed notice closed after a reload, and shows a new failure', async () => {
     world.update = updateState({ result: updateResult({ outcome: 'went-back' }) });
     const first = render('/');
@@ -1157,9 +1225,8 @@ describe('the shell notices about updates', () => {
     await waitFor(() => expect(world.documentWrites).toHaveLength(1));
     first.unmount();
 
-    const again = render('/');
-    await waitFor(() => expect(world.reads).toBe(2));
-    await act(async () => new Promise((resolve) => setTimeout(resolve, 50)));
+    const again = openShell();
+    await noticesReady(again.client);
     expect(screen.queryByText(FAILED)).not.toBeInTheDocument();
     again.unmount();
 
@@ -1179,11 +1246,6 @@ describe('the shell notices about updates', () => {
       ...over,
     });
   const failedThat = updateResult({ outcome: 'failed' });
-
-  const boardSettled = async (before = 0) => {
-    await waitFor(() => expect(world.reads).toBeGreaterThan(before));
-    await act(async () => new Promise((resolve) => setTimeout(resolve, 50)));
-  };
 
   it.each([
     ['the Keychain', stuck()],
@@ -1211,8 +1273,8 @@ describe('the shell notices about updates', () => {
     ['he cancelled it', stuck({}, 'cancelled')],
   ])('[web-735] says nothing of it when %s', async (_name, state) => {
     world.update = state;
-    render('/');
-    await boardSettled();
+    const { client } = openShell();
+    await noticesReady(client);
     expect(screen.queryByText(/cannot install by itself/)).not.toBeInTheDocument();
   });
 
@@ -1222,13 +1284,14 @@ describe('the shell notices about updates', () => {
     expect(await screen.findByText(FAILED)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Dismiss' }));
     expect(screen.queryByText(STUCK)).not.toBeInTheDocument();
+    await waitFor(() => expect(world.documentWrites).toHaveLength(1));
   });
 
-  it('[web-735] comes after the failure of an older version', async () => {
-    world.update = stuck({
-      latest: { server: '0.0.3', web: null },
-      result: failedThat,
-    });
+  it.each([
+    ['an older version', failedThat, 'keychain'],
+    ['an older version that went back', updateResult({ outcome: 'went-back' }), 'went-back'],
+  ])('[web-735] comes after the failure of %s', async (_name, result, code) => {
+    world.update = stuck({ latest: { server: '0.0.3', web: null }, result }, code);
     const { user } = render('/');
     expect(await screen.findByText(FAILED)).toBeInTheDocument();
     expect(screen.queryByText(/cannot install by itself/)).not.toBeInTheDocument();
@@ -1236,40 +1299,42 @@ describe('the shell notices about updates', () => {
     expect(
       await screen.findByText('Version 0.0.3 is ready but cannot install by itself.'),
     ).toBeInTheDocument();
+    await waitFor(() => expect(world.documentWrites).toHaveLength(1));
   });
 
   it('[web-736] keeps it dismissed for that reason until the installed version changes', async () => {
-    const shown = async (state: ReturnType<typeof updateState>) => {
+    const told = async (state: ReturnType<typeof updateState>) => {
       world.update = state;
-      const before = world.reads;
       const view = render('/');
-      await boardSettled(before);
-      const count = screen.queryAllByText(/cannot install by itself/).length;
-      return { view, count };
+      expect(await screen.findByText(STUCK)).toBeInTheDocument();
+      return view;
     };
-    const first = await shown(stuck());
-    expect(first.count).toBe(1);
-    await first.view.user.click(screen.getByRole('button', { name: 'Dismiss' }));
+    const untold = async (state: ReturnType<typeof updateState>) => {
+      world.update = state;
+      const view = openShell();
+      await noticesReady(view.client);
+      expect(screen.queryByText(/cannot install by itself/)).not.toBeInTheDocument();
+      return view;
+    };
+
+    const first = await told(stuck());
+    await first.user.click(screen.getByRole('button', { name: 'Dismiss' }));
     expect(screen.queryByText(STUCK)).not.toBeInTheDocument();
     await waitFor(() => expect(world.documentWrites).toHaveLength(1));
-    first.view.unmount();
+    first.unmount();
 
-    const newerVersion = await shown(stuck({ latest: { server: '0.0.3', web: null } }));
-    expect(newerVersion.count).toBe(0);
-    newerVersion.view.unmount();
+    const newerVersion = await untold(stuck({ latest: { server: '0.0.3', web: null } }));
+    newerVersion.unmount();
 
-    const otherReason = await shown(stuck({}, 'disk'));
-    expect(otherReason.count).toBe(1);
-    await otherReason.view.user.click(screen.getByRole('button', { name: 'Dismiss' }));
+    const otherReason = await told(stuck({}, 'disk'));
+    await otherReason.user.click(screen.getByRole('button', { name: 'Dismiss' }));
     await waitFor(() => expect(world.documentWrites).toHaveLength(2));
-    otherReason.view.unmount();
+    otherReason.unmount();
 
-    const firstReason = await shown(stuck());
-    expect(firstReason.count).toBe(0);
-    firstReason.view.unmount();
+    const firstReason = await untold(stuck());
+    firstReason.unmount();
 
-    const updated = await shown(stuck({ installed: '0.0.15' }));
-    expect(updated.count).toBe(1);
+    await told(stuck({ installed: '0.0.15' }));
   });
 
   it('[web-685] tells the owner that an update has waited for a day', async () => {

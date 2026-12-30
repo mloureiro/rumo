@@ -124,14 +124,14 @@ describe('account tables', () => {
     ['the user line', userRow({ defaultModel: 'opus' })],
     ['a project', projectRow({ defaultEffort: 'high' })],
   ])(
-    '[web-749] refuses a file with a default on %s for a server without the feature',
+    '[web-750] refuses a file with a default on %s for a server without the feature',
     (_line, record) => {
       expect(unofferedFeatures(new Set(), [record], [])).toEqual(['run-defaults']);
       expect(unofferedFeatures(new Set(), [record], ['run-defaults'])).toEqual([]);
     },
   );
 
-  it('[web-749] drops the null defaults of a file for a server without the feature', () => {
+  it('[web-750] drops the null defaults of a file for a server without the feature', () => {
     const [fitted] = withoutUnknownNullKeys(
       [projectRow({ id: 'p', defaultModel: null, defaultEffort: null })],
       [],

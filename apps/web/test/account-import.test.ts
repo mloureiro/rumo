@@ -68,7 +68,7 @@ describe('importExportedRows() account defaults', () => {
     [both, { model: 'haiku', effort: 'low' }, []],
     [{ defaultEffort: 'low' }, unset, [{ effort: 'low' }]],
   ])(
-    '[web-748] a user line with %j sets after the rows only what the account %j leaves unset',
+    '[web-749] a user line with %j sets after the rows only what the account %j leaves unset',
     async (row, account, sent) => {
       const { client, posted, defaults } = answering(account);
 
@@ -81,7 +81,7 @@ describe('importExportedRows() account defaults', () => {
     },
   );
 
-  it('[web-748] a user line with no default asks for none', async () => {
+  it('[web-749] a user line with no default asks for none', async () => {
     const { client, defaults } = answering(unset);
 
     await importExportedRows(client, exportOf([user({}), accountRecord('project')]));
@@ -89,7 +89,7 @@ describe('importExportedRows() account defaults', () => {
     expect(defaults()).toEqual([]);
   });
 
-  it('[web-748] stops the import without setting anything when the account defaults cannot be read', async () => {
+  it('[web-749] stops the import without setting anything when the account defaults cannot be read', async () => {
     const { client, defaults } = answering(null);
 
     await expect(importExportedRows(client, exportOf([user(both)]))).rejects.toBeInstanceOf(

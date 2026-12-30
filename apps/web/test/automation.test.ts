@@ -925,7 +925,7 @@ describe('what a schedule row shows', () => {
     ]);
   });
 
-  it('[web-755] an opened schedule reads an empty model and effort as Claude Code’s own', async () => {
+  it('[web-756] an opened schedule reads an empty model and effort as Claude Code’s own', async () => {
     change(NIGHTLY, { model: null, effort: null });
     const { user } = render('/automation');
 

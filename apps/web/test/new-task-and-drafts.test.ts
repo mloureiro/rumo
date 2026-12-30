@@ -330,7 +330,7 @@ describe('new task form', () => {
     await user.selectOptions(within(dialog).getByLabelText('Model'), 'Claude Code default');
   };
 
-  it('[web-754] names the default of the chosen project, and drops none where no default resolves', async () => {
+  it('[web-755] names the default of the chosen project, and drops none where no default resolves', async () => {
     world.features.push('run-defaults');
     world.homeDefaults = { model: 'opus', effort: 'high' };
     const { user } = render();
@@ -360,7 +360,7 @@ describe('new task form', () => {
     expect(sent).not.toHaveProperty('effort');
   });
 
-  it('[web-754] never sends none to a server that does not offer the defaults', async () => {
+  it('[web-755] never sends none to a server that does not offer the defaults', async () => {
     world.features.push('run-defaults');
     world.homeDefaults = { model: 'opus', effort: null };
     const first = render();
@@ -378,7 +378,7 @@ describe('new task form', () => {
     expect(await submitted()).not.toHaveProperty('model');
   });
 
-  it('[web-757] names no default while the defaults cannot be read, beside a kept none', async () => {
+  it('[web-758] names no default while the defaults cannot be read, beside a kept none', async () => {
     world.features.push('run-defaults');
     world.homeDefaults = { model: 'opus', effort: null };
     const first = render();

@@ -7,6 +7,7 @@ import { boardKey, tasksKey } from './task-list.js';
 
 export const RELOAD_GAP_MS = 1_000;
 export const REFERENCE_GAP_MS = 15_000;
+export const MACHINES_GAP_MS = 5_000;
 const MAX_WAITS = 3;
 
 const OTHER_TASK_READS: readonly (readonly string[])[] = [
@@ -17,6 +18,8 @@ const OTHER_TASK_READS: readonly (readonly string[])[] = [
   ['context'],
   ['page', 'needs-me'],
 ];
+
+const MACHINES_READ = ['page', 'machine-presence'] as const;
 
 export interface LiveReload {
   changed(): void;
@@ -46,13 +49,13 @@ export function createLiveReload(
     await queryClient.invalidateQueries(filters, { cancelRefetch: inFlight().length > 0 });
   };
 
-  const isTaskRead = (key: readonly unknown[]): boolean =>
-    [listKey.slice(board.length), ...OTHER_TASK_READS].some((parts) =>
+  const readsOnChange = (key: readonly unknown[]): boolean =>
+    [listKey.slice(board.length), MACHINES_READ, ...OTHER_TASK_READS].some((parts) =>
       parts.every((part, index) => key[board.length + index] === part),
     );
   const others = createReloader({
     read: (rest) =>
-      read({ queryKey: board, predicate: (query) => !isTaskRead(query.queryKey) }, rest),
+      read({ queryKey: board, predicate: (query) => !readsOnChange(query.queryKey) }, rest),
     gapMs: REFERENCE_GAP_MS,
   });
 
@@ -69,6 +72,10 @@ export function createLiveReload(
 
   const reloaders: readonly Reloader[] = [
     createReloader({ read: readList, gapMs: RELOAD_GAP_MS }),
+    createReloader({
+      read: (rest) => read({ queryKey: [...board, ...MACHINES_READ] }, rest),
+      gapMs: MACHINES_GAP_MS,
+    }),
     ...OTHER_TASK_READS.map((parts) =>
       createReloader({
         read: (rest) => read({ queryKey: [...board, ...parts] }, rest),

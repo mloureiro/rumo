@@ -19,7 +19,7 @@ use crate::updates::document::Fields;
 use crate::updates::idle::{self, Hold};
 use crate::updates::journal::{
     By, Job, JobResult, Journal, Kind, LastCheck, Left, Restart, Step, StopSeen, Swap, TaskResult,
-    TaskState, Verdict, When,
+    TaskState, Verdict, WENT_BACK, When,
 };
 use crate::updates::preferences::Preferences;
 use crate::updates::releases::{NewerWeb, Trust, version_numbers};
@@ -176,7 +176,7 @@ enum Message {
         newest: Result<Option<String>, String>,
         web: Result<Option<NewerWeb>, String>,
         keychain: Result<(), String>,
-        disk: Result<(), String>,
+        disk: Option<(u64, Result<(), String>)>,
     },
     Prepared(u64, Prepared),
     Looked {
@@ -302,7 +302,7 @@ const SUPERSEDED: &str =
 const GRANT_REFUSAL: &str = "may not act as you yet";
 const ERROR_SHOWN: usize = 120;
 
-fn shortened(error: &str) -> String {
+pub(super) fn shortened(error: &str) -> String {
     error.chars().take(ERROR_SHOWN).collect()
 }
 
@@ -441,8 +441,13 @@ fn size_of(path: &Path) -> u64 {
         .sum()
 }
 
-fn disk_room(around: &dyn Surroundings, app: &Path, folders: &Folders) -> Result<(), String> {
-    let needed = 2 * size_of(app) + size_of(&folders.data);
+fn disk_room(
+    around: &dyn Surroundings,
+    app: &Path,
+    folders: &Folders,
+    app_copies: u64,
+) -> Result<(), String> {
+    let needed = app_copies * size_of(app) + size_of(&folders.data);
     for place in [app, folders.backups.as_path()] {
         let free = around.free_space(existing(place));
         if let Some(free) = free.filter(|free| *free < needed) {
@@ -1034,6 +1039,7 @@ impl Engine {
         let installed = self.place.installed.clone();
         let page = self.web.installed().zip(self.web.server());
         let replaced = self.replaced();
+        let copies = self.app_copies_to_come();
         self.workers.push(thread::spawn(move || {
             let newest = around.newest(&installed, &cancel);
             let web = match page {
@@ -1043,10 +1049,9 @@ impl Engine {
                 None => Ok(None),
             };
             let keychain = around.keychain_ready();
-            let disk = match replaced {
-                Some((app, folders)) => disk_room(around.as_ref(), &app, &folders),
-                None => Ok(()),
-            };
+            let disk = replaced.zip(copies).map(|((app, folders), copies)| {
+                (copies, disk_room(around.as_ref(), &app, &folders, copies))
+            });
             let _ = sender.send(Message::Checked {
                 newest,
                 web,
@@ -1061,11 +1066,16 @@ impl Engine {
         newest: Result<Option<String>, String>,
         web: Result<Option<NewerWeb>, String>,
         keychain: Result<(), String>,
-        disk: Result<(), String>,
+        disk: Option<(u64, Result<(), String>)>,
     ) {
         self.checking = false;
         self.keychain = keychain;
-        self.disk = disk;
+        // A download that began while this was measured has filled part of what was asked for.
+        if let Some((copies, verdict)) = disk
+            && self.app_copies_to_come() == Some(copies)
+        {
+            self.disk = verdict;
+        }
         if !self.owned {
             return;
         }
@@ -1117,6 +1127,19 @@ impl Engine {
         self.apply_auto(good);
     }
 
+    // `None` while an update is on its way in: the disk is half filled then.
+    fn app_copies_to_come(&self) -> Option<u64> {
+        match self
+            .journal
+            .job
+            .as_ref()
+            .filter(|job| job.kind == Kind::Server)
+        {
+            None => Some(2),
+            Some(job) => (job.step == Step::Waiting).then_some(1),
+        }
+    }
+
     fn replaced(&self) -> Option<(PathBuf, Folders)> {
         self.place.app.clone().zip(self.place.folders.clone().ok())
     }
@@ -1135,7 +1158,17 @@ impl Engine {
                 .is_some_and(|left| left.version == version)
     }
 
+    fn is_paused(&self) -> bool {
+        self.journal
+            .left
+            .as_ref()
+            .is_some_and(|left| left.code == WENT_BACK)
+    }
+
     fn leave(&mut self, version: String, code: &str) {
+        if self.is_paused() {
+            return;
+        }
         self.journal.left = Some(Left {
             version,
             code: code.to_string(),
@@ -1298,10 +1331,18 @@ impl Engine {
 
     fn left_to_the_owner(&self) -> Option<(&'static str, String)> {
         let left = self.journal.left.as_ref()?;
-        if self.journal.job.is_some() || self.newer_server().as_ref() != Some(&left.version) {
+        let version = &left.version;
+        if self.is_paused() {
+            return Some((
+                WENT_BACK,
+                format!(
+                    "version {version} did not work, so no newer version is installed by itself. Update once by hand, or turn this off and on again"
+                ),
+            ));
+        }
+        if self.journal.job.is_some() || self.newer_server().as_ref() != Some(version) {
             return None;
         }
-        let version = &left.version;
         Some(match left.code.as_str() {
             NEEDS_KEYCHAIN => (
                 NEEDS_KEYCHAIN,
@@ -1805,7 +1846,7 @@ impl Engine {
         let Some((app, folders)) = self.replaced() else {
             return Err("this server cannot be replaced".to_string());
         };
-        self.disk = disk_room(self.around.as_ref(), &app, &folders);
+        self.disk = disk_room(self.around.as_ref(), &app, &folders, 1);
         if let Some((_, message, all)) = self.blocked()
             && (all || by != By::Owner)
         {
@@ -2108,6 +2149,8 @@ impl Engine {
         if seen == Some(&Ok(Seen::Stalled)) {
             "the board says it is running, but this Mac has no process for it. Check the task on the board"
                 .to_string()
+        } else if let Some(Ok(Seen::Failed(words))) = seen {
+            format!("its run failed ({words}). Check the task on the board")
         } else if self.journal.nudged.iter().any(|sent| sent == id) {
             "\"continua\" was sent and the task did not start again. Continue the task yourself"
                 .to_string()

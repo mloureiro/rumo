@@ -70,18 +70,18 @@ describe('the run defaults that apply', () => {
     ['the project sets the model', PROJECT_WORK, { model: 'sonnet', effort: 'high' }],
     ['the project sets the effort', LONG, { model: 'opus', effort: 'low' }],
     ['no project is named', undefined, { model: 'opus', effort: 'high' }],
-  ])('[web-737] when %s, each field takes the project before the account', (_case, id, applied) => {
+  ])('[web-738] when %s, each field takes the project before the account', (_case, id, applied) => {
     expect(resolveRunDefaults(answer, id)).toEqual(applied);
   });
 
   it.each([
     ['nothing is set', { account: { model: null, effort: null }, projects: [] }],
     ['nothing is loaded', undefined],
-  ])('[web-737] applies nothing when %s', (_case, data) => {
+  ])('[web-738] applies nothing when %s', (_case, data) => {
     expect(resolveRunDefaults(data, PROJECT_WORK)).toEqual({ model: null, effort: null });
   });
 
-  it('[web-738] offers the unset choice first and keeps a stored value outside the list as itself', () => {
+  it('[web-739] offers the unset choice first and keeps a stored value outside the list as itself', () => {
     const values = (options: ReturnType<typeof runDefaultOptions>) =>
       options.map((option) => option.label);
 
@@ -138,14 +138,14 @@ describe('the run defaults that apply', () => {
       [unset, ...efforts],
     ],
   ] as const)(
-    '[web-750] New task names what Default writes when a default applies to %s',
+    '[web-751] New task names what Default writes when a default applies to %s',
     (_case, applied, model, effort) => {
       expect(shown(newTaskRunOptions('model', applied, ''))).toEqual(model);
       expect(shown(newTaskRunOptions('effort', applied, ''))).toEqual(effort);
     },
   );
 
-  it('[web-750] keeps the chosen none listed while the defaults are not known yet', () => {
+  it('[web-751] keeps the chosen none listed while the defaults are not known yet', () => {
     const applied = { model: null, effort: null };
 
     expect(shown(newTaskRunOptions('model', applied, NONE_CHOICE)).at(-1)).toEqual(none);
@@ -153,7 +153,7 @@ describe('the run defaults that apply', () => {
 });
 
 describe('Settings › Task defaults', () => {
-  it('[web-739] shows the account default on its line of the Settings index', async () => {
+  it('[web-740] shows the account default on its line of the Settings index', async () => {
     world.runDefaults.account = { model: 'opus', effort: 'high' };
     render('/settings');
 
@@ -165,7 +165,7 @@ describe('Settings › Task defaults', () => {
     });
   });
 
-  it('[web-740] a pick is saved at once with only that key, marked beside its pill, with no Save button', async () => {
+  it('[web-741] a pick is saved at once with only that key, marked beside its pill, with no Save button', async () => {
     const { user } = render();
 
     expect(await pill('Model')).toHaveTextContent('Claude Code default');
@@ -189,7 +189,7 @@ describe('Settings › Task defaults', () => {
     );
   });
 
-  it('[web-741] a save that fails puts the stored value back and says so in the card and in one toast', async () => {
+  it('[web-742] a save that fails puts the stored value back and says so in the card and in one toast', async () => {
     world.runDefaults.account = { model: 'opus', effort: null };
     world.failing.add('run-defaults-write');
     const { user } = render();
@@ -205,7 +205,7 @@ describe('Settings › Task defaults', () => {
     expect(toasts()).toHaveLength(1);
   });
 
-  it('[web-742] lists the projects with their own values, in project order, each linked to its page', async () => {
+  it('[web-743] lists the projects with their own values, in project order, each linked to its page', async () => {
     world.runDefaults.projects = [
       { projectId: OLD, model: 'haiku', effort: null },
       { projectId: PROJECT_WORK, model: 'sonnet', effort: 'high' },
@@ -223,14 +223,14 @@ describe('Settings › Task defaults', () => {
     expect(old).toHaveTextContent(/Old.*Archived.*Haiku/);
   });
 
-  it('[web-742] shows no projects card when no project has a value', async () => {
+  it('[web-743] shows no projects card when no project has a value', async () => {
     render();
 
     await pill('Model');
     expect(screen.queryByRole('region', { name: 'Projects with their own' })).toBeNull();
   });
 
-  it('[web-743] says the server does not offer it, and asks for nothing', async () => {
+  it('[web-744] says the server does not offer it, and asks for nothing', async () => {
     world.features = ['projects'];
     render();
 
@@ -240,7 +240,7 @@ describe('Settings › Task defaults', () => {
     expect(screen.queryByRole('combobox', { name: /^Model:/ })).toBeNull();
   });
 
-  it('[web-746] offers to try again when the defaults cannot be loaded', async () => {
+  it('[web-747] offers to try again when the defaults cannot be loaded', async () => {
     world.failing.add('run-defaults');
     const { user } = render();
 
@@ -257,7 +257,7 @@ describe('Settings › Task defaults', () => {
 describe('Defaults for new tasks on a project page', () => {
   const projectPage = `/settings/projects/${PROJECT_WORK}`;
 
-  it('[web-744] names the account value as the first choice, and picking it sends null', async () => {
+  it('[web-745] names the account value as the first choice, and picking it sends null', async () => {
     world.runDefaults = {
       account: { model: 'opus', effort: null },
       projects: [{ projectId: PROJECT_WORK, model: 'sonnet', effort: null }],
@@ -278,7 +278,7 @@ describe('Defaults for new tasks on a project page', () => {
     expect(await pill('Model')).toHaveTextContent('Same as account (Opus)');
   });
 
-  it('[web-745] shows the values of an archived project as text', async () => {
+  it('[web-746] shows the values of an archived project as text', async () => {
     world.runDefaults.projects = [{ projectId: OLD, model: 'haiku', effort: null }];
     render(`/settings/projects/${OLD}`);
 
@@ -288,7 +288,7 @@ describe('Defaults for new tasks on a project page', () => {
     expect(within(section).queryByRole('combobox')).toBeNull();
   });
 
-  it('[web-743] has no section on a server without the feature', async () => {
+  it('[web-744] has no section on a server without the feature', async () => {
     world.features = ['projects'];
     render(projectPage);
 

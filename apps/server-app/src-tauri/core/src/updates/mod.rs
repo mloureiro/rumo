@@ -4,6 +4,7 @@ pub mod bundle;
 pub mod command;
 pub mod desk;
 pub mod document;
+pub mod guard;
 pub mod host;
 pub mod idle;
 pub mod journal;

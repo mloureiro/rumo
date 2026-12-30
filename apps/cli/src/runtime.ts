@@ -12,6 +12,7 @@ export interface ExecOptions {
   readonly cwd?: string;
   readonly timeoutMs: number;
   readonly maxBytes: number;
+  readonly signal?: AbortSignal;
 }
 
 export interface ExecResult {
@@ -74,6 +75,7 @@ export function execFileText(
         maxBuffer: options.maxBytes,
         encoding: 'utf8',
         ...(options.cwd === undefined ? {} : { cwd: options.cwd }),
+        ...(options.signal === undefined ? {} : { signal: options.signal }),
       },
       (error, stdout) => {
         if (error === null) {

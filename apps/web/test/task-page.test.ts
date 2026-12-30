@@ -683,7 +683,7 @@ describe('details', () => {
     );
   });
 
-  it('[web-755] an empty model and effort read as Claude Code’s own on the task page', async () => {
+  it('[web-756] an empty model and effort read as Claude Code’s own on the task page', async () => {
     await world.seed({ id: ID, title: 'Unset', status: 'todo' });
     openTask();
     await screen.findByRole('heading', { name: 'Unset' });

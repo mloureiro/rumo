@@ -417,9 +417,17 @@ It does not start, and `update status` says why, when:
 | `disk`           | Not enough free space for the new app and the copy of the data       | Free space                                   |
 | `tried`          | The same version already stopped the server and was not installed    | `update now`, or wait for a newer version    |
 | `cancelled`      | You cancelled that version                                           | The same                                     |
+| `went-back`      | A new version did not work, so no newer server version is installed  | One update by hand, or the switch off and on |
+
+`went-back` holds back every newer version of the server, also after a restart. It ends when an update you start goes
+through, or when you turn the switch off and on. Cancelling an update does not end it, a newer browser client is still
+applied, and going back by hand does not start it, while one that goes through also ends it.
+
+Before a download, `disk` asks for room for the app twice and the data once. With the new app downloaded it asks for the
+app once and the data once.
 
 It never tries by itself a version you went back from. A download that fails is tried again at the next check. Turning it
-off and on again forgets `tried` and `cancelled`.
+off and on again forgets `tried`, `cancelled` and `went-back`.
 
 ## Updates: the browser client alone
 
@@ -441,21 +449,32 @@ The client app and the Android app carry their own copy, which this does not cha
 The updater (`rumo-updater`) replaces the app while the app is not running. It logs each step to
 `<root>/logs/updater.log`.
 
-| Path                                      | Holds                                                                     |
-| ----------------------------------------- | ------------------------------------------------------------------------- |
-| `<root>/updates/state.json`               | The journal: the update in progress and the last result                   |
-| `<root>/updates/preferences.json`         | Auto-update and the versions held back after they failed                  |
-| `<root>/updates/bin/rumo-updater`         | The copy of the updater that runs                                         |
-| `<root>/updates/previous/<version>/`      | The app that was replaced, without `.app` in its name so it is not listed |
-| `<root>/updates/started.json`             | What the new app reported to the updater                                  |
-| `<root>/updates/downloads/`               | A download in progress, removed at the next start                         |
-| `<root>/run/app.sock`                     | Where the running app answers the `update` commands                       |
-| `<root>/web/current`                      | The link the API serves: the app's own browser client, or a newer one     |
-| `<root>/web/releases/<version>/`          | A downloaded browser client, the one in use and the one it replaced       |
-| `<root>/web/releases/<version>.carried`   | Which of its files are kept only for open tabs, and since when            |
-| `<backups>/pre-update-<version>-<stamp>/` | The data as it was before the update, the newest two                      |
-| `<data>.rumo-update-replaced/`            | What a version that failed had written, until the next good update        |
-| `/Applications/.rumo-server-update/`      | The downloaded app, beside the installed one, until it is swapped in      |
+During an update there are two `rumo-updater` processes. One does the work. The other waits for it and starts it again if
+it dies; after three deaths it starts the installed app and ends. Before the app is replaced, it first waits up to 10
+minutes for an old app that is still quitting; one that does not quit by then is left running, and the log says so. The
+exception is a way back that is half done: the app is not started then, because the data may be half restored, and the
+log says so.
+
+A new version is accepted once it has stayed up for 30 seconds. One that dies before that is taken back. An app that does
+not quit is stopped by force and nothing is replaced, so an update that gets stuck can take up to 5 minutes to give you
+the server back.
+
+| Path                                       | Holds                                                                     |
+| ------------------------------------------ | ------------------------------------------------------------------------- |
+| `<root>/updates/state.json`                | The journal: the update in progress and the last result                   |
+| `<root>/updates/preferences.json`          | Auto-update and the versions held back after they failed                  |
+| `<root>/updates/bin/rumo-updater`          | The copy of the updater that runs                                         |
+| `<root>/updates/previous/<version>/`       | The app that was replaced, without `.app` in its name so it is not listed |
+| `<root>/updates/started.json`              | What the new app reported to the updater                                  |
+| `<root>/updates/downloads/`                | A download in progress, removed at the next start                         |
+| `<root>/run/app.sock`                      | Where the running app answers the `update` commands                       |
+| `<root>/web/current`                       | The link the API serves: the app's own browser client, or a newer one     |
+| `<root>/web/releases/<version>/`           | A downloaded browser client, the one in use and the one it replaced       |
+| `<root>/web/releases/<version>.carried`    | Which of its files are kept only for open tabs, and since when            |
+| `<backups>/pre-update-<version>-<stamp>/`  | The data as it was before the update, the newest two                      |
+| `<backups>/pre-upgrade-<version>-<stamp>/` | The data as it was before its format changed, the newest two              |
+| `<data>.rumo-update-replaced/`             | What a version that failed had written, until the next good update        |
+| `/Applications/.rumo-server-update/`       | The downloaded app, beside the installed one, until it is swapped in      |
 
 `<root>/libexec` belongs to the Keychain helper. No update touches it.
 
@@ -464,7 +483,8 @@ The updater (`rumo-updater`) replaces the app while the app is not running. It l
 Needed only when neither app can do it, for example a new version that cannot run at all together with a power cut
 before the updater gave up on it.
 
-1. Quit the app and check that `pgrep -fl "Rumo Server.app"` prints nothing.
+1. Quit the app and check that `pgrep -fl "Rumo Server.app"` and `pgrep -fl rumo-updater` print nothing. During an
+   update there are two `rumo-updater` processes: give them up to 5 minutes to end.
 2. Read the last lines of `<root>/logs/updater.log`, then remove `<root>/updates/state.json`, so that no update is
    resumed at the next start.
 3. `mv "<app>" "<app>.failed"`, then `ditto "<root>/updates/previous/<version>" "<app>"`.

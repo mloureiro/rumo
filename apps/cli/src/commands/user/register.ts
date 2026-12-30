@@ -66,7 +66,7 @@ export function registerUserCommands(program: Command, withContext: WithContext)
       .description(`Interrupt the running task, with an optional message ${AS_YOU}`)
       .usage('[options] <task> [text...|-]')
       .argument('<task>', TASK_ARGUMENT)
-      .argument('[text...]', 'a message for the thread, or - for stdin'),
+      .argument('[text...]', 'a message the agent resumes with, or - for stdin'),
   ).action(async (input: string, words: string[], _options: unknown, command: Command) => {
     await runStop(withContext(command), input, words);
   });

@@ -55,15 +55,18 @@ export async function runStop(
   const text = words.length === 0 ? undefined : await textOf(ctx.rt, words);
   const s = await session(ctx);
   const id = await resolveTask(ctx, s, input);
+  let resumes = false;
   if (text === undefined) {
     await asOwner(s, id, () => s.command(stopRoute, { id }));
   } else {
     const message = await sealedNote(s.keys, id, 'user', 'comment', text);
-    await asOwner(s, id, () =>
+    const stopped = await asOwner(s, id, () =>
       sendOnce(ctx, s, { kind: 'stop', task: id, content: text }, (key) =>
         s.command(stopRoute, { id, message, ...key }),
       ),
     );
+    resumes = stopped?.status === 'todo';
   }
-  confirm(ctx, `stopped ${id}  ${taskLink(s, id)}`);
+  const outcome = resumes ? `sent to the agent on ${id}, which resumes with it` : `stopped ${id}`;
+  confirm(ctx, `${outcome}  ${taskLink(s, id)}`);
 }

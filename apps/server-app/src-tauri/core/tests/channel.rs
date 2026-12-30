@@ -290,6 +290,186 @@ fn server_app_167_a_task_and_the_machines_places_are_read_from_what_the_cli_prin
     assert_eq!(returning::slots("{}"), 3);
 }
 
+fn note(author: &str, text: &str) -> Value {
+    let kind = if author == "user" { "comment" } else { "event" };
+    json!({ "author": author, "kind": kind, "text": text })
+}
+
+fn started() -> Value {
+    note("server", "Moved from todo to running.")
+}
+
+fn ran_to(status: &str) -> Value {
+    note("server", &format!("Moved from running to {status}."))
+}
+
+fn seen_of(status: &str, closed: bool, notes: &[Value]) -> Option<Seen> {
+    let answer = json!({ "task": { "status": status, "closed": closed }, "notes": notes });
+    returning::seen(&answer.to_string())
+}
+
+#[test]
+fn server_app_233_the_notes_of_the_last_run_say_whether_it_ended_failed_or_was_changed() {
+    let lost = note(
+        "system",
+        "The worker is no longer running.\n\nThe full log is on mac.",
+    );
+    let failed = Seen::Failed("The worker is no longer running".to_string());
+    let paused = note(
+        "system",
+        "rumo: paused because the machine shut down; it resumes later",
+    );
+    let lane = note(
+        "system",
+        "Paused on mac: its general lane needed the slot for its own work.",
+    );
+    let woken = note("system", "rumo: wait over: the timer ended");
+    let stopped = note("system", "Stopped by you.");
+    let owner = note("user", "Why did this stop?");
+    let requeued = note("server", "Moved from todo to needs-me.");
+    let taken_back = note(
+        "server",
+        "Taken back from mac: no sign of life for 20 minutes.",
+    );
+    let pause = [started(), paused.clone(), ran_to("todo")];
+    let again = |last: &[Value]| [&pause[..], last].concat();
+
+    let cases = [
+        (
+            "answered",
+            "needs-me",
+            again(&[started(), ran_to("needs-me")]),
+            Seen::Ended,
+        ),
+        (
+            "done",
+            "done",
+            again(&[started(), ran_to("done")]),
+            Seen::Ended,
+        ),
+        (
+            "waiting",
+            "waiting",
+            again(&[started(), ran_to("waiting")]),
+            Seen::Ended,
+        ),
+        (
+            "paused, moved by the owner",
+            "needs-me",
+            again(std::slice::from_ref(&requeued)),
+            Seen::MovedOn,
+        ),
+        (
+            "paused for a lane",
+            "needs-me",
+            vec![started(), lane, ran_to("todo"), requeued],
+            Seen::MovedOn,
+        ),
+        (
+            "woken",
+            "needs-me",
+            vec![started(), woken, ran_to("needs-me")],
+            Seen::Ended,
+        ),
+        (
+            "taken back",
+            "needs-me",
+            again(&[started(), taken_back]),
+            Seen::MovedOn,
+        ),
+        (
+            "stopped by the owner",
+            "needs-me",
+            vec![started(), ran_to("needs-me"), stopped],
+            Seen::MovedOn,
+        ),
+        (
+            "failure after the move",
+            "needs-me",
+            vec![started(), ran_to("needs-me"), lost.clone()],
+            failed.clone(),
+        ),
+        (
+            "failure before the move",
+            "needs-me",
+            vec![started(), lost.clone(), ran_to("needs-me")],
+            failed.clone(),
+        ),
+        (
+            "failure, then a comment",
+            "needs-me",
+            vec![started(), lost.clone(), owner],
+            failed.clone(),
+        ),
+        (
+            "failure with no start",
+            "needs-me",
+            vec![lost.clone()],
+            failed,
+        ),
+        (
+            "failure of an earlier run",
+            "needs-me",
+            vec![started(), lost.clone(), started(), ran_to("needs-me")],
+            Seen::Ended,
+        ),
+        (
+            "failed, then closed by hand",
+            "done",
+            vec![started(), ran_to("needs-me"), lost.clone()],
+            Seen::MovedOn,
+        ),
+        (
+            "failed, then put back",
+            "backlog",
+            vec![started(), ran_to("needs-me"), lost.clone()],
+            Seen::MovedOn,
+        ),
+        ("no notes", "needs-me", Vec::new(), Seen::MovedOn),
+    ];
+    for (case, status, notes, expected) in cases {
+        assert_eq!(seen_of(status, false, &notes), Some(expected), "{case}");
+    }
+    assert_eq!(
+        seen_of("needs-me", true, &[started(), lost]),
+        Some(Seen::MovedOn)
+    );
+}
+
+#[test]
+fn server_app_233_a_failure_is_quoted_in_the_clis_own_words_only() {
+    let long = "x".repeat(200);
+    for (text, words) in [
+        (
+            "The worker is no longer running.",
+            "The worker is no longer running",
+        ),
+        (
+            "The agent stopped with an error on mac: token=hunter2 was refused.\n\nThe full log is on mac.",
+            "The agent stopped with an error on mac",
+        ),
+        (
+            "The worker could not start: /srv/secret is missing",
+            "The worker could not start",
+        ),
+        (
+            "Stopped: the agent made no tool call for 30 minutes.",
+            "Stopped: the agent made no tool call for 30 minutes",
+        ),
+        (
+            "The `claude` login on mac.local has expired or is missing. Run `claude auth login` on mac.local, then Retry.",
+            "The `claude` login on mac.local has expired or is missing",
+        ),
+        (long.as_str(), &long[..120]),
+    ] {
+        assert_eq!(
+            seen_of("needs-me", false, &[started(), note("system", text)]),
+            Some(Seen::Failed(words.to_string())),
+            "{text}"
+        );
+    }
+}
+
 const STUB_CLI: &str = r#"#!/bin/sh
 printf '%s\n' "$*" >> "$(dirname "$0")/argv"
 case "$1" in

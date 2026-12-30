@@ -18,6 +18,7 @@ import {
   checkTitle,
   matchTitleRule,
   parseTitleRules,
+  smallModelTitleWriter,
   titleArguments,
   titleQuestion,
 } from '../src/worker/auto-title.js';
@@ -688,6 +689,22 @@ describe('the title rules', () => {
     await autoTitle({ s, task: failing, cwd: '/tmp', write, log: (line) => log.push(line) });
     expect(stub.titleChanges.filter((change) => change.title !== undefined)).toHaveLength(0);
     expect(log).toContain('title not written: no answer');
+  });
+
+  it('[cli-144] an aborted signal ends the command that writes the title', async () => {
+    const abort = new AbortController();
+    const sleeping = (signal?: AbortSignal) =>
+      execFileText(process.execPath, ['-e', 'setTimeout(() => {}, 60_000)'], {
+        timeoutMs: 30_000,
+        maxBytes: 1024,
+        ...(signal === undefined ? {} : { signal }),
+      });
+    const command = sleeping(abort.signal);
+    const writer = smallModelTitleWriter((_file, _args, options) => sleeping(options.signal));
+    const written = writer({ instruction: 'name it', prompt: 'p', cwd: '/', signal: abort.signal });
+    abort.abort();
+    await expect(command).rejects.toMatchObject({ name: 'AbortError' });
+    expect(await written).toHaveProperty('problem');
   });
 });
 

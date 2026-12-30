@@ -234,6 +234,10 @@ function blockedReason(
       return warning(
         `The first update needs you at the Mac, because macOS may ask for permission. ${byHand === null ? `Press ${button} once while you are there` : byHand}. After that it updates by itself.`,
       );
+    case 'went-back':
+      return warning(
+        `The last update of the server did not work, so newer versions wait for you. ${byHand === null ? `Press ${button} while you can watch it` : byHand}, or turn this off and on again.`,
+      );
     case 'disk':
       return warning(`${own} Free some space on the Mac. It then installs after the next check.`);
     case 'needs-keychain':
@@ -344,7 +348,7 @@ export function resultTitle(result: UiUpdateResult): string {
     return back ? `Went back from ${from} to ${to}` : `Updated from ${from} to ${to}`;
   if (outcome === 'failed')
     return back ? `Going back to ${to} did not work` : `Version ${to} was not installed`;
-  if (outcome === 'went-back') return `Version ${to} did not start`;
+  if (outcome === 'went-back') return `Version ${to} did not work`;
   return `The update to version ${to} ended in a way this page does not know`;
 }
 

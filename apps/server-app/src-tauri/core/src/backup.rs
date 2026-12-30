@@ -15,6 +15,7 @@ pub const MANUAL_PREFIX: &str = "manual-";
 pub const PRE_UPGRADE_PREFIX: &str = "pre-upgrade-";
 pub const PRE_UPDATE_PREFIX: &str = "pre-update-";
 pub const KEEP_PRE_UPDATE: usize = 2;
+pub const KEEP_PRE_UPGRADE: usize = 2;
 pub const PARTIAL_SUFFIX: &str = ".partial";
 
 const STAMP_LEN: usize = 19;
@@ -410,6 +411,10 @@ impl Backups {
 
     pub fn prune_pre_update(&self, log: &AppLog) {
         self.prune_kind(Kind::PreUpdate, KEEP_PRE_UPDATE, log);
+    }
+
+    pub fn prune_pre_upgrade(&self, log: &AppLog) {
+        self.prune_kind(Kind::PreUpgrade, KEEP_PRE_UPGRADE, log);
     }
 
     fn prune(&self, log: &AppLog) {

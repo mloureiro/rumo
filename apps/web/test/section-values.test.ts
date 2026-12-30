@@ -83,7 +83,7 @@ describe('the values of the Settings index', () => {
     ['an effort only', { model: null, effort: 'high' as const }, 'high effort'],
     ['neither', { model: null, effort: null }, 'Claude Code decides'],
     ['nothing loaded or not offered', undefined, null],
-  ])('[web-739] task defaults with %s', (_case, account, shown) => {
+  ])('[web-740] task defaults with %s', (_case, account, shown) => {
     expect(taskDefaultsValue(account)).toBe(shown);
   });
 });

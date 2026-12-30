@@ -1,4 +1,5 @@
 import { execFileSync, spawn } from 'node:child_process';
+import { EventEmitter } from 'node:events';
 import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
@@ -8,7 +9,10 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { buildContext } from '../src/commands/context.js';
 import { createRunRecords } from '../src/dispatch/run-record.js';
+import { createRunFiles } from '../src/shutdown/index.js';
 import { workerLogFile } from '../src/dispatch/spawn.js';
+import { defaultTitle } from '../src/scheduling/args.js';
+import type { TitleAnswer, TitleWriter } from '../src/worker/auto-title.js';
 import { createEndedInStore } from '../src/worker/ended-in.js';
 import { contextWindowsFile } from '../src/worker/context-window.js';
 import { NOT_MARKED_DONE } from '../src/worker/messages.js';
@@ -157,6 +161,7 @@ async function setup(
     agent?: string;
     forkOf?: string;
     features?: readonly string[];
+    title?: string;
   } = {},
 ) {
   const home = tmpDir();
@@ -178,6 +183,7 @@ async function setup(
     input: prompt,
     ...(options.agent === undefined ? {} : { agent: options.agent }),
     ...(options.forkOf === undefined ? {} : { forkOf: options.forkOf }),
+    ...(options.title === undefined ? {} : { title: options.title }),
   });
   rigged.stub.patch(TASK, { run: 'runAAAAAAAAAAAAAA', autoDone: true });
   const startClaude: NonNullable<WorkerDeps['startClaude']> = (args, startOptions) =>
@@ -670,6 +676,104 @@ describe('pausing a run', () => {
     expect(await plain(stub, String(stub.bodies('pause')[0]?.body))).toContain(
       'lane needed the slot',
     );
+  });
+});
+
+function pendingTitle() {
+  const signals: (AbortSignal | undefined)[] = [];
+  let answer: (answer: TitleAnswer) => void = () => undefined;
+  const writer: TitleWriter = ({ signal }) =>
+    new Promise((resolve) => {
+      signals.push(signal);
+      answer = resolve;
+      const dropped = () => resolve({ problem: 'aborted' });
+      if (signal?.aborted === true) dropped();
+      else signal?.addEventListener('abort', dropped);
+    });
+  return { writer, signals, answer: (title: string) => answer({ title }) };
+}
+
+async function setupTitled(prompt: string, options: Parameters<typeof setup>[1] = {}) {
+  const set = await setup(prompt, { ...options, title: defaultTitle(prompt) });
+  await set.stub.setTitleRules(
+    1,
+    JSON.stringify({ version: 1, rules: [{ pattern: '.', title: 'name it' }] }),
+  );
+  return set;
+}
+
+const sentTitles = (stub: ApiStub) => stub.titleChanges.filter((body) => body.title !== undefined);
+
+describe('a title that is still being written when the run ends', () => {
+  it('[cli-144] a shutdown pauses the task without waiting for it, and drops it', async () => {
+    const { stub, context, fast } = await setupTitled('#hold forever');
+    const title = pendingTitle();
+    const signals = new EventEmitter();
+    const done = runWorker(context, TASK, {
+      ...fast,
+      titleWriter: title.writer,
+      signals: signals as NodeJS.Process,
+    });
+    await until(() => title.signals.length === 1, 'the title to be asked for');
+    createRunFiles(context.dirs.run).requestShutdown(TASK, new Date(Date.now() + 2_000));
+    signals.emit('SIGUSR2');
+    await until(() => stub.bodies('pause').length === 1, 'the pause report');
+    expect(await done).toBe(0);
+    expect(stub.tasks.get(TASK)).toMatchObject({ status: 'todo', paused: true });
+    expect(sentTitles(stub)).toEqual([]);
+  });
+
+  it('[cli-144] a finished task leaves running first, keeps its run files and then takes the title', async () => {
+    const { stub, context, fast } = await setupTitled('hello');
+    const title = pendingTitle();
+    const done = runWorker(context, TASK, { ...fast, titleWriter: title.writer });
+    await until(() => title.signals.length === 1, 'the title to be asked for');
+    await until(() => stub.tasks.get(TASK)?.status === 'needs-me', 'the task to reach needs-me');
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    const files = createRunFiles(context.dirs.run);
+    expect(files.tasksWith('pid')).toEqual([TASK]);
+    title.answer('A written title');
+    expect(await done).toBe(0);
+    expect(
+      await stub.open(bindings.title({ task: TASK }), String(sentTitles(stub)[0]?.title)),
+    ).toBe('A written title');
+    expect(files.tasksWith('pid')).toEqual([]);
+  });
+
+  it('[cli-144] a pause signal after the agent ended is still handled and does not pause the task', async () => {
+    const { stub, context, entries, fast } = await setup('#move-done');
+    const signals = new EventEmitter();
+    const done = runWorker(context, TASK, { ...fast, signals: signals as NodeJS.Process });
+    await until(() => entries().some((entry) => entry.kind === 'moving'), 'the agent to reach it');
+    const release = stub.holdCommand('get-task');
+    const before = stub.bodies('get-task').length;
+    writeFileSync(path.join(context.dirs.run, `${TASK}.go`), '');
+    await until(() => stub.bodies('get-task').length > before, 'the end of the run');
+    expect(signals.listenerCount('SIGUSR2')).toBe(1);
+    signals.emit('SIGUSR2');
+    release();
+    expect(await done).toBe(0);
+    expect(stub.tasks.get(TASK)?.status).toBe('needs-me');
+    expect(stub.bodies('pause')).toEqual([]);
+    expect(signals.listenerCount('SIGUSR2')).toBe(0);
+  });
+
+  it('[cli-144] a lane pause is reported while it is pending, and drops it', async () => {
+    const { stub, context, fast } = await setupTitled('#hold wait', {
+      config: 'lanes:\n  general:\n    slots: 1\n',
+    });
+    const title = pendingTitle();
+    const done = runWorker(context, TASK, {
+      ...fast,
+      titleWriter: title.writer,
+      lanePauseGraceMs: 60_000,
+    });
+    await until(() => title.signals.length === 1, 'the title to be asked for');
+    createRunRecords(context.dirs.run).requestPause(TASK, new Date());
+    await until(() => stub.bodies('pause').length === 1, 'the pause report');
+    expect(await done).toBe(0);
+    expect(title.signals[0]?.aborted).toBe(true);
+    expect(sentTitles(stub)).toEqual([]);
   });
 });
 

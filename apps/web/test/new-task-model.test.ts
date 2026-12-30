@@ -291,7 +291,7 @@ describe('a model and effort left to Claude Code', () => {
     ['a task', {}],
     ['a repeating create', { when: 'repeating' }],
   ] as const)(
-    '[web-751] %s sends no key for Default, null for none and a value as itself',
+    '[web-752] %s sends no key for Default, null for none and a value as itself',
     async (_case, change) => {
       const keys = await OWNER_KEYS;
       const sent = async (values: Partial<NewTaskForm>) =>
@@ -316,7 +316,7 @@ describe('a model and effort left to Claude Code', () => {
     ['only the model has a default', { model: 'opus', effort: null }, [NONE_CHOICE, '']],
     ['the defaults are not known yet', undefined, [NONE_CHOICE, NONE_CHOICE]],
   ] as const)(
-    '[web-752] a restored draft holding none, when %s',
+    '[web-753] a restored draft holding none, when %s',
     (_case, applied, [model, effort]) => {
       const restored = restoreForm(JSON.stringify(none), emptyForm('UTC'));
 
@@ -324,7 +324,7 @@ describe('a model and effort left to Claude Code', () => {
     },
   );
 
-  it('[web-753] is named in the closed More options summary and opens More options', () => {
+  it('[web-754] is named in the closed More options summary and opens More options', () => {
     expect(moreOptionsSummary(none)).toBe('Claude Code default model · Claude Code default effort');
     expect(moreOptionsOpen(none, {})).toBe(true);
   });
