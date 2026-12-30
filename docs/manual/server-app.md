@@ -395,6 +395,10 @@ A task counts as `back` only when this Mac has a process for it.
 
 Off until you turn it on. The switch is kept in `<root>/updates/preferences.json`, not in `settings.json`.
 
+It replaces the server app only after one update by hand went through on this install: do that one at the Mac, because
+nobody knows yet whether macOS asks or refuses at the first replacement. The browser client is updated by itself before
+that.
+
 With it on, each check (at start, then every 6 hours, and when you ask) does this:
 
 - A newer browser client that this server can serve is applied at once. No task stops.
@@ -409,6 +413,7 @@ It does not start, and `update status` says why, when:
 | `keychain`       | macOS would ask for permission to read the worker's keys             | `update now` at the Mac, choose Always Allow |
 | `needs-keychain` | The new version brings a newer Keychain helper, which macOS asks for | The same                                     |
 | `app-management` | macOS did not let the app be replaced                                | Allow it (below), then `update now` once     |
+| `first-by-hand`  | No update by hand has gone through on this install yet               | `update now` once, at the Mac                |
 | `disk`           | Not enough free space for the new app and the copy of the data       | Free space                                   |
 | `tried`          | The same version already stopped the server and was not installed    | `update now`, or wait for a newer version    |
 | `cancelled`      | You cancelled that version                                           | The same                                     |

@@ -2,7 +2,7 @@
 
 ## 1.23.0
 
-The server app can update by itself. `auto` in the update state is now a boolean, and stays null from a server app that has no such switch; a client of an earlier version reads the boolean as null. `update/auto` turns it on and off, and may now also answer `conflict`, `update-job-running` or `update-failed`; it answers `update-auto-unavailable` when the server app does not know the request. The state takes an optional `heldWeb`, the browser client versions the owner went back from. A job with `by: auto` is one the switch queued. `blocked` may carry the codes `disk`, `needs-keychain`, `tried` and `cancelled`, all with `stops: auto`. No route, request or feature changes, and the contract level stays 1.
+The server app can update by itself. `auto` in the update state is now a boolean, and stays null from a server app that has no such switch; a client of an earlier version reads the boolean as null. `update/auto` turns it on and off, and may now also answer `conflict`, `update-job-running` or `update-failed`; it answers `update-auto-unavailable` when the server app does not know the request. The state takes an optional `heldWeb`, the browser client versions the owner went back from. A job with `by: auto` is one the switch queued. `blocked` may carry the codes `disk`, `needs-keychain`, `first-by-hand`, `tried` and `cancelled`, all with `stops: auto`. No route, request or feature changes, and the contract level stays 1.
 
 ## 1.22.0
 

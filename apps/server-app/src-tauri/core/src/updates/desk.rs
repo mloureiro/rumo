@@ -1277,6 +1277,16 @@ impl Engine {
                 false,
             ));
         }
+        // Only an update that went through writes it. Nobody measured whether macOS asks at the first
+        // replacement, so somebody has to be there for that one.
+        if self.journal.installed.is_none() {
+            return Some((
+                "first-by-hand",
+                "this server does not update by itself until one update by hand has gone through. Update once while you are at the Mac"
+                    .to_string(),
+                false,
+            ));
+        }
         if let Some((code, message)) = self.left_to_the_owner() {
             return Some((code, message, false));
         }

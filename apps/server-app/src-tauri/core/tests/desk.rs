@@ -1597,7 +1597,20 @@ fn server_app_218_the_state_lists_the_tasks_running_at_the_moment_it_is_asked() 
 
 const NEXT: &str = "0.0.7";
 
+fn updated_once(bed: &Bed) {
+    fs::create_dir_all(bed.fake.paths.update_preferences().parent().unwrap()).unwrap();
+    bed.write(&Journal {
+        installed: Some(OLD.to_string()),
+        ..Journal::default()
+    });
+}
+
 fn auto_on(bed: &Bed) {
+    updated_once(bed);
+    switch_on(bed);
+}
+
+fn switch_on(bed: &Bed) {
     let preferences = bed.fake.paths.update_preferences();
     fs::create_dir_all(preferences.parent().unwrap()).unwrap();
     fs::write(preferences, r#"{"auto":true}"#).unwrap();
@@ -1640,6 +1653,7 @@ fn nothing_happens(bed: &Bed, desk: &Desk) {
 #[test]
 fn server_app_222_the_switch_is_off_until_turned_on_and_then_waits_for_the_tasks() {
     let bed = Bed::new();
+    updated_once(&bed);
     bed.fake.start_run("t1");
     let preferences = bed.fake.paths.update_preferences();
     fs::create_dir_all(preferences.parent().unwrap()).unwrap();
@@ -1803,6 +1817,7 @@ fn server_app_226_a_failed_download_is_tried_again_at_the_next_check_and_not_bef
 #[test]
 fn server_app_227_the_switch_off_cancels_its_own_job_and_leaves_the_owners() {
     let bed = Bed::new();
+    updated_once(&bed);
     bed.fake.start_run("t1");
     let desk = bed.desk();
 
@@ -1898,4 +1913,51 @@ fn server_app_228_a_browser_client_put_in_by_itself_leaves_a_server_failure_to_b
 
     assert_eq!(desk.state()["result"]["outcome"], "went-back");
     assert_eq!(desk.state()["canGoBackWeb"], OLD);
+}
+
+#[test]
+fn server_app_232_the_switch_replaces_no_app_until_one_update_by_hand_went_through() {
+    let bed = Bed::new();
+    switch_on(&bed);
+    bed.write(&Journal {
+        result: Some(ended(Verdict::Failed, json!({}))),
+        ..Journal::default()
+    });
+    let desk = bed.desk();
+    assert_eq!(desk.state()["blocked"]["code"], "first-by-hand");
+    assert_eq!(desk.state()["blocked"]["stops"], "auto");
+    nothing_happens(&bed, &desk);
+    assert_eq!(bed.fake.stages.load(Ordering::SeqCst), 0);
+
+    desk.ask(Request::Start(When::Now)).unwrap();
+    until_called(&bed, "quit");
+
+    desk.stop();
+    drop(desk);
+    let mut journal = bed.journal();
+    journal.job.as_mut().unwrap().step = Step::Returning;
+    bed.write(&journal);
+    bed.fake.start_run("t1");
+    let desk = bed.desk_at(NEW);
+    wait_for(&desk, "the result", |state| state["job"].is_null());
+    assert_eq!(desk.state()["blocked"], Value::Null);
+    offers(&bed, NEXT);
+    recheck(&bed, &desk);
+    queued_by_itself(&desk, NEXT);
+}
+
+#[test]
+fn server_app_232_a_browser_client_is_put_in_before_the_first_update_by_hand() {
+    let bed = web_bed(false);
+    offers(&bed, NEW);
+    switch_on(&bed);
+    let desk = bed.desk_at(OLD);
+    desk.ask(Request::Check).unwrap();
+
+    wait_for(&desk, "the browser client", |state| {
+        state["installedWeb"] == NEW && state["job"].is_null()
+    });
+
+    assert_eq!(desk.state()["blocked"]["code"], "first-by-hand");
+    nothing_happens(&bed, &desk);
 }
