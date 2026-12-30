@@ -47,6 +47,7 @@ describe('the prompt of a resumed run', () => {
     notes: () => OpenNote[];
     text: string;
     ids?: (notes: OpenNote[]) => string[];
+    boardIds?: (notes: OpenNote[]) => string[];
   }[] = [
     {
       name: 'drops a server event',
@@ -94,12 +95,14 @@ describe('the prompt of a resumed run', () => {
       name: 'hands a wake note over verbatim, with nothing around it',
       notes: () => [agent('waiting'), note('system', 'event', WAKE)],
       text: WAKE,
+      boardIds: (notes) => [notes[1]?.id ?? ''],
     },
     {
       name: 'hands a watch note over verbatim, before the owner words',
       notes: () => [agent('waiting'), note('system', 'event', WATCH), owner('go on')],
       text: `${WATCH}\n\n${REPLY}\n\ngo on\n\n${THEN}`,
       ids: (notes) => [notes[2]?.id ?? ''],
+      boardIds: (notes) => [notes[1]?.id ?? ''],
     },
     {
       name: 'ignores an unreadable failure note',
@@ -127,6 +130,7 @@ describe('the prompt of a resumed run', () => {
       expect(resumePrompt(TASK, notes)).toEqual({
         text: entry.text,
         noteIds: entry.ids?.(notes) ?? [],
+        boardNoteIds: entry.boardIds?.(notes) ?? [],
         unreadable: false,
       });
     });
@@ -151,6 +155,7 @@ describe('the prompt of a fresh run', () => {
     expect(freshPrompt(TASK, 'do it', [])).toEqual({
       text: 'do it',
       noteIds: [],
+      boardNoteIds: [],
       unreadable: false,
     });
     expect(
@@ -168,6 +173,7 @@ describe('the prompt of a fresh run', () => {
     expect(freshPrompt(TASK, 'do it', notes)).toEqual({
       text: `do it\n\n${LEAD}\n\nTry the other library\n\nAnswers:\n1. Yes\n\n${POINTER}`,
       noteIds: [notes[2]?.id, notes[3]?.id],
+      boardNoteIds: [],
       unreadable: false,
     });
   });

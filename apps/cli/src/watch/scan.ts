@@ -110,10 +110,11 @@ export async function deliver(deps: ScanDeps, event: WatchEvent): Promise<void> 
   }
   if (task.status === 'running') return;
   if (task.status === 'waiting' && task.machine === s.machine) {
-    if (await wakeTask(s, event.task, eventText(event))) store.removeEvents(event.task, [event.id]);
+    if (await wakeTask(s, event.task, eventText(event), event.id))
+      store.removeEvents(event.task, [event.id]);
     return;
   }
-  await noteTask(s, event.task, eventText(event));
+  await noteTask(s, event.task, eventText(event), event.id);
   store.removeEvents(event.task, [event.id]);
 }
 

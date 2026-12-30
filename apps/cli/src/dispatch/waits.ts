@@ -9,7 +9,7 @@ import type { OpenTask } from '../commands/tasks/open.js';
 import { publishWatches } from '../watch/publish.js';
 import { WAIT_WATCH_NAME } from '../watch/shapes.js';
 import { WatchStore } from '../watch/store.js';
-import { WAKE_MARKER, eventText, wakeTask } from '../watch/wake.js';
+import { WAKE_MARKER, eventText, noteTask, wakeTask } from '../watch/wake.js';
 import { ApiError } from '../transport/errors.js';
 import { TASK_LOOKUPS_PER_TICK, WATCH_DROP_BUDGET_MS } from './limits.js';
 import type { TickEnv } from './env.js';
@@ -114,12 +114,12 @@ export async function wakeDue(
   const now = env.now().getTime();
   for (const task of tasks) {
     if (task.wire.status !== 'waiting' || task.wire.machine !== env.s.machine) continue;
-    const events = store.events(task.id);
+    const [first, ...later] = store.events(task.id);
     const { defs } = store.list(task.id);
     const due = task.wire.wakeAt === null || Date.parse(task.wire.wakeAt) <= now;
     const waitWatch = defs.find((def) => def.name === WAIT_WATCH_NAME);
     let why: string | undefined;
-    if (events.length > 0) why = events.map(eventText).join('\n\n');
+    if (first !== undefined) why = eventText(first);
     else if (task.wire.waitCheck && waitWatch === undefined && defs.length === 0) {
       why = `${WAKE_MARKER} its check is no longer stored on ${env.s.machine}, so nothing could end it. Find out yourself whether what you waited for is done.`;
     } else if (due) {
@@ -130,9 +130,13 @@ export async function wakeDue(
     if (why === undefined) continue;
     env.log(`WAKE ${task.id} ${why.split('\n')[0]}`);
     if (env.ctx.dryRun) continue;
-    if (await wakeTask(env.s, task.id, why)) {
-      store.removeEvents(task.id);
+    if (await wakeTask(env.s, task.id, why, first?.id)) {
+      if (first !== undefined) store.removeEvents(task.id, [first.id]);
       if (waitWatch !== undefined) store.claim(task.id, WAIT_WATCH_NAME, waitWatch.id)?.done();
+      for (const event of later) {
+        await noteTask(env.s, task.id, eventText(event), event.id);
+        store.removeEvents(task.id, [event.id]);
+      }
       await publishWatches(env.s, store, task.id, env.log);
     }
   }
