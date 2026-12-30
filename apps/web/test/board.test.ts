@@ -499,7 +499,7 @@ describe('card', () => {
       id: 'n1',
       title: 'Pick a colour',
       status: 'needs-me',
-      note: 'Which colour should the badge use?',
+      note: 'Which colour should the `badge` use?',
       overrides: { openQuestion: true, priority: 'urgent' },
     });
     await world.seed({

@@ -708,6 +708,44 @@ describe('the epic line', () => {
     expect(await within(await epicLine()).findByText(/ · no open tasks$/)).toBeInTheDocument();
   });
 
+  it('[web-568] a closed epic opens Closed and leaves the other columns as bars, only while it is chosen', async () => {
+    const { user } = await inAlphaWithLaunch();
+    expect(screen.getByRole('region', { name: 'Todo 1' })).toBeInTheDocument();
+
+    await user.click(await within(await epicLine()).findByRole('button', { name: 'Close epic' }));
+
+    expect(await screen.findByRole('region', { name: 'Closed 1' })).toHaveTextContent(
+      'Launch closed task',
+    );
+    for (const name of [
+      'Open Proposals and Backlog',
+      'Open Todo',
+      'Open Running',
+      'Open Needs me',
+      'Open Done',
+    ]) {
+      expect(screen.getByRole('button', { name })).toBeInTheDocument();
+    }
+    await user.click(screen.getByRole('button', { name: 'Open Todo' }));
+    expect(screen.getByRole('region', { name: 'Todo 1' })).toHaveTextContent('Launch todo');
+
+    await user.click(await within(await epicLine()).findByRole('button', { name: 'Reopen' }));
+    expect(await screen.findByRole('button', { name: 'Open Closed' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Needs me 1' })).toBeInTheDocument();
+  });
+
+  it('[web-568] on a phone a closed epic opens Closed and collapses the other sections', async () => {
+    media.phone = true;
+    const { user } = await inAlphaWithLaunch();
+    await user.click(await within(await epicLine()).findByRole('button', { name: 'Close epic' }));
+
+    expect(await screen.findByText('Launch closed task')).toBeInTheDocument();
+    expect(screen.queryByText('Launch todo')).toBeNull();
+    const todo = within(screen.getByRole('region', { name: 'Todo 1' }));
+    await user.click(todo.getByRole('button', { name: /Todo/ }));
+    expect(await todo.findByText('Launch todo')).toBeInTheDocument();
+  });
+
   it('[web-569] on a phone the actions are named icons and a closed epic keeps its mark without the date', async () => {
     media.phone = true;
     const { user } = await inAlphaWithLaunch();
