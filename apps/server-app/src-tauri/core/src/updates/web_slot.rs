@@ -1,7 +1,9 @@
+use std::collections::HashMap;
 use std::fs::{self, DirBuilder};
 use std::io;
 use std::os::unix::fs::{DirBuilderExt, symlink};
 use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde::Deserialize;
 
@@ -11,9 +13,12 @@ use crate::updates::releases::version_numbers;
 
 pub const STAMP_FILE: &str = "version.json";
 const ASSETS: &str = "assets";
-const OWN_SUFFIX: &str = ".own";
+// When each file that is only there for an open tab stopped being part of the page.
+const CARRIED_SUFFIX: &str = ".carried";
 const PARTIAL_SUFFIX: &str = ".partial";
 const NEXT_LINK: &str = "current.new";
+const KEEP_ASSETS_FOR: Duration = Duration::from_secs(7 * 24 * 60 * 60);
+const KEEP_ASSETS_BYTES: u64 = 200 * 1024 * 1024;
 
 // What a build of the browser client says about itself.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -81,6 +86,14 @@ fn assets_of(folder: &Path) -> io::Result<Vec<PathBuf>> {
 pub struct WebSlot {
     folder: PathBuf,
     bundled: PathBuf,
+    keep_for: Duration,
+    keep_bytes: u64,
+}
+
+struct Carried {
+    from: PathBuf,
+    relative: PathBuf,
+    retired: u64,
 }
 
 impl WebSlot {
@@ -88,7 +101,15 @@ impl WebSlot {
         WebSlot {
             folder: paths.web_dir(),
             bundled: bundled.to_path_buf(),
+            keep_for: KEEP_ASSETS_FOR,
+            keep_bytes: KEEP_ASSETS_BYTES,
         }
+    }
+
+    pub fn keeping(mut self, keep_for: Duration, keep_bytes: u64) -> WebSlot {
+        self.keep_for = keep_for;
+        self.keep_bytes = keep_bytes;
+        self
     }
 
     pub fn link(&self) -> PathBuf {
@@ -103,9 +124,9 @@ impl WebSlot {
         self.releases().join(version)
     }
 
-    fn own_list(&self, release: &Path) -> PathBuf {
+    fn carried_list(&self, release: &Path) -> PathBuf {
         let mut name = release.as_os_str().to_owned();
-        name.push(OWN_SUFFIX);
+        name.push(CARRIED_SUFFIX);
         PathBuf::from(name)
     }
 
@@ -189,8 +210,8 @@ impl WebSlot {
             })
     }
 
-    // Turns the unpacked files in `partial(version)` into the release folder. A tab still on the
-    // version being replaced keeps finding its own files there.
+    // Turns the unpacked files in `partial(version)` into the release folder. A tab still on an
+    // earlier version keeps finding its files there, within the limits of age and size.
     pub fn install(&self, version: &str) -> Result<PathBuf, String> {
         let partial = self.partial(version);
         let checked = self.check(version, &partial).and_then(|()| {
@@ -226,35 +247,77 @@ impl WebSlot {
     }
 
     fn complete(&self, version: &str, partial: &Path) -> io::Result<PathBuf> {
-        let own: Vec<String> = assets_of(partial)?
-            .iter()
-            .map(|path| path.display().to_string())
-            .collect();
-        if let Some(previous) = self.served() {
-            let listed = fs::read(self.own_list(&previous))
-                .ok()
-                .and_then(|bytes| serde_json::from_slice::<Vec<PathBuf>>(&bytes).ok());
-            let carried = match listed {
-                Some(listed) => listed,
-                None => assets_of(&previous)?,
-            };
-            for relative in carried {
-                let (from, to) = (previous.join(&relative), partial.join(&relative));
-                if to.exists() || !from.is_file() {
-                    continue;
-                }
-                if let Some(parent) = to.parent() {
-                    fs::create_dir_all(parent)?;
-                }
-                fs::copy(from, to)?;
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |since| since.as_secs());
+        let mut room = self.keep_bytes;
+        let mut kept = Vec::new();
+        for file in self.earlier_assets(now)? {
+            let (from, to) = (file.from.join(&file.relative), partial.join(&file.relative));
+            let age = Duration::from_secs(now.saturating_sub(file.retired));
+            if to.exists() || age > self.keep_for {
+                continue;
             }
+            let size = fs::metadata(&from)?.len();
+            if size > room {
+                continue;
+            }
+            room -= size;
+            if let Some(parent) = to.parent() {
+                fs::create_dir_all(parent)?;
+            }
+            if file.from.parent() != Some(self.releases().as_path())
+                || fs::hard_link(&from, &to).is_err()
+            {
+                fs::copy(&from, &to)?;
+            }
+            kept.push((file.relative, file.retired));
         }
         let release = self.release(version);
         removed(fs::remove_dir_all(&release))?;
-        fs::write(self.own_list(&release), serde_json::to_vec(&own)?)?;
+        fs::write(self.carried_list(&release), serde_json::to_vec(&kept)?)?;
         fs::rename(partial, &release)?;
         sync_folder(&self.releases());
         Ok(release)
+    }
+
+    fn earlier_assets(&self, now: u64) -> io::Result<Vec<Carried>> {
+        let Some(served) = self.served() else {
+            return Ok(Vec::new());
+        };
+        let mut folders = vec![served.clone()];
+        // After a server update the app's own copy is served, and the releases still have theirs.
+        if served == self.bundled {
+            for entry in fs::read_dir(self.releases())
+                .into_iter()
+                .flatten()
+                .flatten()
+            {
+                if version_numbers(&entry.file_name().to_string_lossy()).is_some() {
+                    folders.push(entry.path());
+                }
+            }
+        }
+        let mut found: HashMap<PathBuf, Carried> = HashMap::new();
+        for from in folders {
+            let retired: HashMap<PathBuf, u64> = fs::read(self.carried_list(&from))
+                .ok()
+                .and_then(|bytes| serde_json::from_slice::<Vec<(PathBuf, u64)>>(&bytes).ok())
+                .unwrap_or_default()
+                .into_iter()
+                .collect();
+            for relative in assets_of(&from)? {
+                let retired = retired.get(&relative).copied().unwrap_or(now);
+                found.entry(relative.clone()).or_insert_with(|| Carried {
+                    from: from.clone(),
+                    relative,
+                    retired,
+                });
+            }
+        }
+        let mut found: Vec<Carried> = found.into_values().collect();
+        found.sort_by(|a, b| b.retired.cmp(&a.retired).then(a.relative.cmp(&b.relative)));
+        Ok(found)
     }
 
     // Keeps the served release and the one it replaced.
@@ -267,7 +330,7 @@ impl WebSlot {
             let name = entry.file_name().to_string_lossy().into_owned();
             let release = self
                 .releases()
-                .join(name.strip_suffix(OWN_SUFFIX).unwrap_or(&name));
+                .join(name.strip_suffix(CARRIED_SUFFIX).unwrap_or(&name));
             if keep.contains(&release.as_path()) {
                 continue;
             }

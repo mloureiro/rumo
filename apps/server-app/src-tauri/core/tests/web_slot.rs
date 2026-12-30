@@ -1,6 +1,7 @@
 use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use rumo_server_core::paths::AppPaths;
 use rumo_server_core::updates::archive::{Entry, check_plain_names};
@@ -114,24 +115,60 @@ fn server_app_213_the_link_starts_at_the_app_and_goes_back_to_it_when_a_folder_i
 }
 
 #[test]
-fn server_app_214_an_open_tab_finds_the_files_of_the_version_replaced_and_no_older_one() {
+fn server_app_229_a_tab_several_versions_behind_finds_its_files_and_old_releases_go() {
     let bed = Bed::new();
     bed.slot().settle().unwrap();
+    let mut previous = bed.update_to("0.0.6");
+    for version in ["0.0.7", "0.0.8", "0.0.9"] {
+        let release = bed.update_to(version);
+        bed.slot().prune(&[&release, &previous]);
+        previous = release;
+    }
 
+    for version in ["0.0.5", "0.0.6", "0.0.7", "0.0.8", "0.0.9"] {
+        assert!(bed.finds(version), "{version}");
+    }
+    assert_eq!(fs::read_dir(previous.parent().unwrap()).unwrap().count(), 4);
+}
+
+#[test]
+fn server_app_229_after_a_server_update_the_next_release_brings_back_what_earlier_ones_had() {
+    let bed = Bed::new();
+    bed.slot().settle().unwrap();
+    bed.update_to("0.0.6");
+    fs::remove_dir_all(bed.bundled()).unwrap();
+    page(&bed.bundled(), "0.0.7", 1, "1.4.0");
+    bed.slot().settle().unwrap();
+
+    bed.update_to("0.0.8");
+
+    assert!(bed.finds("0.0.6") && bed.finds("0.0.7") && bed.finds("0.0.8"));
+}
+
+#[test]
+fn server_app_229_an_old_file_is_dropped_past_the_age_and_the_size_kept() {
+    let bed = Bed::new();
+    bed.slot().settle().unwrap();
     let first = bed.update_to("0.0.6");
-    assert!(bed.finds("0.0.6") && bed.finds("0.0.5"));
-
+    let list = first.with_file_name("0.0.6.carried");
+    fs::write(&list, r#"[["assets/0.0.5.js",0]]"#).unwrap();
     let second = bed.update_to("0.0.7");
-    assert!(bed.finds("0.0.7") && bed.finds("0.0.6"));
     assert!(!bed.finds("0.0.5"));
+    assert!(bed.finds("0.0.6"));
+    let earlier = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_secs()
+        - 10;
+    let list = second.with_file_name("0.0.7.carried");
+    fs::write(&list, format!(r#"[["assets/0.0.6.js",{earlier}]]"#)).unwrap();
 
-    bed.slot().prune(&[&second, &first]);
-    assert!(first.is_dir() && second.is_dir());
-    let third = bed.update_to("0.0.8");
-    bed.slot().prune(&[&third, &second]);
-    assert!(!first.exists() && second.is_dir());
+    let slot = bed.slot().keeping(Duration::from_secs(60), 5);
+    bed.unpacked("0.0.8", "1.4.0");
+    let release = slot.install("0.0.8").unwrap();
+    slot.serve(&release).unwrap();
+    assert!(bed.finds("0.0.7"));
     assert!(!bed.finds("0.0.6"));
-    assert_eq!(fs::read_dir(third.parent().unwrap()).unwrap().count(), 4);
 }
 
 #[test]
