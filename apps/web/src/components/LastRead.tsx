@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 
+import { isNotAnswering, useServers } from '../servers/index.js';
 import { readState } from '../tasks/board-read.js';
 import { useNow } from '../time/clock.js';
 import { readTimeText } from '../time/format.js';
@@ -8,9 +9,11 @@ import { useBoardRead } from './nav-counts.js';
 
 export function LastRead(props: { readonly placement: 'header' | 'page' }): ReactNode {
   const { readAt, failed, shownAt } = useBoardRead();
+  const { viewed, connectionOf } = useServers();
   const now = useNow(5_000);
   const state = readState({ readAt, failed, shownAt, now });
-  if (state === 'none') return null;
+  const bannerSaysIt = viewed.some((server) => isNotAnswering(connectionOf(server.id)));
+  if (state === 'none' || bannerSaysIt) return null;
   const time = readTimeText(readAt, now);
   return (
     <div className="rumo-last-read" data-placement={props.placement}>

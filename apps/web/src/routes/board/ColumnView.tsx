@@ -1,7 +1,6 @@
-import { Button } from '@mantine/core';
 import { useCallback, useRef, type ReactNode } from 'react';
 
-import { CaretDown, CaretRight, GitMerge, Prohibit } from '../../components/icons.js';
+import { CaretDown, CaretRight, Prohibit } from '../../components/icons.js';
 import { LoadFailed, LoadingShape } from '../../components/index.js';
 import type { OfflineMachine } from '../../components/machines/index.js';
 import { DropPlace } from '../moving/DropPlace.js';
@@ -12,6 +11,7 @@ import { BOX_LOOKS, type BoardBox } from './boxes.js';
 import { CardView } from './CardView.js';
 import { cardUid, type BoardCard } from '../../tasks/card-model.js';
 import { EmptyColumnBox } from './EmptyColumnBox.js';
+import { MoveMergedButton } from './MoveMergedButton.js';
 import { useNameAlone } from './use-name-alone.js';
 
 export interface LoadFailure {
@@ -32,6 +32,7 @@ export interface ColumnViewProps {
   readonly mergedCount?: number;
   readonly onMoveMerged?: () => void;
   readonly movingMerged?: number;
+  readonly mergedServer?: string | null;
   readonly loading?: boolean;
   readonly failures?: readonly LoadFailure[];
   readonly layout?: 'column' | 'section';
@@ -196,21 +197,13 @@ export function ColumnView(props: ColumnViewProps): ReactNode {
       {collapsed ? null : (
         <div ref={body} className="rumo-col-body">
           {merged === 0 && !moving ? null : (
-            <Button
+            <MoveMergedButton
               ref={leaveButton}
-              className="rumo-col-merged"
-              variant="subtle"
-              size="compact-sm"
-              fullWidth
-              leftSection={<GitMerge size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
-              aria-disabled={moving || undefined}
-              {...(moving ? { 'data-disabled': true } : {})}
-              onClick={() => {
-                if (!moving) props.onMoveMerged?.();
-              }}
-            >
-              Move merged to Done ({props.movingMerged ?? merged})
-            </Button>
+              count={props.movingMerged ?? merged}
+              moving={moving}
+              silentServer={props.mergedServer ?? null}
+              onMove={props.onMoveMerged}
+            />
           )}
           {failures.map((failure) => (
             <LoadFailed key={failure.key} onRetry={failure.retry}>

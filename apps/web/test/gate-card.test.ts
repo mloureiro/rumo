@@ -34,6 +34,45 @@ describe('gate card', () => {
   );
 });
 
+describe('a server this client cannot use', () => {
+  it.each([
+    ['needs-pairing', gates[1]![1], 'Pairing needed'],
+    ['too-old', gates[2]![1], 'Client too old'],
+  ] as const)(
+    '[web-666] %s shows no navigation, on the Account page too',
+    async (_state, state, heading) => {
+      for (const path of ['/', '/more']) {
+        const { unmount } = renderApp({ path, check: checkReturning(state) });
+        expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument();
+        expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'New task' })).toBeNull();
+        unmount();
+      }
+    },
+  );
+
+  it.each([
+    ['too-old', 'Client too old', 'Update this app, then open the server again.'],
+    ['too-new', 'Server too old', 'Update Rumo Server on that computer, then open it again.'],
+  ] as const)(
+    '[web-667] %s says what to do and copies both versions',
+    async (state, heading, next) => {
+      const { user } = renderApp({
+        check: checkReturning({ state, message: 'Too old.', server: serverVersion() }),
+      });
+      expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument();
+      expect(screen.getByText(next)).toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: 'Copy for a bug report' }));
+
+      expect(await screen.findByText('Copied. Paste it into the bug report.')).toBeInTheDocument();
+      expect(await navigator.clipboard.readText()).toMatch(
+        /^Browser client: .*, contract \d+\nServer: .*, contract \d+$/,
+      );
+    },
+  );
+});
+
 describe('gate card with no server', () => {
   it('[web-530] /approve still reaches the server list', async () => {
     localStorage.setItem('ab:servers', '[]');
