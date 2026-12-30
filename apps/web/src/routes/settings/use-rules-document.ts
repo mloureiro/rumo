@@ -13,8 +13,8 @@ import {
   type Page,
 } from '../../pages/index.js';
 
-export const CHANGED_ELSEWHERE = 'These rules were changed somewhere else since you opened them.';
-export const CONFLICT_TEXT = `${CHANGED_ELSEWHERE} Discard your edits to see the current rules.`;
+export const CONFLICT_TEXT =
+  'These rules were changed somewhere else since you opened them. Discard your edits to see the current rules.';
 
 export interface RulesLoad {
   readonly page: Page | null;
@@ -90,7 +90,7 @@ export function useRulesEditor<Rule>(
   });
   const [saving, setSaving] = useState(false);
   const [conflict, setConflict] = useState(false);
-  const { failure, report, clear } = useFailure();
+  const { failure, report, note, clear } = useFailure();
   const serialized = codec.serialize(rules);
   const dirty = serialized !== codec.serialize(saved);
 
@@ -112,7 +112,7 @@ export function useRulesEditor<Rule>(
     } catch (cause) {
       if (isVersionConflict(cause)) {
         setConflict(true);
-        report(CONFLICT_TEXT);
+        note(CONFLICT_TEXT);
       } else report(`The ${noun} could not be saved.`);
     } finally {
       setSaving(false);

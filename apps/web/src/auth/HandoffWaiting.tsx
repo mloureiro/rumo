@@ -75,6 +75,9 @@ export function HandoffWaiting(props: {
   const { handoff } = props;
   const latest = useRef(props);
   latest.current = props;
+  const approval = useRef<HTMLAnchorElement>(null);
+
+  useEffect(() => approval.current?.focus(), []);
 
   useEffect(() => {
     let stopped = false;
@@ -125,6 +128,7 @@ export function HandoffWaiting(props: {
       <GateActions>
         <Button
           component="a"
+          ref={approval}
           href={handoff.link}
           target="_blank"
           rel="noopener noreferrer"
