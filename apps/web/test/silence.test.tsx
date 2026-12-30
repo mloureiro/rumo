@@ -245,7 +245,7 @@ describe('what a silent server blocks', () => {
 });
 
 describe('a row opened in the List', () => {
-  it('[web-703] while its server does not answer says why, and loads at the first answer', async () => {
+  it('[web-711] while its server does not answer says why, and loads at the first answer', async () => {
     await world.seed({ id: 't3', title: 'Needs a reply', status: 'needs-me' });
     const { user, server } = open('/list');
     const reply = await screen.findByRole('button', { name: 'Reply' });
