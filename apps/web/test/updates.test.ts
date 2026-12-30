@@ -89,12 +89,12 @@ describe('Settings › Updates, the first card', () => {
       ['Check now', 'Try again'],
     ],
     [
-      'a version that did not start',
+      'a version that did not work',
       updateState({
         latest: { server: '0.0.2', web: null },
         result: updateResult({ outcome: 'went-back', reason: 'it did not report' }),
       }),
-      'Version 0.0.2 did not start',
+      'Version 0.0.2 did not work',
       /You have 0\.0\.1/,
       ['Check now', 'Try again'],
     ],
@@ -918,6 +918,7 @@ describe('Settings › Updates, by itself', () => {
   const APP_MANAGEMENT =
     'macOS does not let Rumo Server replace itself yet. On the Mac, open System Settings, Privacy & Security, App Management, and turn on Rumo Server.';
   const FIRST = 'The first update needs you at the Mac, because macOS may ask for permission.';
+  const PAUSED = 'The last update of the server did not work, so newer versions wait for you.';
 
   it.each([
     [
@@ -955,6 +956,11 @@ describe('Settings › Updates, by itself', () => {
       blocked('cancelled'),
       'You cancelled the update to 0.0.2. A newer version installs by itself.',
     ],
+    [
+      'a version that did not work',
+      blocked('went-back'),
+      `${PAUSED} Press Update while you can watch it, or turn this off and on again.`,
+    ],
     ['a reason this page does not know', blocked('new-one', 'macOS said no'), 'macOS said no.'],
   ])('[web-725] says under the switch what to do about %s', async (_name, reason, text) => {
     world.update = updateState({ auto: true, latest: newer, blocked: reason });
@@ -978,6 +984,11 @@ describe('Settings › Updates, by itself', () => {
       'first-by-hand',
       `${FIRST} When the next version is ready, update once by hand. After that it updates by itself.`,
     ],
+    [
+      'a version that did not work',
+      'went-back',
+      `${PAUSED} When the next version is ready, update once by hand, or turn this off and on again.`,
+    ],
   ])(
     '[web-732] names no button about %s when no server version is on offer',
     async (_name, code, text) => {
@@ -998,16 +1009,46 @@ describe('Settings › Updates, by itself', () => {
   const HELD = 'Version 0.0.2 is not tried again by itself. A newer version installs by itself.';
 
   it.each([
-    ['a cancelled update', { blocked: blocked('cancelled') }, /^You cancelled the update/, false],
-    ['a try that did not work', { blocked: blocked('tried') }, /^The update to 0\.0\.2/, false],
-    ['a version that is tried again', { result: notInstalled() }, AGAIN, false],
-    ['a version that is held', { held: ['0.0.2'], result: notInstalled() }, HELD, false],
-    ['what he has to do something about', { blocked: blocked('keychain') }, /^macOS would/, true],
-  ])('[web-733] speaks of %s under the switch', async (_name, over, text, warns) => {
+    [
+      'a cancelled update',
+      { blocked: blocked('cancelled') },
+      /^You cancelled the update/,
+      false,
+      true,
+    ],
+    [
+      'a try that did not work',
+      { blocked: blocked('tried') },
+      /^The update to 0\.0\.2/,
+      false,
+      true,
+    ],
+    ['a version that is tried again', { result: notInstalled() }, AGAIN, false, false],
+    ['a version that is held', { held: ['0.0.2'], result: notInstalled() }, HELD, false, true],
+    [
+      'what he has to do something about',
+      { blocked: blocked('keychain') },
+      /^macOS would/,
+      true,
+      false,
+    ],
+    [
+      'updating paused by a version that went back',
+      {
+        held: ['0.0.2'],
+        result: notInstalled({ outcome: 'went-back' }),
+        blocked: blocked('went-back'),
+      },
+      /^The last update of the server did not work/,
+      true,
+      false,
+    ],
+  ])('[web-733] speaks of %s under the switch', async (_name, over, text, warns, promises) => {
     world.update = updateState({ auto: true, latest: newer, ...over });
     render();
     expect((await under()).getByText(text)).toBeInTheDocument();
     expect((await under()).queryByRole('status') !== null).toBe(warns);
+    expect(screen.queryByText(/newer version installs by itself/) !== null).toBe(promises);
   });
 
   const ABOVE = 'It does not update by itself until you have done what the card above says.';
@@ -1109,10 +1150,15 @@ describe('Settings › Updates, by itself', () => {
   });
 
   it.each([
-    ['says what Cancel does with the switch on', true, 1],
-    ['says nothing about it with the switch off', false, 0],
-  ])('[web-728] %s', async (_name, auto, lines) => {
-    world.update = updateState({ auto, job: updateJob({ by: 'auto', waitingFor: ['task-a'] }) });
+    ['says what Cancel does with the switch on', true, null, 1],
+    ['says nothing about it with the switch off', false, null, 0],
+    ['says nothing about it while updating is paused', true, blocked('went-back'), 0],
+  ])('[web-728] %s', async (_name, auto, reason, lines) => {
+    world.update = updateState({
+      auto,
+      blocked: reason,
+      job: updateJob({ by: 'owner', waitingFor: ['task-a'] }),
+    });
     render();
     const first = await card('Version 0.0.2 waits for 1 task');
     expect(buttons(first)).toEqual(['Cancel update', 'Update now']);
@@ -1241,11 +1287,11 @@ describe('the shell notices about updates', () => {
     await waitFor(() => expect(world.documentWrites).toHaveLength(1));
   });
 
-  it('[web-735] comes after the failure of an older version', async () => {
-    world.update = stuck({
-      latest: { server: '0.0.3', web: null },
-      result: failedThat,
-    });
+  it.each([
+    ['an older version', failedThat, 'keychain'],
+    ['an older version that went back', updateResult({ outcome: 'went-back' }), 'went-back'],
+  ])('[web-735] comes after the failure of %s', async (_name, result, code) => {
+    world.update = stuck({ latest: { server: '0.0.3', web: null }, result }, code);
     const { user } = render('/');
     expect(await screen.findByText(FAILED)).toBeInTheDocument();
     expect(screen.queryByText(/cannot install by itself/)).not.toBeInTheDocument();

@@ -3,11 +3,12 @@ mod common;
 use std::fs;
 use std::io;
 use std::os::unix::fs::PermissionsExt;
+use std::os::unix::process::ExitStatusExt;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::Mutex;
 use std::sync::atomic::AtomicBool;
-use std::thread::sleep;
+use std::thread::{self, sleep};
 use std::time::{Duration, Instant};
 
 use rumo_server_core::app::{self, Host, Start};
@@ -18,13 +19,17 @@ use rumo_server_core::log_file::{AppLog, LogFile};
 use rumo_server_core::login_item::Build;
 use rumo_server_core::overrides::Overrides;
 use rumo_server_core::paths::{AppPaths, Root};
+use rumo_server_core::spec::run_dir;
 use rumo_server_core::status::Status;
 use rumo_server_core::updates::apply::{
-    self, APP_MANAGEMENT, BUNDLED_UPDATER, can_go_back, launch_updater, stage_previous,
-    staging_folder,
+    self, APP_MANAGEMENT, BUNDLED_UPDATER, Limits, NOTED, can_go_back, launch_updater,
+    stage_previous, staging_folder,
 };
 use rumo_server_core::updates::bundle;
-use rumo_server_core::updates::journal::{By, Job, Journal, Kind, Step, Swap, Verdict, When};
+use rumo_server_core::updates::guard::Guard;
+use rumo_server_core::updates::journal::{
+    By, Job, Journal, Kind, Step, Swap, Verdict, WENT_BACK, When,
+};
 use rumo_server_core::updates::launch::{Launcher, SystemLauncher};
 use rumo_server_core::updates::preferences::Preferences;
 use rumo_server_core::updates::started::Report;
@@ -40,6 +45,7 @@ const PATIENT: Duration = Duration::from_secs(30);
 const EXPIRES: Duration = Duration::from_millis(1500);
 // Long enough for the new app to start, migrate and report, and be waited out after that.
 const EXPIRES_AFTER_A_START: Duration = Duration::from_secs(6);
+const STEADY: Duration = Duration::from_millis(300);
 const DATA: &str = "rows of the owner\n";
 
 fn executable(file: &Path, text: &str) {
@@ -92,6 +98,7 @@ struct Bed {
     dir: TempDir,
     lock: Duration,
     report: Duration,
+    steady: Duration,
 }
 
 impl Drop for Bed {
@@ -122,6 +129,7 @@ impl Bed {
             dir: tempfile::tempdir().unwrap(),
             lock: PATIENT,
             report: PATIENT,
+            steady: STEADY,
         };
         fs::create_dir_all(bed.data()).unwrap();
         fs::write(bed.data().join("db"), DATA).unwrap();
@@ -228,9 +236,10 @@ impl Bed {
             .env(
                 "RUMO_UPDATE_TIMINGS",
                 format!(
-                    "lock={},report={},start=1500,stop=300,relaunch={},poll=20",
+                    "lock={},report={},steady={},start=1500,stop=300,relaunch={},poll=20",
                     self.lock.as_millis(),
                     self.report.as_millis(),
+                    self.steady.as_millis(),
                     PATIENT.as_millis()
                 ),
             )
@@ -253,6 +262,28 @@ impl Bed {
         until("the updater to end", || {
             updater.try_wait().unwrap().is_some()
         });
+    }
+
+    fn kill_worker(&self) {
+        let own = self.own_processes();
+        let workers: Vec<u32> = processes()
+            .into_iter()
+            .filter(|(pid, command)| own.contains(pid) && command.ends_with(" --work"))
+            .map(|(pid, _)| pid)
+            .collect();
+        assert_eq!(workers.len(), 1, "{workers:?}");
+        unsafe { libc::kill(workers[0] as i32, libc::SIGKILL) };
+    }
+
+    fn wait_for_pause(&self, point: &str) {
+        let paused = self.paths().updates_dir().join("paused");
+        until(&format!("the point {point}"), || {
+            fs::read_to_string(&paused).is_ok_and(|found| found == point)
+        });
+    }
+
+    fn updater_log(&self) -> String {
+        fs::read_to_string(self.paths().updater_log()).unwrap_or_default()
     }
 
     fn start_app(&self) -> Child {
@@ -321,6 +352,10 @@ impl Bed {
         (result.outcome, result.reason.unwrap_or_default())
     }
 
+    fn paused(&self) -> Option<(String, String)> {
+        self.journal().left.map(|left| (left.version, left.code))
+    }
+
     fn nothing_changed(&self) {
         assert_eq!(self.version(&self.app()).as_deref(), Some(OLD));
         assert_eq!(self.version(&self.staged()).as_deref(), Some(NEW));
@@ -328,6 +363,7 @@ impl Bed {
         assert!(self.journal().job.is_none());
         assert_eq!(self.outcome().0, Verdict::Failed);
         assert!(self.held().is_empty());
+        assert_eq!(self.paused(), None);
     }
 }
 
@@ -416,10 +452,12 @@ fn server_app_136_a_version_that_never_reports_is_swapped_back_and_held() {
         assert_eq!(said, format!("version {NEW} {reason}"));
         assert!(bed.journal().job.is_none());
         assert_eq!(bed.held(), [NEW]);
+        assert_eq!(bed.paused(), Some(went_back()), "{behaviour}");
         assert_eq!(bed.data_text(), DATA, "{behaviour}");
         let record = fs::read_to_string(bed.root().join("data-schema-version")).unwrap();
         assert_eq!(record, "s1\n");
-        assert_eq!(bed.running().len(), 1);
+        // A second copy opened while the first was slow to start exits once it finds the lock taken.
+        until("one app to be left", || bed.running().len() == 1);
         assert_eq!(bed.copies().len(), 1);
         assert!(
             other.try_wait().unwrap().is_none(),
@@ -441,11 +479,34 @@ fn server_app_136_the_data_stays_as_it_is_when_its_format_did_not_change() {
     fs::write(bed.data().join("db"), "written by the new version\n").unwrap();
     updater.kill().unwrap();
     updater.wait().unwrap();
+    bed.kill_worker();
+    until("the updater to be gone", || {
+        !apply::is_running(&bed.paths())
+    });
 
     bed.run_updater();
 
     bed.wait_for_server(OLD);
     assert_eq!(bed.data_text(), "written by the new version\n");
+}
+
+fn went_back() -> (String, String) {
+    (NEW.to_string(), WENT_BACK.to_string())
+}
+
+#[test]
+fn server_app_245_a_version_that_could_not_be_taken_back_pauses_too() {
+    let bed = Bed::new();
+    bed.installed_and_staged("s1", "good");
+    bed.bundle(&bed.app(), NEW, "s1", "good");
+    let mut swap = bed.swap(bed.path("nowhere/Rumo Server.app"), true);
+    swap.going_back = Some(format!("version {NEW} did not start"));
+    bed.queue(OLD, NEW, swap);
+
+    bed.run_updater();
+
+    assert_eq!(bed.outcome().0, Verdict::Failed);
+    assert_eq!(bed.paused(), Some(went_back()));
 }
 
 #[test]
@@ -501,10 +562,7 @@ fn killed_then_started_again(point: &str, behaviour: &str) -> Bed {
     bed.installed_and_staged("s2", behaviour);
     bed.update(true);
     let mut updater = bed.updater(Some(point));
-    let paused = bed.paths().updates_dir().join("paused");
-    until(&format!("the point {point}"), || {
-        fs::read_to_string(&paused).is_ok_and(|found| found == point)
-    });
+    bed.wait_for_pause(point);
     updater.kill().unwrap();
     updater.wait().unwrap();
 
@@ -519,7 +577,6 @@ fn killed_then_started_again(point: &str, behaviour: &str) -> Bed {
     );
 
     // As after a power cut: nothing is left running, and the installed app is started.
-    // An updater the killed app had started would hold the pause it inherited for good.
     until("every process to be gone", || {
         bed.kill_all();
         bed.own_processes().is_empty()
@@ -581,28 +638,31 @@ fn server_app_138_killed_while_going_back_the_next_start_finishes_going_back() {
 }
 
 #[test]
-fn server_app_139_an_app_that_never_stops_changes_nothing() {
-    let mut bed = Bed::new();
-    bed.lock = EXPIRES;
-    bed.installed_and_staged("s2", "good");
-    let mut app = bed.start_app();
-    until("the old app", || {
-        lock::is_held(&bed.paths().lock_file()).unwrap()
-    });
-    bed.update(true);
-    let mut updater = bed.updater(None);
+fn server_app_139_an_app_that_never_stops_is_stopped_and_nothing_changes() {
+    for (behaviour, signal) in [("good", libc::SIGTERM), ("deaf", libc::SIGKILL)] {
+        let mut bed = Bed::new();
+        bed.lock = EXPIRES;
+        bed.installed_and_staged("s2", "good");
+        bed.bundle(&bed.app(), OLD, "s1", behaviour);
+        let mut app = bed.start_app();
+        until("the old app", || bed.starts() == [OLD]);
+        bed.update(true);
+        let mut updater = bed.updater(None);
 
-    until("the updater to give up", || bed.journal().job.is_none());
-    bed.nothing_changed();
-    assert_eq!(bed.outcome().1, "the app did not stop in time");
-    assert!(bed.copies().is_empty());
-    assert_eq!(bed.starts(), [OLD]);
-    app.kill().unwrap();
-    app.wait().unwrap();
-    until("the updater to end", || {
-        updater.try_wait().unwrap().is_some()
-    });
-    until("the app to be started again", || bed.starts() == [OLD, OLD]);
+        let mut ended = None;
+        until("the hung app to be stopped", || {
+            ended = app.try_wait().unwrap();
+            ended.is_some()
+        });
+        assert_eq!(ended.unwrap().signal(), Some(signal), "{behaviour}");
+        until("the updater to end", || {
+            updater.try_wait().unwrap().is_some()
+        });
+        until("the app to be started again", || bed.starts() == [OLD, OLD]);
+        bed.nothing_changed();
+        assert_eq!(bed.outcome().1, "the app did not stop in time");
+        assert!(bed.copies().is_empty());
+    }
 }
 
 #[test]
@@ -691,6 +751,7 @@ fn server_app_142_going_back_by_hand_keeps_the_data_and_is_refused_with_another_
     bed.wait_for_server(OLD);
     assert_eq!(bed.data_text(), "written by the new version\n");
     assert_eq!(bed.held(), [NEW]);
+    assert_eq!(bed.paused(), None);
     assert!(bed.whole(&bed.paths().update_previous().join(NEW)));
     assert!(!bed.paths().update_previous().join(OLD).exists());
 }
@@ -829,4 +890,327 @@ fn server_app_146_the_login_item_is_used_only_when_it_starts_this_app_of_the_def
         program_of("gui/501/x = {\n\tstate = running\n\tprogram = /A B/x\n}"),
         Some(PathBuf::from("/A B/x"))
     );
+}
+
+#[test]
+fn server_app_234_a_version_that_dies_after_a_good_report_is_taken_back() {
+    let mut bed = Bed::new();
+    bed.report = EXPIRES_AFTER_A_START;
+    bed.steady = PATIENT;
+    bed.installed_and_staged("s2", "good dies=2000");
+    bed.update(true);
+
+    bed.run_updater();
+
+    bed.wait_for_server(OLD);
+    assert_eq!(
+        bed.outcome(),
+        (
+            Verdict::WentBack,
+            format!("version {NEW} started but did not stay up")
+        )
+    );
+    assert_eq!(bed.data_text(), DATA);
+    assert_eq!(bed.held(), [NEW]);
+}
+
+#[test]
+fn server_app_235_a_good_report_that_breaks_off_has_to_last_again_from_the_start() {
+    for behaviour in ["falls=1000", "respawns=1000"] {
+        let mut bed = Bed::new();
+        bed.steady = Duration::from_secs(3);
+        bed.installed_and_staged("s1", behaviour);
+        bed.update(true);
+
+        bed.run_updater();
+
+        assert_eq!(bed.journal().job.unwrap().step, Step::Returning);
+        assert_eq!(bed.journal().installed.as_deref(), Some(NEW), "{behaviour}");
+        let written = |file: PathBuf| fs::metadata(file).unwrap().modified().unwrap();
+        let accepted = written(bed.paths().update_journal());
+        let held = accepted.duration_since(written(bed.root().join("back")));
+        assert!(held.is_ok_and(|held| held >= bed.steady), "{behaviour}");
+    }
+}
+
+#[test]
+fn server_app_236_a_good_report_that_began_in_time_is_let_last_past_the_report_time() {
+    let mut bed = Bed::new();
+    bed.report = EXPIRES_AFTER_A_START;
+    bed.steady = EXPIRES_AFTER_A_START + Duration::from_millis(500);
+    bed.installed_and_staged("s1", "good");
+    bed.update(true);
+    let started = Instant::now();
+
+    bed.run_updater();
+
+    assert!(started.elapsed() >= bed.steady);
+    bed.wait_for_server(NEW);
+    assert_eq!(bed.journal().installed.as_deref(), Some(NEW));
+}
+
+#[test]
+fn server_app_237_tasks_the_new_version_started_are_noted_when_it_is_taken_back() {
+    let mut bed = Bed::new();
+    bed.report = EXPIRES_AFTER_A_START;
+    bed.installed_and_staged("s1", "noapi lane");
+    bed.update(true);
+    let mut journal = bed.journal();
+    journal.job.as_mut().unwrap().tasks = vec!["noted-before".to_string()];
+    journal.save(&bed.paths().update_journal()).unwrap();
+
+    bed.run_updater();
+
+    bed.wait_for_server(OLD);
+    assert!(
+        run_dir(&bed.paths())
+            .join("begun-by-the-new-version.lane")
+            .exists()
+    );
+    let noted = bed.journal().result.unwrap().extra[NOTED].clone();
+    let noted: Vec<String> = serde_json::from_value(noted).unwrap();
+    assert_eq!(noted, ["noted-before", "begun-by-the-new-version"]);
+}
+
+fn worker_killed(point: &str, behaviour: &str) -> Bed {
+    let mut bed = Bed::new();
+    if behaviour != "good" {
+        bed.report = EXPIRES_AFTER_A_START;
+    }
+    bed.installed_and_staged("s2", behaviour);
+    bed.update(true);
+    let mut updater = bed.updater(Some(point));
+    bed.wait_for_pause(point);
+    bed.kill_worker();
+    until(&format!("{point}: the updater to end"), || {
+        updater.try_wait().unwrap().is_some()
+    });
+    assert!(bed.whole(&bed.app()), "{point}: half an app");
+    bed
+}
+
+fn each_point(points: &[&str], check: impl Fn(&str) + Sync) {
+    thread::scope(|scope| {
+        for point in points {
+            let check = &check;
+            scope.spawn(move || check(point));
+        }
+    });
+}
+
+#[test]
+fn server_app_238_a_worker_killed_around_the_swap_is_started_again_and_the_update_finishes() {
+    let points = [
+        "waiting",
+        "locked",
+        "copied",
+        "replacing",
+        "swapped",
+        "parked",
+        "launched",
+    ];
+    each_point(&points, |point| {
+        let bed = worker_killed(point, "good");
+        bed.wait_for_server(NEW);
+        // An app started between two workers starts an updater of its own, which may outlast the guard.
+        until(&format!("{point}: the update to be accepted"), || {
+            bed.journal().installed.as_deref() == Some(NEW)
+        });
+        assert!(
+            bed.whole(&bed.paths().update_previous().join(OLD)),
+            "{point}"
+        );
+    });
+}
+
+#[test]
+fn server_app_238_a_worker_killed_while_going_back_is_started_again_and_goes_back() {
+    let points = [
+        "going-back",
+        "data-swapped",
+        "data-restored",
+        "swapped-back",
+    ];
+    each_point(&points, |point| {
+        let bed = worker_killed(point, "noapi");
+        bed.wait_for_server(OLD);
+        until(&format!("{point}: the end to be recorded"), || {
+            let journal = bed.journal();
+            journal.job.is_none() && journal.result.is_some()
+        });
+        assert_eq!(bed.outcome().0, Verdict::WentBack, "{point}");
+        assert_eq!(bed.data_text(), DATA, "{point}");
+    });
+}
+
+#[test]
+fn server_app_239_a_worker_killed_after_the_end_was_recorded_leaves_the_app_running() {
+    let bed = worker_killed("ended", "noapi");
+
+    bed.wait_for_server(OLD);
+    assert_eq!(bed.starts(), [NEW, OLD]);
+    assert_eq!(bed.outcome().0, Verdict::WentBack);
+}
+
+fn guard_with_dying_workers(bed: &Bed, relaunch: Duration, mut died: impl FnMut()) {
+    let home = bed.path("home");
+    let launchctl = Loaded::default();
+    let guard = Guard {
+        paths: bed.paths(),
+        launcher: &SystemLauncher {
+            root: Root::resolve(Some(bed.root().as_os_str()), &home).unwrap(),
+            launchctl: &launchctl,
+            open_program: Some(bed.path("open.sh")),
+            env: &|_| None,
+        },
+        limits: Limits {
+            start: EXPIRES,
+            relaunch,
+            poll: Duration::from_millis(20),
+            ..Limits::production()
+        },
+        log: AppLog::new(LogFile::new(bed.paths().updater_log())),
+    };
+    guard.run(|| -> io::Result<ExitStatus> {
+        died();
+        Command::new("/bin/sh").args(["-c", "kill -9 $$"]).status()
+    });
+}
+
+// The old app is running and holds the lock, with an update queued that has not replaced it.
+fn old_app_and_an_update() -> (Bed, Child) {
+    let bed = Bed::new();
+    bed.installed_and_staged("s1", "good");
+    let app = bed.start_app();
+    until("the old app", || bed.starts() == [OLD]);
+    bed.update(true);
+    (bed, app)
+}
+
+#[test]
+fn server_app_240_an_app_still_quitting_after_the_last_death_is_waited_for_and_started_again() {
+    let (bed, app) = old_app_and_an_update();
+    let mut app = Some(app);
+    let mut quitting = None;
+    let mut runs = 0;
+
+    guard_with_dying_workers(&bed, PATIENT, || {
+        runs += 1;
+        if runs == 3 {
+            let mut app = app.take().unwrap();
+            quitting = Some(thread::spawn(move || {
+                sleep(EXPIRES * 2);
+                app.kill().unwrap();
+                app.wait().unwrap();
+            }));
+        }
+    });
+
+    quitting.unwrap().join().unwrap();
+    until("the app to be started again", || bed.starts() == [OLD, OLD]);
+    bed.wait_for_server(OLD);
+}
+
+#[test]
+fn server_app_240_an_app_that_never_quits_is_left_as_it_is_and_the_log_says_so() {
+    let (bed, mut app) = old_app_and_an_update();
+
+    guard_with_dying_workers(&bed, EXPIRES, || {});
+
+    assert!(app.try_wait().unwrap().is_none(), "the app was signalled");
+    assert!(bed.updater_log().contains("the app has not quit"));
+    assert_eq!(bed.starts(), [OLD]);
+    assert_eq!(bed.journal().job.unwrap().step, Step::Stopping);
+    app.kill().unwrap();
+    app.wait().unwrap();
+}
+
+#[test]
+fn server_app_240_an_update_ended_during_the_wait_leaves_the_app_that_runs_alone() {
+    let (bed, mut app) = old_app_and_an_update();
+    let mut runs = 0;
+    let mut ending = None;
+
+    guard_with_dying_workers(&bed, PATIENT, || {
+        runs += 1;
+        if runs == 3 {
+            let paths = bed.paths();
+            let mut journal = bed.journal();
+            ending = Some(thread::spawn(move || {
+                sleep(EXPIRES);
+                journal.job = None;
+                journal.save(&paths.update_journal()).unwrap();
+            }));
+        }
+    });
+
+    ending.unwrap().join().unwrap();
+    assert!(app.try_wait().unwrap().is_none(), "the app was signalled");
+    assert!(!bed.updater_log().contains("the app has not quit"));
+    assert_eq!(bed.starts(), [OLD]);
+    app.kill().unwrap();
+    app.wait().unwrap();
+}
+
+#[test]
+fn server_app_240_a_worker_that_dies_each_time_is_run_three_times_and_the_app_is_started() {
+    for going_back in [None, Some("version 0.0.6 did not start".to_string())] {
+        let bed = Bed::new();
+        bed.installed_and_staged("s1", "good");
+        let mut swap = bed.swap(bed.staged(), true);
+        swap.going_back = going_back.clone();
+        bed.queue(OLD, NEW, swap);
+        let mut runs = 0;
+
+        guard_with_dying_workers(&bed, Limits::production().relaunch, || runs += 1);
+
+        assert_eq!(runs, 3);
+        if going_back.is_none() {
+            bed.wait_for_server(OLD);
+        } else {
+            assert!(bed.starts().is_empty());
+            assert!(bed.updater_log().contains("the app is not started"));
+        }
+    }
+}
+
+#[test]
+fn server_app_241_an_update_that_ended_while_the_updater_waited_signals_and_replaces_nothing() {
+    for app_quits in [false, true] {
+        let mut bed = Bed::new();
+        bed.lock = if app_quits {
+            PATIENT
+        } else {
+            EXPIRES_AFTER_A_START
+        };
+        bed.installed_and_staged("s2", "good");
+        let mut app = bed.start_app();
+        until("the old app", || bed.starts() == [OLD]);
+        bed.update(true);
+        let mut updater = bed.updater(None);
+        until("the updater to wait", || {
+            bed.updater_log().contains("waiting for the app to stop")
+        });
+        let mut journal = bed.journal();
+        journal.job = None;
+        journal.save(&bed.paths().update_journal()).unwrap();
+        if app_quits {
+            app.kill().unwrap();
+            app.wait().unwrap();
+        }
+
+        until("the updater to end", || {
+            updater.try_wait().unwrap().is_some()
+        });
+
+        if !app_quits {
+            assert!(app.try_wait().unwrap().is_none(), "the app was signalled");
+        }
+        let _ = app.kill();
+        app.wait().unwrap();
+        assert!(bed.journal().job.is_none() && bed.journal().result.is_none());
+        assert_eq!(bed.version(&bed.app()).as_deref(), Some(OLD));
+        assert!(bed.copies().is_empty());
+        assert_eq!(bed.starts(), [OLD]);
+    }
 }

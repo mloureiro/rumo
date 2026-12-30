@@ -193,6 +193,9 @@ pub struct Left {
     pub extra: Fields,
 }
 
+// The `code` of a `Left` that holds back every newer server version, not only its own.
+pub const WENT_BACK: &str = "went-back";
+
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Journal {

@@ -1,5 +1,6 @@
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
+use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
@@ -157,6 +158,69 @@ fn server_app_041_a_missing_record_with_a_database_is_backed_up_and_without_one_
             .is_empty()
     );
     assert_eq!(fs::read_to_string(without.record()).unwrap().trim(), "v1");
+}
+
+const OLDER: [&str; 2] = [
+    "pre-upgrade-0002_old-20180101T000000000Z",
+    "pre-upgrade-0003_old-20190101T000000000Z",
+];
+
+fn with_older_copies(bed: &Bed) -> PathBuf {
+    let backups = bed.root().join("backups");
+    for name in OLDER {
+        fs::create_dir_all(backups.join(name)).unwrap();
+    }
+    backups
+}
+
+#[test]
+fn server_app_249_an_upgrade_prunes_after_it_made_its_copy() {
+    let bed = Bed::new(Some("0004_relax"));
+    bed.with_database();
+    let backups = with_older_copies(&bed);
+
+    bed.upgrade().prepare(&never()).unwrap();
+
+    let mut left = bed.pre_upgrade_backups(&backups);
+    left.sort();
+    assert_eq!(left.len(), 2, "{left:?}");
+    assert_eq!(left[0], OLDER[1]);
+    assert!(left[1].starts_with("pre-upgrade-0004_relax-"));
+}
+
+#[test]
+fn server_app_250_a_copy_that_failed_prunes_nothing() {
+    let bed = Bed::new(Some("0004_relax"));
+    bed.with_database();
+    let backups = with_older_copies(&bed);
+    // Neither a file, a folder nor a link, so the copy fails part way.
+    let _socket = UnixListener::bind(bed.data().join("s")).unwrap();
+
+    bed.upgrade().prepare(&never()).unwrap_err();
+
+    let mut left = bed.pre_upgrade_backups(&backups);
+    left.sort();
+    assert_eq!(left, OLDER);
+}
+
+#[test]
+fn server_app_250_a_copy_that_cannot_be_deleted_is_logged_and_the_start_goes_on() {
+    let bed = Bed::new(Some("0004_relax"));
+    bed.with_database();
+    let backups = with_older_copies(&bed);
+    // Not a folder, so that removing it fails.
+    let stuck = backups.join("pre-upgrade-0001_old-20170101T000000000Z");
+    fs::write(&stuck, "").unwrap();
+
+    bed.upgrade().prepare(&never()).unwrap();
+
+    assert!(stuck.exists());
+    assert_eq!(
+        fs::read_to_string(bed.record()).unwrap().trim(),
+        "0004_relax"
+    );
+    let log = fs::read_to_string(bed.dir.path().join("app.log")).unwrap();
+    assert!(log.contains("could not be pruned"), "{log}");
 }
 
 #[test]
