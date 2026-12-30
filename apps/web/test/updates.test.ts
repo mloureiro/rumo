@@ -995,7 +995,7 @@ describe('Settings › Updates, by itself', () => {
     world.update = updateState({ auto: true, latest: newer, blocked: blocked('cancelled') });
     render();
     expect((await under()).getByText(/^You cancelled the update/)).toBeInTheDocument();
-    expect((await under()).queryByRole('alert')).not.toBeInTheDocument();
+    expect((await under()).queryByRole('status')).not.toBeInTheDocument();
   });
 
   const notInstalled = (over = {}) =>
