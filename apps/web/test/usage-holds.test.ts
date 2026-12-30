@@ -85,6 +85,7 @@ const unpinned: HeldTask = {
   legacyDirectory: null,
   next: 'fresh',
   sessionId: null,
+  lastActiveAt: null,
 };
 const pinned: HeldTask = { ...unpinned, machine: 'mini', directoryId: 'd1' };
 

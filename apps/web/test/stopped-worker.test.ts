@@ -17,7 +17,7 @@ beforeEach(async () => {
     id: 't1',
     title: 'Busy',
     status: 'running',
-    overrides: { machine: 'mac', lastActiveAt: isoAt(-minutes(1)) },
+    overrides: { machine: 'mac', lastActiveAt: isoAt(-minutes(10)) },
   });
 });
 
@@ -48,13 +48,13 @@ describe('a stopped worker in the shell', () => {
     await act(() => vi.advanceTimersByTimeAsync(minutes(1)));
 
     await waitFor(() => expect(screen.queryByText(NOTICE)).toBeNull());
-    expect(card()).toHaveTextContent('Active 1 min ago');
+    expect(card()).toHaveTextContent('Active 10 min ago');
   });
 
   it('[web-694] is never asked about where the server does not report stops', async () => {
     openBoard();
 
-    await waitFor(() => expect(card()).toHaveTextContent('Active 1 min ago'));
+    await waitFor(() => expect(card()).toHaveTextContent('Active 10 min ago'));
     await waitFor(() => expect(world.machineQueries).not.toEqual([]));
     expect(world.machineQueries.join()).not.toContain('withStoppedWorkers');
     expect(screen.queryByText(/is stopped/)).toBeNull();

@@ -1,10 +1,18 @@
 import type { UiTaskListItem } from '@rumo/contract';
 
+import { parseTime } from '../../time/format.js';
 import type { ReportedStop, WorkerStop } from './worker-stop.js';
 
 export type PinnedTask = Pick<
   UiTaskListItem,
-  'status' | 'closed' | 'machine' | 'directoryId' | 'legacyDirectory' | 'next' | 'sessionId'
+  | 'status'
+  | 'closed'
+  | 'machine'
+  | 'directoryId'
+  | 'legacyDirectory'
+  | 'next'
+  | 'sessionId'
+  | 'lastActiveAt'
 >;
 
 export interface SeenMachine {
@@ -26,6 +34,11 @@ export const isPinned = (task: PinnedTask): boolean =>
     task.legacyDirectory !== null ||
     (task.next === 'resume' && task.sessionId !== null));
 
+const activeSince = (task: PinnedTask, since: number | null): boolean => {
+  const activeAt = parseTime(task.lastActiveAt);
+  return activeAt !== null && since !== null && activeAt > since;
+};
+
 export function offlineMachine(
   task: PinnedTask,
   machines: readonly SeenMachine[],
@@ -43,6 +56,8 @@ export function offlineMachine(
     !(machine.lastSeenAt !== null && now - machine.lastSeenAt <= onlineWithinSeconds * 1000);
   // Silence alone says nothing about a task that is already running.
   if (stopped === null && (running || !silent)) return null;
+  // A stopped worker leaves its runs going, so activity since the stop means this one still is.
+  if (running && stopped !== null && activeSince(task, stopped.since)) return null;
   return {
     lastSeenAt: machine.lastSeenAt,
     stopped,

@@ -1795,6 +1795,37 @@ describe('runs tab', () => {
     },
   );
 
+  it('[web-692] a run still active after its machine stopped is polled and keeps its live marks', async () => {
+    world.features = [...world.features, 'stopped-workers'];
+    world.machines = [{ name: 'mac', clientStatus: 'current', lastSeenAt: isoAt(0) }];
+    world.stoppedWorkers = [{ name: 'mac', reason: 'crash', since: isoAt(-minutes(5)) }];
+    await world.seed({
+      id: ID,
+      title: 'Busy',
+      status: 'running',
+      overrides: { machine: 'mac', lastActiveAt: isoAt(-minutes(1)) },
+    });
+    await world.seedRun(ID, 'run-live-00001', [
+      { seq: 0, kind: 'tool_use', data: { id: 'tu1', name: 'Grep', input: {} } },
+    ]);
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    openTask(ID, '?tab=runs');
+
+    const tab = await screen.findByRole('list', { name: 'Recorded runs' });
+    await screen.findByRole('button', { name: /Grep/ });
+    expect((await screen.findAllByText(/mac is stopped/)).length).toBeGreaterThan(0);
+    await world.addEvents(ID, 'run-live-00001', [textEvent(1, 'Later')]);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(TRANSCRIPT_POLL_MS + 100);
+    });
+
+    expect(await screen.findByText('Later')).toBeInTheDocument();
+    expect(within(tab).getByText('live')).toBeInTheDocument();
+    expect(screen.getByText('no result yet')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Run 1/ })).toHaveTextContent(/live/);
+    expect(screen.queryByText(/This task is not running/)).toBeNull();
+  });
+
   it('[web-059] matches a result to its tool call by order when the events carry no ids', async () => {
     await world.seed({ id: ID, title: 'Plain ids', status: 'needs-me' });
     await world.seedRun(ID, 'run-plain-0001', [

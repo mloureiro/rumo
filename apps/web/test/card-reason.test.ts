@@ -158,7 +158,7 @@ const ROWS: readonly Row[] = [
   },
   {
     name: 'running on a stopped machine says so instead of its activity',
-    task: { status: 'running', machine: 'mac', lastActiveAt: isoAt(-minutes(1)) },
+    task: { status: 'running', machine: 'mac', lastActiveAt: isoAt(-minutes(10)) },
     context: { offline: stoppedRunning },
     reason: 'warning stopped: mac is stopped',
   },
@@ -261,6 +261,7 @@ describe('a stopped worker', () => {
     legacyDirectory: null,
     next: 'fresh',
     sessionId: null,
+    lastActiveAt: null,
   } as const;
 
   it.each([
@@ -274,6 +275,21 @@ describe('a stopped worker', () => {
     const seen = [{ name: 'mac', lastSeenAt: FROZEN_NOW - silence, stopped: stoppedBy }];
 
     expect(offlineMachine({ ...task, status }, seen, 270, FROZEN_NOW) !== null).toBe(shown);
+  });
+
+  it.each([
+    ['active after the stop reads as running', minutes(1), stop.since, false],
+    ['active before the stop is halted', minutes(10), stop.since, true],
+    ['active at the moment of the stop is halted', minutes(5), stop.since, true],
+    ['with no activity time is halted', null, stop.since, true],
+    ['on a machine with no stop time is halted', minutes(1), null, true],
+  ] as const)('[web-691] a running task %s', (_name, ago, since, halted) => {
+    const seen = [{ name: 'mac', lastSeenAt: FROZEN_NOW, stopped: { ...stop, since } }];
+    const lastActiveAt = ago === null ? null : isoAt(-ago);
+
+    expect(
+      offlineMachine({ ...task, status: 'running', lastActiveAt }, seen, 270, FROZEN_NOW) !== null,
+    ).toBe(halted);
   });
 });
 
