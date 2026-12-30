@@ -5,6 +5,7 @@ import { Link } from 'react-router';
 import { projectPageHref } from '../../projects/index.js';
 import { SETUP_HREF } from '../../setup/setup-href.js';
 import { agoText } from '../../time/format.js';
+import { stoppedSentence, stoppedWaitsSentence } from '../machines/worker-stop.js';
 import {
   CaretDown,
   Check,
@@ -93,8 +94,10 @@ function Line(props: {
         <p id={id} className="rumo-runs-on-line" data-tone="warning">
           <Warning size={ICON} weight="bold" aria-hidden="true" />
           <span>
-            {consequence.machine} is offline, last seen {lastSeen(consequence.lastSeenAt, now)}. The
-            task waits until it is back. Choose Any machine to run it elsewhere.
+            {consequence.stopped === undefined
+              ? `${consequence.machine} is offline, last seen ${lastSeen(consequence.lastSeenAt, now)}. The task waits until it is back.`
+              : stoppedWaitsSentence(consequence.machine, consequence.stopped)}{' '}
+            Choose Any machine to run it elsewhere.
           </span>
         </p>
       );
@@ -171,8 +174,10 @@ function Line(props: {
         >
           <Warning size={ICON} weight="bold" aria-hidden="true" />
           <span>
-            No connected machine has a folder for {props.projectLabel}. {consequence.machine} has
-            one and is offline, last seen {lastSeen(consequence.lastSeenAt, now)}.{' '}
+            No connected machine has a folder for {props.projectLabel}.{' '}
+            {consequence.stopped === undefined
+              ? `${consequence.machine} has one and is offline, last seen ${lastSeen(consequence.lastSeenAt, now)}.`
+              : `${consequence.machine} has one. ${stoppedSentence(consequence.machine, consequence.stopped)}`}{' '}
             <Link
               to={projectPageHref(props.projectId)}
               className="rumo-runs-on-link"
@@ -430,10 +435,14 @@ export function RunsOn(props: {
                 {value === null ? <Check size={ICON} weight="bold" aria-hidden="true" /> : null}
               </Combobox.Option>
               {data.groups.map((group) => {
-                const state =
+                const away =
                   group.online === false
                     ? `Offline · last seen ${lastSeen(group.lastSeenAt, data.now)}`
                     : null;
+                const state =
+                  group.stopped === undefined
+                    ? away
+                    : stoppedSentence(group.machine, group.stopped);
                 const spoken = [state, group.refused].filter((part) => part != null).join('. ');
                 return (
                   <Combobox.Group

@@ -155,7 +155,7 @@ describe('a first load of the tasks that failed', () => {
     expect(screen.queryByRole('heading', { name: 'Nothing needs you.' })).toBeNull();
   });
 
-  it('[web-696] the List says it once, with no group and no count, and one Try again loads the closed tasks too', async () => {
+  it('[web-700] the List says it once, with no group and no count, and one Try again loads the closed tasks too', async () => {
     await world.seed({ id: 't9', title: 'Shut', status: 'done', overrides: { closed: true } });
     modes.set(listClientTasksRoute.path, 'fail');
     modes.set(CLOSED, 'fail');
@@ -176,7 +176,7 @@ describe('a first load of the tasks that failed', () => {
     expect(await screen.findByRole('region', { name: 'Closed 1' })).toBeInTheDocument();
   });
 
-  it('[web-696] the List shows no count beside closed tasks that could not be loaded', async () => {
+  it('[web-700] the List shows no count beside closed tasks that could not be loaded', async () => {
     modes.set(CLOSED, 'fail');
     open('/list?status=closed');
 

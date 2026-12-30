@@ -234,7 +234,7 @@ function Panel(props: ListAnswerProps & { readonly data: TaskData }): ReactNode 
           errors={taskErrors({
             action: actions.failure?.sentence ?? null,
             run: runErrorOf(loaded),
-            refreshFailed: data.failure !== null,
+            refreshFailed: data.failure !== null && !silent,
           })}
           now={now}
           compact={compact}

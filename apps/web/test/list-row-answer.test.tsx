@@ -845,7 +845,7 @@ describe('the notice for a task answered from its row', () => {
     expect(titleLink('Pick a size')).toHaveFocus();
   });
 
-  it('[web-697] opens the next question, in view, when the recommended option was sent as it stood', async () => {
+  it('[web-701] opens the next question, in view, when the recommended option was sent as it stood', async () => {
     await world.seed({
       id: 't5',
       title: 'Pick a size',

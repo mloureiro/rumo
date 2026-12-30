@@ -3,7 +3,9 @@ import 'fake-indexeddb/auto';
 
 import { IDBFactory } from 'fake-indexeddb';
 import { cleanup, configure } from '@testing-library/react';
-import { afterEach, beforeEach } from 'vitest';
+import { afterAll, afterEach, beforeEach } from 'vitest';
+
+const realSetTimeout = globalThis.setTimeout;
 
 configure({ asyncUtilTimeout: 4000 });
 
@@ -98,3 +100,6 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
 });
+
+// TanStack Query hands an update to React in a timer, which must not outlive the window of the test file.
+afterAll(() => new Promise<void>((resolve) => realSetTimeout(resolve, 0)));

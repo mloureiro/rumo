@@ -1,13 +1,22 @@
 import type { UiTaskListItem } from '@rumo/contract';
 import { describe, expect, it } from 'vitest';
 
+import { offlineMachine } from '../src/components/machines/pinned-offline.js';
 import { reasonOf, type ReasonContext } from '../src/routes/board/card-reason.js';
 import type { Blocker, BoardCard } from '../src/tasks/card-model.js';
 import { failureOf, STOPPED_BY_OWNER } from '../src/tasks/failure.js';
 import { FROZEN_NOW, hours, isoAt, minutes } from './board-world.js';
 import { cardOf } from './card-of.js';
 
-const offline = { lastSeenAt: FROZEN_NOW - hours(3) };
+const offline = {
+  lastSeenAt: FROZEN_NOW - hours(3),
+  stopped: null,
+  running: false,
+  overPause: false,
+};
+const stop = { reason: 'keychain', since: FROZEN_NOW - minutes(5) } as const;
+const stopped = { ...offline, stopped: stop, overPause: true };
+const stoppedRunning = { ...stopped, running: true };
 const blockers: readonly Blocker[] = [
   { id: 'a', title: 'Ship the API', status: 'running' },
   { id: 'b', title: 'Write the docs', status: 'todo' },
@@ -123,6 +132,36 @@ const ROWS: readonly Row[] = [
     context: { offline },
     reason: 'warning offline: mac is offline',
   },
+  {
+    name: 'a pinned machine whose worker is stopped',
+    task: { status: 'todo', machine: 'mac' },
+    context: { offline: stopped },
+    reason: 'warning stopped: mac is stopped',
+  },
+  {
+    name: 'a stopped machine wins over pause',
+    task: { status: 'todo', machine: 'mac', paused: true },
+    context: { offline: stopped },
+    reason: 'warning stopped: mac is stopped',
+  },
+  {
+    name: 'a silent machine wins over pause where the server reports stops',
+    task: { status: 'todo', machine: 'mac', paused: true },
+    context: { offline: { ...offline, overPause: true } },
+    reason: 'warning offline: mac is offline',
+  },
+  {
+    name: 'pause stays over a silent machine where the server does not report stops',
+    task: { status: 'todo', machine: 'mac', paused: true },
+    context: { offline },
+    reason: 'muted pause: Paused',
+  },
+  {
+    name: 'running on a stopped machine says so instead of its activity',
+    task: { status: 'running', machine: 'mac', lastActiveAt: isoAt(-minutes(10)) },
+    context: { offline: stoppedRunning },
+    reason: 'warning stopped: mac is stopped',
+  },
   { name: 'nothing stops a Todo card', task: { status: 'todo' }, reason: null },
   {
     name: 'a Done card says nothing',
@@ -192,6 +231,65 @@ describe('the one reason of a card', () => {
     expect(reasonOf(pinned, context)?.title).toBe(
       'mac is offline, last seen 3 h ago. This task waits for it.',
     );
+  });
+});
+
+describe('a stopped worker', () => {
+  it.each([
+    ['keychain', 'it waits for Keychain access on that Mac'],
+    ['credentials', 'its credentials command fails'],
+    ['crash', 'it exits when it starts'],
+    ['setup', 'it could not be set up'],
+  ] as const)('[web-694] the full text of a card says why for %s', async (reason, why) => {
+    const context = { now: FROZEN_NOW, usageHoldUntil: null };
+    const of = { ...stop, reason };
+    const queued = await cardOf({ status: 'todo', machine: 'mac' });
+    const running = await cardOf({ status: 'running', machine: 'mac' });
+
+    expect(reasonOf(queued, { ...context, offline: { ...stopped, stopped: of } })?.title).toBe(
+      `mac is stopped: ${why}. This task waits for it.`,
+    );
+    expect(
+      reasonOf(running, { ...context, offline: { ...stoppedRunning, stopped: of } })?.title,
+    ).toBe(`mac is stopped: ${why}. This task is not running.`);
+  });
+
+  const task = {
+    closed: false,
+    machine: 'mac',
+    directoryId: 'd',
+    legacyDirectory: null,
+    next: 'fresh',
+    sessionId: null,
+    lastActiveAt: null,
+  } as const;
+
+  it.each([
+    ['a running task on a stopped machine', 'running', stop, 0, true],
+    ['a running task on a machine that is only silent', 'running', null, hours(3), false],
+    ['a queued task on a machine stopped a moment ago', 'todo', stop, 0, true],
+    ['a queued task on a silent machine', 'todo', null, hours(3), true],
+    ['a queued task on a machine that answers', 'todo', null, 0, false],
+    ['a waiting task on a stopped machine', 'waiting', stop, 0, false],
+  ] as const)('[web-695] %s', (_name, status, stoppedBy, silence, shown) => {
+    const seen = [{ name: 'mac', lastSeenAt: FROZEN_NOW - silence, stopped: stoppedBy }];
+
+    expect(offlineMachine({ ...task, status }, seen, 270, FROZEN_NOW) !== null).toBe(shown);
+  });
+
+  it.each([
+    ['active after the stop reads as running', minutes(1), stop.since, false],
+    ['active before the stop is halted', minutes(10), stop.since, true],
+    ['active at the moment of the stop is halted', minutes(5), stop.since, true],
+    ['with no activity time is halted', null, stop.since, true],
+    ['on a machine with no stop time is halted', minutes(1), null, true],
+  ] as const)('[web-695] a running task %s', (_name, ago, since, halted) => {
+    const seen = [{ name: 'mac', lastSeenAt: FROZEN_NOW, stopped: { ...stop, since } }];
+    const lastActiveAt = ago === null ? null : isoAt(-ago);
+
+    expect(
+      offlineMachine({ ...task, status: 'running', lastActiveAt }, seen, 270, FROZEN_NOW) !== null,
+    ).toBe(halted);
   });
 });
 

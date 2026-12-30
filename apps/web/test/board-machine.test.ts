@@ -13,6 +13,7 @@ const taskOf = (overrides: Partial<UiTaskListItem>): Promise<UiTaskListItem> =>
 const machine = (name: string, lastSeenAt: number | null): BoardMachine => ({
   name,
   lastSeenAt,
+  stopped: undefined,
   incompatible: false,
   heldUntil: new Map(),
   openTasks: new Set(),
@@ -70,8 +71,8 @@ describe('pinned machine offline', () => {
 
   it('[web-033] is offline when the last sighting is older than the window or missing', async () => {
     expect(await offline(4)).toBeNull();
-    expect(await offline(5)).toEqual({ lastSeenAt: FROZEN_NOW - minutes(5) });
-    expect(await offline(null)).toEqual({ lastSeenAt: null });
+    expect(await offline(5)).toMatchObject({ lastSeenAt: FROZEN_NOW - minutes(5) });
+    expect(await offline(null)).toMatchObject({ lastSeenAt: null });
   });
 
   it('[web-033] shows no mark without the feature or for a machine the list does not hold', async () => {

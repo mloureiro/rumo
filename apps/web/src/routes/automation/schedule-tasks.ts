@@ -43,6 +43,7 @@ export function useScheduleTasks(
   const seen = machines.map((entry) => ({
     name: entry.machine.name,
     lastSeenAt: entry.lastSeenAt,
+    stopped: entry.stopped,
   }));
   return {
     failed: loadFailed(tasks),

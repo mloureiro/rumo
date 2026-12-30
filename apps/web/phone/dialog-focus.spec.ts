@@ -389,7 +389,7 @@ test.describe('every form dialog has the same shape', () => {
     { width: 1280, tag: ' @desktop' },
   ])
     for (const { title, path, fields, help, closeButtons = 0, open } of SHAPED)
-      test(`[web-123] [web-698] ${title} has a head, a foot, and room around its fields at ${width}${tag}`, async ({
+      test(`[web-123] [web-702] ${title} has a head, a foot, and room around its fields at ${width}${tag}`, async ({
         page,
       }) => {
         await start(page, path, width);

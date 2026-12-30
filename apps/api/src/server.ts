@@ -2,7 +2,7 @@ import Fastify, { type FastifyInstance } from 'fastify';
 
 import { provisioningDatabase } from './auth/index.js';
 import { systemClock, type Clock } from './clock.js';
-import type { ServerContext, ServerServices } from './context.js';
+import type { ProvidedServices, ServerContext, ServerServices } from './context.js';
 import { HANDLER_SETS } from './handlers/index.js';
 import { clientErrorHandler } from './http/client-error.js';
 import { registerErrors } from './http/errors.js';
@@ -11,6 +11,7 @@ import { registerSignInGuards, type RateLimitOptions } from './http/sign-in-guar
 import { handlerTable, type HandlerSet } from './http/handler.js';
 import { registerHeaders } from './http/headers.js';
 import { PUBLIC_BODY_LIMIT, registerRoutes } from './http/routes.js';
+import { createWorkerReport } from './modules/machine/index.js';
 import { MODULES, type ApiConfig } from './modules/registry.js';
 
 export interface ServerOptions {
@@ -29,7 +30,7 @@ const parseFormBody = (
 
 export const createServer = async (
   config: ApiConfig,
-  provided: ServerServices,
+  provided: ProvidedServices,
   options: ServerOptions = {},
 ): Promise<FastifyInstance> => {
   const app = Fastify({
@@ -40,16 +41,17 @@ export const createServer = async (
       config.signIn.mode === 'login' && config.signIn.scheme === 'https',
     ),
   });
-  const services: ServerServices =
-    config.signIn.mode === 'no-login'
-      ? {
-          ...provided,
-          database: provisioningDatabase(provided.database, config.signIn.user),
-        }
-      : provided;
+  const clock = options.clock ?? systemClock;
+  const services: ServerServices = {
+    ...provided,
+    workerReport: provided.workerReport ?? createWorkerReport(clock),
+    ...(config.signIn.mode === 'no-login'
+      ? { database: provisioningDatabase(provided.database, config.signIn.user) }
+      : {}),
+  };
   const context: ServerContext = {
     config,
-    clock: options.clock ?? systemClock,
+    clock,
     services,
     listeningPort: () => {
       const address = app.server.address();
