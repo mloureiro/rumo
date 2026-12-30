@@ -1,6 +1,6 @@
 import type { UiUpdateState } from '@rumo/contract';
 import { Button } from '@mantine/core';
-import type { ReactNode, Ref } from 'react';
+import { useLayoutEffect, useRef, type ReactNode, type Ref, type RefObject } from 'react';
 
 import { ArrowsClockwise, Clock, DownloadSimple } from '../../components/icons.js';
 import { Notice } from '../../components/index.js';
@@ -34,8 +34,10 @@ export const NOT_BACK_TEXT =
 export const NO_CONTINUA_TEXT =
   'If a task does not continue by itself, you continue it. To let Rumo do it, turn on May act as me for this Mac in Settings, Machines.';
 export const APP_SILENT_TEXT =
-  'The server answers, but Rumo Server does not. Look at Rumo Server in the menu bar of the Mac.';
+  'Rumo works, but the Rumo Server app on the Mac does not answer. Look at its icon in the menu bar.';
 export const NO_RESTART_TEXT = 'Nothing restarts and no task stops.';
+export const WEB_CHANGE_TEXT = `${NO_RESTART_TEXT} An open page changes when you reload it.`;
+export const WEB_READY_TEXT = `The browser client is Rumo as you open it in a browser. ${WEB_CHANGE_TEXT}`;
 export const WITH_SERVER_TEXT = 'A new browser client comes with the next server update.';
 export const FOLDER_STEP =
   'On the Mac, quit Rumo Server, move it to a folder your user can change, such as Applications in your home folder, and open it again.';
@@ -55,7 +57,7 @@ export interface UpdateCardProps {
   readonly silent: boolean;
   readonly tooLong: boolean;
   readonly busy: UpdateAction | null;
-  readonly headingRef: Ref<HTMLHeadingElement>;
+  readonly headingRef: RefObject<HTMLHeadingElement | null>;
   readonly onAction: (action: UpdateAction) => void;
   readonly onNow: () => void;
   readonly onBack: () => void;
@@ -84,8 +86,14 @@ function heading(card: FirstCard): string {
 function underline(card: FirstCard, state: UiUpdateState, now: number): string {
   const have = `You have ${state.installed}`;
   switch (card.kind) {
-    case 'latest':
-      return `Version ${state.installed} · ${checkedText(state, now)}`;
+    case 'latest': {
+      const web = installedWebOf(state);
+      const versions =
+        web === state.installed
+          ? `Version ${state.installed}`
+          : `Server ${state.installed} · Browser client ${web}`;
+      return `${versions} · ${checkedText(state, now)}`;
+    }
     case 'ready':
       return card.part === 'web'
         ? `You have ${installedWebOf(state)} · ${checkedText(state, now)}`
@@ -109,11 +117,13 @@ function Act(props: {
   readonly busy: UpdateAction | null;
   readonly icon?: ReactNode;
   readonly plain?: boolean;
+  readonly ref?: Ref<HTMLButtonElement>;
   readonly onClick: () => void;
   readonly children: ReactNode;
 }): ReactNode {
   return (
     <Button
+      ref={props.ref}
       {...(props.plain === true
         ? { variant: 'subtle', color: 'var(--rumo-text)' }
         : { variant: 'default', className: 'rumo-button-accent' })}
@@ -125,6 +135,27 @@ function Act(props: {
     >
       {props.children}
     </Button>
+  );
+}
+
+// The job can leave the steps that can be cancelled while the focus is on the button.
+function CancelUpdate(props: {
+  readonly busy: UpdateAction | null;
+  readonly headingRef: RefObject<HTMLHeadingElement | null>;
+  readonly onClick: () => void;
+}): ReactNode {
+  const button = useRef<HTMLButtonElement>(null);
+  const { headingRef } = props;
+  useLayoutEffect(() => {
+    const own = button.current;
+    return () => {
+      if (document.activeElement === own) headingRef.current?.focus();
+    };
+  }, [headingRef]);
+  return (
+    <Act ref={button} action="cancel" busy={props.busy} plain onClick={props.onClick}>
+      Cancel update
+    </Act>
   );
 }
 
@@ -167,9 +198,12 @@ function Actions({ card, ...props }: UpdateCardProps & { readonly card: FirstCar
     if (card.kind === 'working' && card.job.when === 'now' && !isWeb(card.job)) return null;
     row = (
       <>
-        <Act key="cancel" action="cancel" busy={busy} plain onClick={() => onAction('cancel')}>
-          Cancel update
-        </Act>
+        <CancelUpdate
+          key="cancel"
+          busy={busy}
+          headingRef={props.headingRef}
+          onClick={() => onAction('cancel')}
+        />
         {card.kind === 'queued' && !stopsAll(state) ? (
           <Act key="now" action="now" busy={busy} icon={download} onClick={onNow}>
             Update now
@@ -211,7 +245,7 @@ function Body({ card, ...props }: UpdateCardProps & { readonly card: FirstCard }
   const { running, titleOf } = props;
   const where = props.allHere ? ' on this Mac' : '';
   if (card.kind === 'ready' && card.part === 'web')
-    return <p className="rumo-update-text">{NO_RESTART_TEXT}</p>;
+    return <p className="rumo-update-text">{WEB_READY_TEXT}</p>;
   if (card.kind === 'working' && isWeb(card.job))
     return <UpdateSteps steps={updateSteps(card.job, 0, false)} />;
   // Nothing is going to restart, so nothing is said about a restart or its tasks.

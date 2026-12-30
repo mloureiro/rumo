@@ -56,8 +56,7 @@ export function firstCard(state: UiUpdateState): FirstCard {
 }
 
 export const comesWithServer = (state: UiUpdateState): boolean =>
-  state.latest.web !== null &&
-  (state.latest.webWithServer === true || state.latest.server !== null);
+  state.latest.web !== null && state.latest.webWithServer === true;
 
 export interface BackTarget {
   readonly part: 'server' | 'web';

@@ -48,6 +48,13 @@ describe('Settings › Updates, the first card', () => {
       ['Check now'],
     ],
     [
+      'the latest of a browser client ahead of the server',
+      updateState({ installedWeb: '0.0.4' }),
+      'You have the latest version',
+      /Server 0\.0\.1 · Browser client 0\.0\.4 · Checked 1 h ago/,
+      ['Check now'],
+    ],
+    [
       'ready with no task',
       updateState({ latest: { server: '0.0.2', web: null } }),
       'Version 0.0.2 is ready',
@@ -250,7 +257,7 @@ describe('Settings › Updates, the browser client', () => {
       { latest: { server: '0.0.3', web: '0.0.4' } },
       'Version 0.0.3 is ready',
       ['Check now', 'Update'],
-      true,
+      false,
     ],
     [
       'the browser client comes with a server update',
@@ -275,7 +282,11 @@ describe('Settings › Updates, the browser client', () => {
     });
     const { user } = render();
     const first = await card('Version 0.0.4 of the browser client is ready');
-    expect(first.getByText('Nothing restarts and no task stops.')).toBeInTheDocument();
+    expect(
+      first.getByText(
+        'The browser client is Rumo as you open it in a browser. Nothing restarts and no task stops. An open page changes when you reload it.',
+      ),
+    ).toBeInTheDocument();
     expect(first.queryByText(/Rumo Server to Applications/)).not.toBeInTheDocument();
     await user.click(first.getByRole('button', { name: 'Update browser client' }));
     await waitFor(() => expect(world.asked).toEqual(['start {"when":"idle"}']));
@@ -297,10 +308,35 @@ describe('Settings › Updates, the browser client', () => {
       'Replacing the browser client',
     ]);
     expect(buttons(first)).toEqual(['Cancel update']);
+    expect(first.getByText('Nothing restarts and no task stops.')).toBeInTheDocument();
 
     await server.fallSilent();
     expect(screen.getByText(/is not answering\. Rumo retries/)).toBeInTheDocument();
     expect(screen.queryByText(/is updating|server restarts|is restarting/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['takes it to the title when it was there', true],
+    ['leaves it alone when it was elsewhere', false],
+  ])('[web-697] when Cancel update goes away by itself, %s', async (_name, onCancel) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const job = updateJob({ kind: 'web', when: 'now', step: 'downloading', to: '0.0.4' });
+    world.update = updateState({ installedWeb: '0.0.1', job });
+    render();
+    const first = await card('Updating the browser client to version 0.0.4');
+    const elsewhere = screen.getAllByRole('link')[0]!;
+    const focused = onCancel ? first.getByRole('button', { name: 'Cancel update' }) : elsewhere;
+    act(() => focused.focus());
+
+    world.update = updateState({ installedWeb: '0.0.1', job: { ...job, step: 'replacing' } });
+    await advance(3_000);
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Cancel update' })).not.toBeInTheDocument(),
+    );
+    const title = screen.getByRole('heading', {
+      name: 'Updating the browser client to version 0.0.4',
+    });
+    expect(document.activeElement).toBe(onCancel ? title : elsewhere);
   });
 
   it('[web-696] says what was updated and goes it back with nothing restarting', async () => {
@@ -315,8 +351,14 @@ describe('Settings › Updates, the browser client', () => {
     expect(last.getByText(/No task was stopped/)).toBeInTheDocument();
     expect(buttons(last)).toEqual(['Go back to 0.0.1']);
     await user.click(last.getByRole('button', { name: 'Go back to 0.0.1' }));
-    const dialog = within(await screen.findByRole('dialog', { name: 'Go back to 0.0.1?' }));
-    expect(dialog.getByText('Nothing restarts and no task stops.')).toBeInTheDocument();
+    const dialog = within(
+      await screen.findByRole('dialog', { name: 'Go back to browser client 0.0.1?' }),
+    );
+    expect(
+      dialog.getByText(
+        'Nothing restarts and no task stops. An open page changes when you reload it.',
+      ),
+    ).toBeInTheDocument();
     world.update = updateState({
       installedWeb: '0.0.1',
       result: updateResult({ kind: 'web', from: '0.0.4', to: '0.0.1', back: true }),
@@ -646,7 +688,9 @@ describe('Settings › Updates, through the restart', () => {
     world.refusal = { status: 503, code: 'unavailable', message: 'the server app does not answer' };
     world.reading = false;
     await advance(5 * 60_000);
-    expect(screen.getByText(/The server answers, but Rumo Server does not\./)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Rumo works, but the Rumo Server app on the Mac does not answer\./),
+    ).toBeInTheDocument();
     expect(screen.queryByText(/has not come back yet/)).not.toBeInTheDocument();
   });
 

@@ -29,7 +29,7 @@ import { useNow } from '../../time/clock.js';
 import { CutList } from './CutList.js';
 import { LastUpdateCard } from './LastUpdateCard.js';
 import { Unavailable } from './settings-parts.js';
-import { NO_RESTART_TEXT, UpdateCard } from './UpdateCard.js';
+import { UpdateCard, WEB_CHANGE_TEXT } from './UpdateCard.js';
 import type { TaskRow } from './UpdateTaskRows.js';
 import { VersionsCard } from './VersionsCard.js';
 import './updates.css';
@@ -166,7 +166,11 @@ export function UpdatesPanel(): ReactNode {
       <VersionsCard appVersion={state?.installed ?? null} />
       <ConfirmDialog
         opened={asked !== null}
-        title={asked === 'back' ? `Go back to ${back?.to ?? ''}?` : 'Update now?'}
+        title={
+          asked === 'back'
+            ? `Go back to ${webBack ? 'browser client ' : ''}${back?.to ?? ''}?`
+            : 'Update now?'
+        }
         onClose={() => setAsked(null)}
         confirmLabel={asked === 'back' ? 'Go back' : 'Update now'}
         confirmIcon={
@@ -197,7 +201,7 @@ export function UpdatesPanel(): ReactNode {
         {asked !== 'back'
           ? `${pausedAndContinued(countCut)} What each one is doing at this moment is cut.`
           : webBack
-            ? NO_RESTART_TEXT
+            ? WEB_CHANGE_TEXT
             : `The server restarts. Your data stays as it is.${runningHere.length === 0 ? '' : ` ${pausedAndContinued(countRunning)}`}`}
       </ConfirmDialog>
     </div>
