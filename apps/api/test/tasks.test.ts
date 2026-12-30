@@ -240,7 +240,6 @@ describe.each(TARGETS)('task lifecycle on $name', (target) => {
               createdBy: 'agent',
               parentId: held.id,
               directoryId,
-              dedupeKey: blind(),
             },
             { caller },
           ),

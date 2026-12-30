@@ -1,4 +1,5 @@
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   readFileSync,
@@ -13,6 +14,7 @@ import { FEATURES } from '@rumo/contract';
 import { bindings, seal } from '@rumo/sealing';
 import { describe, expect, it } from 'vitest';
 
+import { runCli } from '../src/commands/program.js';
 import { DEFAULT_PROJECT, type ApiStub } from './support/api-stub.js';
 import { tmpDir, tmpFile } from './support/files.js';
 import { useRig } from './support/harness.js';
@@ -833,6 +835,256 @@ describe('rumo add', () => {
     );
   });
 
+  describe('the same add run again', () => {
+    const ADDED_ONCE =
+      'The task may have been added. Run the same command again within 10 minutes: it is added once.';
+    const REPEATS_ADD = 'so this repeats that one and it is added once';
+
+    const attemptsDir = (cli: Cli): string => cli.test.path('state', 'add-attempts');
+
+    const followUp = () => [
+      'add',
+      '--title',
+      'followup',
+      '--file',
+      tmpFile('follow-up body'),
+      '--parent',
+      'parentAA',
+    ];
+
+    const cards = (stub: ApiStub) => [...stub.tasks.keys()].filter((id) => id !== 'parentAA');
+
+    const sentIds = (stub: ApiStub): unknown[] => stub.bodies('add-task').map((body) => body.id);
+
+    it('[cli-140] an add whose answer is lost is one card when the same command runs again', async () => {
+      const { stub, cli } = await withDirectories();
+      const args = followUp();
+      stub.loseAnswerOnce('add-task');
+      const firstCode = await cli.run(...args);
+      const firstError = cli.stderr();
+      cli.reset();
+      const againCode = await cli.run(...args);
+
+      expect(cards(stub)).toHaveLength(1);
+      const [id] = cards(stub);
+      expect(sentIds(stub)).toEqual([id, id]);
+      expect([firstCode, againCode]).toEqual([1, 0]);
+      expect(firstError).toContain(ADDED_ONCE);
+      expect(firstError).not.toContain(REPEATS_ADD);
+      expect(cli.stderr()).toMatch(
+        /^rumo: the same task got no answer at .+, so this repeats that one and it is added once$/m,
+      );
+      expect(cli.stdout()).toContain(`proposed ${id} ${stub.url}/t/${id}\n`);
+      expect(readdirSync(attemptsDir(cli))).toEqual([]);
+    });
+
+    it('[cli-140] a lost follow-up that starts by itself is one started task, repeated', async () => {
+      const { stub, cli } = await withDirectories({ env: inOwnRun });
+      stub.patch('parentAA', { startsFollowUps: true, run: RUN });
+      const args = followUp();
+      stub.loseAnswerOnce('add-task');
+      expect(await cli.run(...args)).toBe(1);
+      expect(await cli.run(...args)).toBe(0);
+      const [id, ...others] = cards(stub);
+      expect(others).toEqual([]);
+      expect(cli.stdout()).toBe(
+        `started ${id} ${stub.url}/t/${id}\nIt is in Todo and starts by itself.\n`,
+      );
+    });
+
+    it('[cli-141] an add that got an answer is over', async () => {
+      const { stub, cli } = await withDirectories();
+      const args = followUp();
+      expect(await cli.run(...args)).toBe(0);
+      expect(await cli.run(...args)).toBe(0);
+      expect(cards(stub)).toHaveLength(2);
+      expect(cli.stderr()).not.toContain(REPEATS_ADD);
+    });
+
+    const anotherPart: {
+      part: string;
+      change: () => string[];
+      rehomed?: { directory: string; projectId: string };
+      features?: readonly string[];
+    }[] = [
+      { part: 'title', change: () => ['--title', 'another'] },
+      { part: 'prompt', change: () => ['--file', tmpFile('another body')] },
+      { part: 'parent', change: () => ['--parent', 'otherAAA'] },
+      {
+        part: 'directory',
+        change: () => ['--here'],
+        rehomed: { directory: uuid(1), projectId: projectB },
+      },
+      {
+        part: 'project',
+        change: () => ['--project', projectA],
+        features: FEATURES.filter((feature) => feature !== 'directories'),
+      },
+      { part: 'task it waits for', change: () => ['--waits-for', 'blockAAA'] },
+      { part: 'priority', change: () => ['--priority', 'high'] },
+      { part: 'lane', change: () => ['--lane', 'reviews'] },
+      { part: 'icon', change: () => ['--icon', 'ph:git-branch'] },
+      { part: 'label', change: () => ['--label', 'bug'] },
+    ];
+
+    it.each(anotherPart)(
+      '[cli-141] after a lost add, another $part is another card',
+      async ({ change, rehomed, features = FEATURES }) => {
+        const { stub, cli } = await withDirectories({ features });
+        if (rehomed !== undefined) {
+          const { directory: id, projectId } = rehomed;
+          stub.directories.set(id, { id, path: 'x', repo: null, projectId });
+        }
+        stub.patch('parentAA', { directoryId: uuid(2), projectId: projectB });
+        await stub.addTask({ id: 'otherAAA', projectId: projectB, directoryId: uuid(2) });
+        await stub.addTask({ id: 'blockAAA', status: 'todo' });
+        const args = followUp();
+        stub.loseAnswerOnce('add-task');
+        expect(await cli.run(...args)).toBe(1);
+        expect(await cli.run(...args, ...change())).toBe(0);
+        expect(new Set(sentIds(stub)).size).toBe(2);
+      },
+    );
+
+    it('[cli-141] the same add from the run of another task is another card', async () => {
+      const { stub, cli } = await withDirectories();
+      const args = followUp();
+      stub.loseAnswerOnce('add-task');
+      expect(await cli.run(...args)).toBe(1);
+      const otherRun = { ...cli.test.rt, env: { ...cli.test.rt.env, RUMO_TASK: 'otherAAA' } };
+      expect(await runCli(args, otherRun)).toBe(0);
+      expect(new Set(sentIds(stub)).size).toBe(2);
+    });
+
+    it('[cli-141] a try older than 10 minutes is not repeated', async () => {
+      const { stub, cli } = await withDirectories();
+      const args = followUp();
+      stub.loseAnswerOnce('add-task');
+      expect(await cli.run(...args)).toBe(1);
+      const [name] = readdirSync(attemptsDir(cli));
+      const file = `${attemptsDir(cli)}/${name}`;
+      const stored = JSON.parse(readFileSync(file, 'utf8')) as { id: string };
+      const old = new Date(Date.now() - 11 * 60_000).toISOString();
+      writeFileSync(file, JSON.stringify({ id: stored.id, at: old }));
+      expect(await cli.run(...args)).toBe(0);
+      expect(new Set(sentIds(stub)).size).toBe(2);
+    });
+
+    const clockEnv = (offset: string) => ({
+      RUMO_TASK: 'parentAA',
+      RUMO_E2E: '1',
+      RUMO_CLOCK_OFFSET_FILE: offset,
+    });
+
+    const storedTry = (cli: Cli) => {
+      const [name] = readdirSync(attemptsDir(cli));
+      return JSON.parse(readFileSync(`${attemptsDir(cli)}/${name}`, 'utf8')) as { at: string };
+    };
+
+    async function heldAdd(env?: Record<string, string>) {
+      const made = await withDirectories(env === undefined ? {} : { env });
+      const release = made.stub.holdCommand('add-task');
+      made.stub.loseAnswerOnce('add-task');
+      const running = made.cli.run(...followUp());
+      await expect.poll(() => made.stub.bodies('add-task').length).toBe(1);
+      return { ...made, release, running };
+    }
+
+    it('[cli-141] the 10 minutes start when the try ends with no answer', async () => {
+      const offset = tmpFile('0');
+      const { cli, release, running } = await heldAdd(clockEnv(offset));
+      writeFileSync(offset, '45');
+      const lostAt = Date.now() + 45_000;
+      release();
+      expect(await running).toBe(1);
+      expect(Date.parse(storedTry(cli).at)).toBeGreaterThanOrEqual(lostAt);
+    });
+
+    it('[cli-141] a repeat with no answer starts the 10 minutes again', async () => {
+      const offset = tmpFile('0');
+      const { stub, cli } = await withDirectories({ env: clockEnv(offset) });
+      const args = followUp();
+      stub.loseAnswerOnce('add-task');
+      expect(await cli.run(...args)).toBe(1);
+      writeFileSync(offset, `${9 * 60}`);
+      stub.loseAnswerOnce('add-task');
+      expect(await cli.run(...args)).toBe(1);
+      writeFileSync(offset, `${11 * 60}`);
+      expect(await cli.run(...args)).toBe(0);
+      const [first, ...repeats] = sentIds(stub);
+      expect(repeats).toEqual([first, first]);
+    });
+
+    it('[cli-141] a try that was replaced meanwhile is not written back', async () => {
+      const { cli, release, running } = await heldAdd();
+      const [name] = readdirSync(attemptsDir(cli));
+      const file = `${attemptsDir(cli)}/${name}`;
+      const newer = JSON.stringify({ id: 'newerAAA', at: new Date().toISOString() });
+      writeFileSync(file, newer);
+      release();
+      expect(await running).toBe(1);
+      expect(readFileSync(file, 'utf8')).toBe(newer);
+    });
+
+    it('[cli-141] a time that cannot be written again leaves the error as it is', async () => {
+      const { cli, release, running } = await heldAdd();
+      chmodSync(attemptsDir(cli), 0o500);
+      release();
+      const code = await running;
+      chmodSync(attemptsDir(cli), 0o700);
+      expect(code).toBe(1);
+      expect(cli.stderr()).toContain(ADDED_ONCE);
+    });
+
+    it('[cli-141] a refused repeat keeps the id of the earlier try', async () => {
+      const { stub, cli } = await withDirectories();
+      const args = followUp();
+      stub.loseAnswerOnce('add-task');
+      expect(await cli.run(...args)).toBe(1);
+      stub.refuse('add-task', 409);
+      const before = storedTry(cli).at;
+      expect(await cli.run(...args)).toBe(1);
+      expect(storedTry(cli).at).toBe(before);
+      expect(await cli.run(...args)).toBe(1);
+      const [first, ...repeats] = sentIds(stub);
+      expect(repeats).toEqual([first, first]);
+    });
+
+    it('[cli-141] an add refused on its first try is over', async () => {
+      const { stub, cli } = await withDirectories();
+      const args = followUp();
+      stub.refuse('add-task', 409);
+      expect(await cli.run(...args)).toBe(1);
+      expect(await cli.run(...args)).toBe(1);
+      expect(new Set(sentIds(stub)).size).toBe(2);
+      expect(cli.stderr()).not.toContain(REPEATS_ADD);
+    });
+
+    it('[cli-142] a repeat of a card that moved on names its status', async () => {
+      const { stub, cli } = await withDirectories();
+      const args = followUp();
+      stub.loseAnswerOnce('add-task');
+      expect(await cli.run(...args)).toBe(1);
+      const [id = ''] = cards(stub);
+      stub.patch(id, { status: 'running' });
+      expect(await cli.run(...args)).toBe(0);
+      expect(cli.stdout()).toBe(
+        `added ${id} ${stub.url}/t/${id}\nIt was added by an earlier try and its status is now running.\n`,
+      );
+    });
+
+    it('[cli-143] a try keeps neither title nor prompt, and --dry-run keeps none', async () => {
+      const { stub, cli } = await withDirectories();
+      const args = followUp();
+      expect(await cli.run('--dry-run', ...args)).toBe(0);
+      expect(existsSync(attemptsDir(cli))).toBe(false);
+      stub.loseAnswerOnce('add-task');
+      expect(await cli.run(...args)).toBe(1);
+      const [name] = readdirSync(attemptsDir(cli));
+      expect(readFileSync(`${attemptsDir(cli)}/${name}`, 'utf8')).not.toMatch(/follow/);
+    });
+  });
+
   describe('--waits-for', () => {
     async function withBlockers() {
       const made = await rig();
@@ -1025,6 +1277,34 @@ describe('a note of the agent run again', () => {
     expect(await cli.run('comment', '--suggest', 'go', 'taskAAAA', 'done')).toBe(0);
     expect(await cli.run('comment', 'taskBBBB', 'done')).toBe(0);
     expect(new Set(noteIds(stub, 'add-note')).size).toBe(4);
+  });
+
+  it('[cli-136] a repeat that is refused keeps the id of the earlier try', async () => {
+    const { stub, cli } = await commented();
+    stub.loseAnswerOnce('add-note');
+    expect(await cli.run('comment', 'taskAAAA', 'done')).toBe(1);
+    stub.refuse('add-note', 409);
+    expect(await cli.run('comment', 'taskAAAA', 'done')).toBe(1);
+    expect(await cli.run('comment', 'taskAAAA', 'done')).toBe(1);
+    const [first, ...repeats] = noteIds(stub, 'add-note');
+    expect(repeats).toEqual([first, first]);
+  });
+
+  it('[cli-136] a repeat with no answer starts the 10 minutes again', async () => {
+    const offset = tmpFile('0');
+    const { stub, cli } = await rig({
+      env: { RUMO_E2E: '1', RUMO_CLOCK_OFFSET_FILE: offset },
+    });
+    await stub.addTask({ id: 'taskAAAA' });
+    stub.loseAnswerOnce('add-note');
+    expect(await cli.run('comment', 'taskAAAA', 'done')).toBe(1);
+    writeFileSync(offset, `${9 * 60}`);
+    stub.loseAnswerOnce('add-note');
+    expect(await cli.run('comment', 'taskAAAA', 'done')).toBe(1);
+    writeFileSync(offset, `${11 * 60}`);
+    expect(await cli.run('comment', 'taskAAAA', 'done')).toBe(0);
+    const [first, ...repeats] = noteIds(stub, 'add-note');
+    expect(repeats).toEqual([first, first]);
   });
 
   it('[cli-136] a comment that got an answer is over', async () => {
