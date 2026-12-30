@@ -448,6 +448,7 @@ export function MachineDetailPage(): ReactNode {
       {revoked ? null : <RevokeBlock name={name} revoke={actions.revoke} />}
       <IssueMachineDialog
         request={reissuing ? { kind: 'reissue', name } : null}
+        grant={actions.grants && present.machine.grant}
         issue={actions.issue}
         onClose={() => setReissuing(false)}
       />

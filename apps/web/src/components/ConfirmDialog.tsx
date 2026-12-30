@@ -1,19 +1,13 @@
-import { Button, Modal, type ModalProps } from '@mantine/core';
+import { Button, Modal } from '@mantine/core';
 import { useId, useRef, type ReactNode } from 'react';
 
-import { WarningCircle } from './icons.js';
-import { usePhone } from './layout-tier.js';
+import { DialogBody, DialogFoot, useDialogFrame } from './DialogFrame.js';
+import { Notice } from './Notice.js';
 import { SilentReason } from './SilentReason.js';
 import { useRestoreFocus } from './use-restore-focus.js';
 import './confirm-and-pills.css';
 
-export function useConfirmSheet(): Pick<ModalProps, 'centered' | 'classNames'> {
-  const phone = usePhone();
-  return {
-    centered: !phone,
-    classNames: phone ? { inner: 'rumo-confirm-sheet-inner', content: 'rumo-confirm-sheet' } : {},
-  };
-}
+const CONFIRM_WIDTH = 480;
 
 export function ConfirmDialog(props: {
   readonly opened: boolean;
@@ -28,24 +22,26 @@ export function ConfirmDialog(props: {
   readonly blocked?: string | null;
   readonly children: ReactNode;
 }): ReactNode {
-  const sheet = useConfirmSheet();
+  const frame = useDialogFrame(CONFIRM_WIDTH);
   const confirm = useRef<HTMLButtonElement>(null);
   const busy = props.busy === true;
   const blocked = props.blocked ?? null;
   const blockedId = useId();
   useRestoreFocus(confirm, busy || blocked !== null);
   return (
-    <Modal opened={props.opened} onClose={props.onClose} title={props.title} {...sheet}>
-      <p className="rumo-confirm">{props.children}</p>
-      {props.note === undefined ? null : <div className="rumo-confirm-note">{props.note}</div>}
-      {props.error === undefined ? null : (
-        <p className="rumo-confirm-error" role="alert">
-          <WarningCircle size="var(--rumo-icon-md)" weight="fill" aria-hidden="true" />
-          {props.error}
-        </p>
-      )}
-      <SilentReason id={blockedId} reason={blocked} />
-      <div className="rumo-confirm-actions">
+    <Modal opened={props.opened} onClose={props.onClose} title={props.title} {...frame}>
+      <DialogBody>
+        <p>{props.children}</p>
+        {props.note}
+      </DialogBody>
+      <DialogFoot
+        notes={
+          <>
+            {props.error === undefined ? null : <Notice tone="danger">{props.error}</Notice>}
+            <SilentReason id={blockedId} reason={blocked} />
+          </>
+        }
+      >
         <Button variant="subtle" color="var(--rumo-text)" data-autofocus onClick={props.onClose}>
           Cancel
         </Button>
@@ -61,7 +57,7 @@ export function ConfirmDialog(props: {
         >
           {props.confirmLabel}
         </Button>
-      </div>
+      </DialogFoot>
     </Modal>
   );
 }

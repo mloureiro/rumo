@@ -279,7 +279,12 @@ const offerEpicsWithoutTask = (): void => {
   world.features = ['projects', 'epics', 'epics-without-task'];
 };
 
-const newEpicDialog = (): Promise<HTMLElement> => screen.findByRole('dialog', { name: 'New epic' });
+const NEW_EPIC_DIALOG = /^New epic/;
+
+const newEpicDialog = (project?: string): Promise<HTMLElement> =>
+  screen.findByRole('dialog', {
+    name: project === undefined ? NEW_EPIC_DIALOG : `New epic in ${project}`,
+  });
 
 const epicCreates = () => world.writes.filter((write) => write.path === createClientEpicRoute.path);
 
@@ -293,7 +298,7 @@ describe('New epic from the header', () => {
     expect(await rowNames(epics)).toEqual(['All epics', NEW_EPIC]);
 
     await user.click(within(epics).getByRole('button', { name: NEW_EPIC }));
-    const dialog = await newEpicDialog();
+    const dialog = await newEpicDialog('Bravo');
     await user.click(within(dialog).getByRole('button', { name: 'Add an epic icon' }));
     await user.click(await within(dialog).findByRole('button', { name: /🚀/ }));
     await user.type(within(dialog).getByRole('textbox', { name: 'Name' }), 'Payments{Enter}');
@@ -302,7 +307,7 @@ describe('New epic from the header', () => {
       await screen.findByRole('button', { name: 'Scope: localhost, Bravo, Payments' }),
     ).toBeInTheDocument();
     expect(await epicLine()).toBeInTheDocument();
-    expect(screen.queryByRole('dialog', { name: 'New epic' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: NEW_EPIC_DIALOG })).not.toBeInTheDocument();
     const [write] = epicCreates();
     expect(write?.body.projectId).toBe(PROJECT_BRAVO);
     expect(write?.body).not.toHaveProperty('taskId');
@@ -1226,12 +1231,12 @@ describe('the epic in New task', () => {
 
     release();
     await waitFor(() =>
-      expect(screen.queryByRole('dialog', { name: 'New epic' })).not.toBeInTheDocument(),
+      expect(screen.queryByRole('dialog', { name: NEW_EPIC_DIALOG })).not.toBeInTheDocument(),
     );
     await user.click(screen.getByRole('button', { name: 'New task' }));
 
     await screen.findByRole('dialog', { name: 'New task' });
-    expect(screen.queryByRole('dialog', { name: 'New epic' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: NEW_EPIC_DIALOG })).not.toBeInTheDocument();
   });
 
   it('[web-411] changing to a project with no epic leaves the field there, reading No epic', async () => {

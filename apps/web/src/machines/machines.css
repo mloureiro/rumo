@@ -15,10 +15,6 @@
   color: var(--rumo-warning);
 }
 
-.rumo-token-footer {
-  margin-top: var(--rumo-space-4);
-}
-
 .rumo-issue-fields {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -48,4 +44,8 @@
     flex: 1 1 auto;
     min-height: var(--rumo-touch-target);
   }
+}
+
+.rumo-reissue-effects {
+  padding-inline-start: var(--rumo-space-6);
 }

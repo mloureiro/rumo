@@ -416,7 +416,7 @@ describe('scope menu', () => {
     );
     const epics = await column(await openScope(user), 'Epic · Alpha');
     await user.click(await within(epics).findByRole('button', { name: 'New epic…' }));
-    const dialog = await screen.findByRole('dialog', { name: 'New epic' });
+    const dialog = await screen.findByRole('dialog', { name: /^New epic/ });
     await user.type(within(dialog).getByRole('textbox', { name: 'Name' }), 'Payments{Enter}');
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));
     await waitFor(async () =>
