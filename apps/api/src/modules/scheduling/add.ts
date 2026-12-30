@@ -1,4 +1,3 @@
-import type { ScheduleDraft } from '@rumo/contract';
 import { eq } from 'drizzle-orm';
 
 import { schedule } from '../../db/schema/index.js';
@@ -6,16 +5,17 @@ import { ApiError } from '../../errors.js';
 import type { ScopedDatabase } from '../database/index.js';
 import { resolveProject } from '../tasks/create.js';
 import { getTask } from '../tasks/queries.js';
+import { filledRunSettings } from '../tasks/run-defaults.js';
 import type { TaskRow } from '../tasks/types.js';
 import { materializeNext } from './occurrence.js';
 import { requirePlace } from './place.js';
 import { viewOf } from './queries.js';
 import { requireRule } from './rule.js';
-import type { ScheduleView } from './types.js';
+import type { NewSchedule, ScheduleView } from './types.js';
 
 export const addSchedule = async (
   tx: ScopedDatabase,
-  draft: ScheduleDraft,
+  draft: NewSchedule,
   now: Date = new Date(),
 ): Promise<{ schedule: ScheduleView; task: TaskRow | null; created: boolean }> => {
   requireRule({ ...draft, ...(draft.after === undefined ? {} : { after: draft.after }) });
@@ -35,6 +35,7 @@ export const addSchedule = async (
         'the schedule to run after has ended, so this one would never run',
       );
   }
+  const run = await filledRunSettings(tx, projectId, draft);
   const [inserted] = await tx
     .insert(schedule)
     .values({
@@ -42,8 +43,8 @@ export const addSchedule = async (
       title: draft.title,
       input: draft.input,
       priority: draft.priority ?? 'normal',
-      model: draft.model ?? null,
-      effort: draft.effort ?? null,
+      model: run.model,
+      effort: run.effort,
       requestedLane: draft.lane ?? null,
       autoDone: draft.autoDone ?? false,
       machine: draft.machine ?? null,

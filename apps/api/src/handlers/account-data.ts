@@ -46,6 +46,9 @@ export const accountDataHandlers: HandlerSet = ({ services }) => ({
         ? ['directoryId']
         : []),
       ...(input.table === 'epic' && !isTrue(input.withEpicRoot) ? ['rootTaskId'] : []),
+      ...(input.table === 'project' && !isTrue(input.withRunDefaults)
+        ? ['defaultModel', 'defaultEffort']
+        : []),
     ];
     return { ...page, rows: refused.reduce(withoutField, page.rows) };
   },

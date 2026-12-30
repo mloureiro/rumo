@@ -2,6 +2,7 @@ import type { HandlerSet } from '../../http/handler.js';
 import { directoryHandlers } from './directories.js';
 import { keyHandlers } from './keys.js';
 import { projectHandlers } from './projects.js';
+import { runDefaultsHandlers } from './run-defaults.js';
 import { settingsHandlers } from './settings.js';
 
 export const projectsSettingsHandlers: HandlerSet = (context) => ({
@@ -9,4 +10,5 @@ export const projectsSettingsHandlers: HandlerSet = (context) => ({
   ...projectHandlers(context),
   ...directoryHandlers(context),
   ...settingsHandlers(context),
+  ...runDefaultsHandlers(context),
 });

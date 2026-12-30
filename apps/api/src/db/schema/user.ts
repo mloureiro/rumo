@@ -4,8 +4,8 @@ import { check, jsonb, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
 
 import type { z } from 'zod';
 
-import { sessionMethod } from './enums.js';
-import { systemPolicy, tenantPolicy } from './tenancy.js';
+import { sessionMethod, taskEffort } from './enums.js';
+import { modelNameCondition, systemPolicy, tenantPolicy } from './tenancy.js';
 
 export const appUser = pgTable(
   'app_user',
@@ -17,9 +17,12 @@ export const appUser = pgTable(
     source: sessionMethod('source'),
     identityIssuer: text('identity_issuer'),
     identitySubject: text('identity_subject'),
+    defaultModel: text('default_model'),
+    defaultEffort: taskEffort('default_effort'),
   },
   (t) => [
     check('app_user_username_length', sql`char_length(${t.username}) between 1 and 256`),
+    check('app_user_default_model_shape', modelNameCondition(t.defaultModel)),
     check('app_user_key_id_shape', sql`${t.keyId} ~ '^[0-9a-f]{16}$'`),
     check('app_user_key_together', sql`(${t.keyId} is null) = (${t.keySlots} is null)`),
     check(

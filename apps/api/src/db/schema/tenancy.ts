@@ -36,6 +36,9 @@ export const systemPolicy = () =>
 export const envelopeCondition = (column: SQL | AnyPgColumn, maxLength: number): SQL =>
   sql`${column} ~ ${sql.raw(`'${ENVELOPE_PATTERN}'`)} and char_length(${column}) <= ${sql.raw(String(maxLength))}`;
 
+export const modelNameCondition = (column: AnyPgColumn): SQL =>
+  sql`${column} ~ '^[A-Za-z0-9][]A-Za-z0-9._[-]{0,63}$'`;
+
 export const sealedChecks = (table: SealedTable) =>
   Object.entries<'blind-index' | Parameters<typeof maxLengthOf>[0]>(SEALED_COLUMNS[table]).map(
     ([column, kind]) => {

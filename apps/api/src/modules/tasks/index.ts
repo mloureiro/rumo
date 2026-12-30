@@ -1,5 +1,6 @@
 export { claimTask, isScheduleFull } from './claim.js';
 export { createTask } from './create.js';
+export { filledRunSettings, runDefaults, type RunSettings } from './run-defaults.js';
 export { moveTask } from './move.js';
 export { edgePosition } from './positions.js';
 export { markProposalsSeen } from './proposal-seen.js';

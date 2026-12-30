@@ -33,6 +33,8 @@ export const PLAIN_COLUMNS: Readonly<Record<string, Readonly<Record<string, stri
       'issuer URL of the identity provider that signed the user in; public, not content',
     identity_subject:
       'identifier the identity provider gave the user, compared on every sign-in; opaque, not content',
+    default_model: SETTING,
+    default_effort: SETTING,
   },
   auth_flow: {
     id: ID,
@@ -129,6 +131,8 @@ export const PLAIN_COLUMNS: Readonly<Record<string, Readonly<Record<string, stri
     archived_at: TIME,
     created_at: TIME,
     updated_at: TIME,
+    default_model: SETTING,
+    default_effort: SETTING,
   },
   request_nonce: {
     owner: OWNER,

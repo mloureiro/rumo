@@ -60,6 +60,7 @@ export const TABLE_SPECS: readonly TableSpec[] = [
       ['keyId', 'keyId'],
       ['keySlots', 'keySlots'],
       ['source', 'source'],
+      ...same('defaultModel', 'defaultEffort'),
     ],
   ),
   spec(
@@ -100,7 +101,18 @@ export const TABLE_SPECS: readonly TableSpec[] = [
     'project',
     schema.project,
     ['id'],
-    same('id', 'name', 'icon', 'position', 'isDefault', 'archivedAt', 'createdAt', 'updatedAt'),
+    same(
+      'id',
+      'name',
+      'icon',
+      'position',
+      'isDefault',
+      'archivedAt',
+      'createdAt',
+      'updatedAt',
+      'defaultModel',
+      'defaultEffort',
+    ),
   ),
   spec(
     'epic',

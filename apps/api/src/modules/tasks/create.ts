@@ -7,6 +7,7 @@ import { setWaitsFor } from '../dependencies/set-waits-for.js';
 import { edgePosition } from './positions.js';
 import { getTask, lockTask } from './queries.js';
 import { repeatOf } from './repeat.js';
+import { filledRunSettings } from './run-defaults.js';
 import { recordServerEvent } from './server-events.js';
 import type { NewTask, NewTaskExtras, RunProof, TaskRow } from './types.js';
 
@@ -85,6 +86,10 @@ export const createTask = async (
   const epicId = await resolveEpic(tx, projectId, draft, parent);
   const placed = await resolveMachine(tx, projectId, draft);
   const machine = proposed ? null : placed;
+  const copiesAnother = extras.scheduleId !== undefined || extras.forkOf !== undefined;
+  const run = copiesAnother
+    ? { model: draft.model ?? null, effort: draft.effort ?? null }
+    : await filledRunSettings(tx, projectId, draft);
   const [row] = await tx
     .insert(task)
     .values({
@@ -93,8 +98,8 @@ export const createTask = async (
       input: draft.input,
       status,
       priority: draft.priority ?? parent?.priority ?? DEFAULT_PRIORITY,
-      model: draft.model ?? null,
-      effort: draft.effort ?? null,
+      model: run.model,
+      effort: run.effort,
       requestedLane: draft.lane ?? null,
       autoDone: started || (draft.autoDone ?? false),
       startsFollowUps: (byAgent ? started : draft.startsFollowUps) ?? false,

@@ -1,5 +1,7 @@
 import type { ScheduleDraft, UiTaskCreate } from '@rumo/contract';
 
+import type { NewSchedule } from './types.js';
+
 type Repeating = Exclude<NonNullable<UiTaskCreate['when']>, string | { at: string }>;
 
 export const isRepeating = (when: UiTaskCreate['when']): when is Repeating =>
@@ -15,7 +17,7 @@ const ruleOf = (when: Repeating): Partial<ScheduleDraft> => {
   };
 };
 
-export const draftOfRepeating = (create: UiTaskCreate, when: Repeating): ScheduleDraft => {
+export const draftOfRepeating = (create: UiTaskCreate, when: Repeating): NewSchedule => {
   const { id, title, input, priority, model, effort, lane, autoDone, projectId } = create;
   const { agent, icon, labels, place } = create;
   const startAt = 'at' in when ? when.at : undefined;
