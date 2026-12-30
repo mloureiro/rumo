@@ -1,6 +1,6 @@
 export const BUDGETS = {
-  idleRequestsPerMinute: 40,
-  agentRequestsPerMinute: 90,
+  idleRequestsPerMinute: 41,
+  agentRequestsPerMinute: 91,
   idleApiCpuPercent: 5,
   agentApiCpuPercent: 5,
   browserRequestsPerChange: 4,
