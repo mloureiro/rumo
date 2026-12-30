@@ -409,6 +409,15 @@ describe('Automation schedules', () => {
     expect(index.getByText('laptop offline')).toBeInTheDocument();
   });
 
+  it('[web-691] a row says stopped for a stopped machine that was seen just now', async () => {
+    world.features = [...world.features, 'stopped-workers'];
+    world.stoppedWorkers = [{ name: 'mac-mini', reason: 'crash', since: isoAt(0) }];
+    render('/automation');
+
+    const audit = within((await screen.findByText('Nightly audit')).closest('li') as HTMLElement);
+    expect(await audit.findByText('mac-mini stopped')).toBeInTheDocument();
+  });
+
   it('[web-067] a pinned schedule shows its directory path in the row', async () => {
     render('/automation');
 

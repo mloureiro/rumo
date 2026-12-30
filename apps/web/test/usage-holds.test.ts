@@ -179,6 +179,15 @@ describe('the hold of a task across machines', () => {
       machines: [machine('mini', later), machine('laptop', undefined, open)],
       until: later,
     },
+    {
+      name: 'stays when the only machine listing the task as open is stopped',
+      task: unpinned,
+      machines: [
+        machine('laptop', later),
+        machine('mini', undefined, { ...open, stopped: { reason: 'crash', since: now } }),
+      ],
+      until: later,
+    },
   ])('[web-490] $name', ({ task, machines, until }) => {
     expect(usageHoldUntil(task, machines, WITHIN, now)).toBe(until);
   });

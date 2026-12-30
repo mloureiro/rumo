@@ -290,6 +290,9 @@ describe('control channel', () => {
       after(60);
       expect(await announced(stop)).toEqual([]);
       expect(await announced({ ...stop, reason: 'crash' })).toEqual(['change']);
+      expect(
+        await announced({ ...stop, reason: 'crash', since: '2026-12-29T13:00:00.000Z' }),
+      ).toEqual(['change']);
       after(150);
       expect(await announced({ ...stop, reason: 'crash' })).toEqual(['change']);
       expect(await announced(null)).toEqual(['change']);

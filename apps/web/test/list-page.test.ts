@@ -340,6 +340,37 @@ describe('a usage hold on a row', () => {
 });
 
 describe('the machine on a row', () => {
+  it.each([
+    { name: 'with no activity since the stop', ago: 10, halted: true },
+    { name: 'active after the stop', ago: 1, halted: false },
+  ])('[web-691] a running task on a stopped machine, $name', async ({ ago, halted }) => {
+    world.features = ['stopped-workers'];
+    world.machines = [{ name: 'mini', clientStatus: 'current', lastSeenAt: isoAt(0) }];
+    world.stoppedWorkers = [{ name: 'mini', reason: 'crash', since: isoAt(-minutes(5)) }];
+    await world.seed({
+      id: 'r1',
+      title: 'Index',
+      status: 'running',
+      overrides: { machine: 'mini', lastActiveAt: isoAt(-minutes(ago)) },
+    });
+    const rows = openList('/list?status=running');
+
+    await screen.findByText(/Rumo Server keeps trying/);
+    await waitFor(async () =>
+      expect(within(await rowOf('Index')).queryByRole('img', { name: 'stopped' }) !== null).toBe(
+        halted,
+      ),
+    );
+    expect((await rowOf('Index')).textContent.includes(`active ${ago} min ago`)).toBe(!halted);
+    rows.unmount();
+
+    openList('/list?status=needs-me');
+    await screen.findByText(/Rumo Server keeps trying/);
+    const now = await screen.findByRole('list', { name: halted ? 'Signals' : 'Running now' });
+    await waitFor(() => expect(now.textContent.includes('This task is not running.')).toBe(halted));
+    expect(screen.queryByRole('list', { name: 'Running now' }) === null).toBe(halted);
+  });
+
   it('[web-690] names the mark of a stopped machine stopped, not offline', async () => {
     world.features = ['stopped-workers'];
     world.machines = [{ name: 'mini', clientStatus: 'current', lastSeenAt: isoAt(0) }];
