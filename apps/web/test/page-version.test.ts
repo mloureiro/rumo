@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BUILD_COMMIT } from '../src/build-info.js';
@@ -138,7 +138,8 @@ describe('a new version of the page', () => {
     world.machines = [{ name: 'laptop', clientStatus: 'current' }];
     world.page = newer;
     const { user, environment } = await opened();
-    await user.click(await screen.findByRole('button', { name: /new task/i }));
+    const header = within(screen.getByRole('banner'));
+    await user.click(await header.findByRole('button', { name: 'New task' }));
     const prompt = await screen.findByRole('textbox', { name: /prompt/i });
     await user.type(prompt, 'not sent yet');
     await advance(MINUTE);
