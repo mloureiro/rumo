@@ -54,7 +54,7 @@ export function MachineTasksSection(props: {
   const { present, onlineWithinSeconds } = props;
   const machine = present.machine.name;
   const now = useNow();
-  const seen = [{ name: machine, lastSeenAt: present.lastSeenAt }];
+  const seen = [{ name: machine, lastSeenAt: present.lastSeenAt, stopped: present.stopped }];
   const { tasks } = useTaskList();
   const usage = useMachineUsages([present.machine]).get(machine);
   const holding =
@@ -66,6 +66,7 @@ export function MachineTasksSection(props: {
           openTasks: usage.openTasks,
           incompatible: present.machine.clientStatus === 'incompatible',
           lastSeenAt: present.lastSeenAt,
+          stopped: present.stopped,
         };
   const noteOf = (card: BoardCard): string | null =>
     taskNote(card, {

@@ -781,7 +781,7 @@ for (const [width, height, tag] of [
     await expect(page.locator('.rumo-list-notice')).toBeInViewport({ ratio: 1 });
   });
 
-  test(`[web-697] sending the recommended option as it stands opens the next question in view at ${width}${tag}`, async ({
+  test(`[web-701] sending the recommended option as it stands opens the next question in view at ${width}${tag}`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height });

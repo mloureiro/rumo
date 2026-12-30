@@ -111,9 +111,10 @@ function Meta(props: ListRowProps): ReactNode {
     .filter(leads)
     .sort((left, right) => LEADING.indexOf(left.kind) - LEADING.indexOf(right.kind));
   const closedReason = closedReasonOf(card);
-  const time = timeText(card, group, now);
+  const halted = offline?.running === true;
+  const time = halted ? null : timeText(card, group, now);
   const whenRef = useRef<HTMLSpanElement>(null);
-  const pulsing = group === 'running' && pulses(card, now);
+  const pulsing = group === 'running' && !halted && pulses(card, now);
   useSyncedPulse(whenRef, pulsing);
   return (
     <div className="rumo-list-meta">

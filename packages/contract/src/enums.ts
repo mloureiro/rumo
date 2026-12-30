@@ -60,6 +60,9 @@ export type ProjectDeleteThen = (typeof PROJECT_DELETE_THEN)[number];
 export const FEED_ACTIONS = ['pause', 'resume', 'run'] as const;
 export type FeedAction = (typeof FEED_ACTIONS)[number];
 
+export const WORKER_STOP_REASONS = ['keychain', 'credentials', 'crash', 'setup'] as const;
+export type WorkerStopReason = (typeof WORKER_STOP_REASONS)[number];
+
 export const DEVICE_KINDS = ['session', 'machine', 'paired'] as const;
 export type DeviceKind = (typeof DEVICE_KINDS)[number];
 

@@ -10,7 +10,7 @@ export const STATUS_TEXT: Readonly<Record<MachineState, string>> = {
   current: 'current',
 };
 
-export type PresenceWord = 'Online' | 'Offline' | 'Never seen';
+export type PresenceWord = 'Online' | 'Offline' | 'Stopped' | 'Never seen';
 
 export interface PresenceText {
   readonly word: PresenceWord | null;
@@ -18,6 +18,11 @@ export interface PresenceText {
 }
 
 export function presenceWord(present: PresentMachine, now: number): PresenceText {
+  const { stopped } = present;
+  if (stopped) {
+    const since = stopped.since === null ? null : `Stopped ${agoText(stopped.since, now)}`;
+    return { word: 'Stopped', since };
+  }
   if (present.lastSeenAt === null) return { word: 'Never seen', since: null };
   const since = `Last seen ${agoText(present.lastSeenAt, now)}`;
   if (present.online === null) return { word: null, since };

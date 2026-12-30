@@ -321,6 +321,20 @@ describe('client routes: keys, passkeys, machines, feeds, documents, account, pr
     expect(parse(list.response, { machines: row, onlineWithinSeconds: 270 }).success).toBe(true);
   });
 
+  it('[contract-035] machines/list takes withStoppedWorkers and then answers who is stopped and why', () => {
+    const list = route('client.machines.list');
+    const stopped = { name: 'laptop', reason: 'keychain', since: '2026-12-29T12:48:02.000Z' };
+    expect(FEATURES).toContain('stopped-workers');
+    expect(parse(list.request, { withStoppedWorkers: 'true' }).success).toBe(true);
+    expect(parse(list.request, { withStoppedWorkers: 'maybe' }).success).toBe(false);
+    expect(parse(list.response, { machines: [], stoppedWorkers: [stopped] }).success).toBe(true);
+    for (const entry of [
+      { ...stopped, reason: 'asleep' },
+      { ...stopped, detail: '/opt/worker failed' },
+    ])
+      expect(parse(list.response, { machines: [], stoppedWorkers: [entry] }).success).toBe(false);
+  });
+
   it('[contract-003] machines/set-grant carries the machine-grant feature', () => {
     expect(route('client.machines.set-grant').feature).toBe('machine-grant');
     expect(route('client.machines.set-grant').method).toBe('POST');

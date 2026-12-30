@@ -12,7 +12,7 @@ import {
   WifiSlash,
 } from '../../components/icons.js';
 import { EntityGlyph } from '../../components/IconGlyph.js';
-import type { PresentMachine } from '../../components/machines/index.js';
+import { awayWord, type PresentMachine } from '../../components/machines/index.js';
 import type { ProjectEntry } from '../../projects/index.js';
 import { isUnreadable, type ScheduleView } from './schedule-model.js';
 
@@ -67,7 +67,7 @@ export function PlaceText(props: {
       )}
       <span className="rumo-auto-place-text">
         <span className="rumo-auto-machine" data-offline={offline ? '' : undefined}>
-          {offline ? `${machine} offline` : machine}
+          {offline ? `${machine} ${awayWord(info?.stopped)}` : machine}
         </span>
         {path === null ? null : (
           <>

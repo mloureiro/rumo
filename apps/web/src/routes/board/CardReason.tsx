@@ -26,6 +26,7 @@ const ICONS = {
   slot: Hourglass,
   clock: Clock,
   offline: WifiSlash,
+  stopped: WifiSlash,
 } as const;
 
 function ReasonGlyph(props: { readonly icon: ReasonIcon }): ReactNode {
@@ -36,7 +37,9 @@ function ReasonGlyph(props: { readonly icon: ReasonIcon }): ReactNode {
     <Glyph
       size="var(--rumo-icon-sm)"
       weight="bold"
-      {...(icon === 'offline' ? { role: 'img', 'aria-label': 'offline' } : { 'aria-hidden': true })}
+      {...(icon === 'offline' || icon === 'stopped'
+        ? { role: 'img', 'aria-label': icon }
+        : { 'aria-hidden': true })}
     />
   );
 }

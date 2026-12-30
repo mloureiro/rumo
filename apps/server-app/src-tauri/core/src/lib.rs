@@ -5,6 +5,7 @@ pub mod alerts;
 pub mod app;
 pub mod backup;
 pub mod backup_desk;
+pub mod board_report;
 pub mod check_worker;
 pub mod cli;
 pub mod cli_run;
