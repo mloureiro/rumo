@@ -274,6 +274,8 @@ export async function startApiStub(options: FakeBoardOptions = {}): Promise<ApiS
     return taskOf(id);
   };
 
+  const idOf = (id: unknown): Partial<WireNote> => (id === undefined ? {} : { id: id as string });
+
   const userNote = (
     taskId: string,
     kind: WireNote['kind'],
@@ -319,6 +321,9 @@ export async function startApiStub(options: FakeBoardOptions = {}): Promise<ApiS
     }
     return false;
   };
+
+  const isUserComment = (note: WireNote): boolean =>
+    note.author === 'user' && note.kind === 'comment';
 
   const isSystemNote = (note: WireNote): boolean =>
     note.author === 'system' && (note.kind === 'event' || note.kind === 'comment');
@@ -906,22 +911,25 @@ export async function startApiStub(options: FakeBoardOptions = {}): Promise<ApiS
     },
     reply: (body) => {
       const task = gate(body.id as string);
-      userNote(task.id, 'comment', body.message as { body: string });
+      if (isRepeat(task.id, body.noteId, isUserComment)) return task;
+      userNote(task.id, 'comment', body.message as { body: string }, idOf(body.noteId));
       const updated = body.resume === true ? { ...task, status: 'todo' as const } : task;
       tasks.set(task.id, updated);
       return updated;
     },
     send: (body) => {
       const task = gate(body.id as string);
+      if (isRepeat(task.id, body.noteId, isUserComment)) return task;
       if (task.status !== 'running') throw new Refusal(409, 'conflict', 'the task is not running');
-      userNote(task.id, 'comment', body.message as { body: string });
+      userNote(task.id, 'comment', body.message as { body: string }, idOf(body.noteId));
       return task;
     },
     stop: (body) => {
       const task = gate(body.id as string);
+      if (isRepeat(task.id, body.noteId, isUserComment)) return task;
       if (task.status !== 'running') throw new Refusal(409, 'conflict', 'the task is not running');
       if (body.message !== undefined)
-        userNote(task.id, 'comment', body.message as { body: string });
+        userNote(task.id, 'comment', body.message as { body: string }, idOf(body.noteId));
       const updated = { ...task, status: 'backlog' as const };
       tasks.set(task.id, updated);
       return updated;

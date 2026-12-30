@@ -1,3 +1,6 @@
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+
+import { FEATURES } from '@rumo/contract';
 import { bindings } from '@rumo/sealing';
 import { describe, expect, it } from 'vitest';
 
@@ -202,6 +205,87 @@ describe('rumo reply, send and stop', () => {
     expect(stub.tasks.get('taskAAAA')?.status).toBe('todo');
     expect(await cli.run('take-back', 'taskBBBB')).toBe(1);
     expect(cli.stderr()).toContain('the run is not quiet');
+  });
+});
+
+describe('a message of the user run again', () => {
+  const REPEATS = 'so this repeats that one and it is written once';
+
+  const noteIds = (stub: ApiStub, command: string): unknown[] =>
+    stub.bodies(command).map((body) => body.noteId);
+
+  async function running(options?: Parameters<typeof rig>[0]) {
+    const rigged = await rig(options);
+    await rigged.stub.addTask({ id: 'taskAAAA', status: 'running' });
+    return rigged;
+  }
+
+  it.each(['reply', 'send', 'stop'])(
+    '[cli-135] %s whose answer is lost is one note when the same command runs again',
+    async (command) => {
+      const { stub, cli } = await running();
+      stub.loseAnswerOnce(command);
+      expect(await cli.run(command, 'taskAAAA', 'go on')).toBe(1);
+      expect(cli.stderr()).toContain('It may have been written. Run the same command again');
+      cli.reset();
+      expect(await cli.run(command, 'taskAAAA', 'go on')).toBe(0);
+      expect(cli.stderr()).toContain(REPEATS);
+      expect(stub.notes.get('taskAAAA')).toHaveLength(1);
+      const [first, again] = noteIds(stub, command);
+      expect(first).toEqual(expect.any(String));
+      expect(again).toBe(first);
+    },
+  );
+
+  it('[cli-135] send repeats a reply --resume whose answer was lost', async () => {
+    const { stub, cli } = await running();
+    stub.loseAnswerOnce('reply');
+    expect(await cli.run('reply', '--resume', 'taskAAAA', 'go on')).toBe(1);
+    expect(await cli.run('send', 'taskAAAA', 'go on')).toBe(0);
+    expect(noteIds(stub, 'send')).toEqual(noteIds(stub, 'reply'));
+    expect(stub.notes.get('taskAAAA')).toHaveLength(1);
+  });
+
+  it('[cli-136] reply --resume after a lost reply is another message, and the task is resumed', async () => {
+    const { stub, cli } = await running();
+    stub.loseAnswerOnce('reply');
+    expect(await cli.run('reply', 'taskAAAA', 'go on')).toBe(1);
+    expect(await cli.run('reply', '--resume', 'taskAAAA', 'go on')).toBe(0);
+    expect(new Set(noteIds(stub, 'reply')).size).toBe(2);
+    expect(stub.tasks.get('taskAAAA')?.status).toBe('todo');
+  });
+
+  it('[cli-136] a reply the server refused is over', async () => {
+    const { stub, cli } = await running();
+    stub.refuse('reply', 409);
+    expect(await cli.run('reply', 'taskAAAA', 'go on')).toBe(1);
+    expect(cli.stderr()).not.toContain('It may have been written');
+    expect(await cli.run('reply', 'taskAAAA', 'go on')).toBe(1);
+    expect(new Set(noteIds(stub, 'reply')).size).toBe(2);
+  });
+
+  it('[cli-136] a reply run more than 10 minutes after the lost one is a new message', async () => {
+    const { stub, cli } = await running();
+    stub.loseAnswerOnce('reply');
+    expect(await cli.run('reply', 'taskAAAA', 'go on')).toBe(1);
+    const directory = cli.test.path('state', 'note-attempts');
+    const file = `${directory}/${readdirSync(directory)[0]}`;
+    const attempt = JSON.parse(readFileSync(file, 'utf8')) as { id: string; at: string };
+    const at = new Date(Date.parse(attempt.at) - 11 * 60_000).toISOString();
+    writeFileSync(file, JSON.stringify({ ...attempt, at }));
+    expect(await cli.run('reply', 'taskAAAA', 'go on')).toBe(0);
+    expect(new Set(noteIds(stub, 'reply')).size).toBe(2);
+    expect(stub.notes.get('taskAAAA')).toHaveLength(2);
+  });
+
+  it('[cli-137] stop sends no note id with no text, or to a server without message-note-id', async () => {
+    const features = FEATURES.filter((feature) => feature !== 'message-note-id');
+    const old = await running({ board: { features } });
+    expect(await old.cli.run('stop', 'taskAAAA', 'enough')).toBe(0);
+    expect(old.stub.bodies('stop')[0]).not.toHaveProperty('noteId');
+    const current = await running();
+    expect(await current.cli.run('stop', 'taskAAAA')).toBe(0);
+    expect(current.stub.bodies('stop')).toEqual([{ id: 'taskAAAA' }]);
   });
 });
 

@@ -4,4 +4,4 @@
 
 Not released
 
-- A watch event is one note: it carries its own id to `wake` and `add-note` when the server advertises `message-note-id`, so an event sent again after a lost answer is not written twice. Several pending events of a waiting task are a note each instead of one joined note, and a resumed run does not hand its agent an event that its prompt already has.
+- A watch event is one note: it carries its own id to `wake` and `add-note` when the server advertises `message-note-id`, so an event sent again after a lost answer is not written twice. Several pending events of a waiting task are a note each instead of one joined note, and a resumed run does not hand its agent an event that its prompt already has. `rumo comment`, `polish`, `reply`, `send` and `stop` with a text, run again within 10 minutes of a try that got no answer, are written once on such a server, and the command says when a message may have been written.
