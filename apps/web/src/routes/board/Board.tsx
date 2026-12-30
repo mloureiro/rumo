@@ -94,13 +94,18 @@ export function TaskWarnings(props: { readonly sources: readonly SourceData[] })
   return (
     <>
       {never.length === 0 ? null : never.length === sources.length ? (
-        <TasksNotLoaded source={never[0] as SourceData} lead="The tasks could not be loaded." />
+        <TasksNotLoaded
+          source={never[0] as SourceData}
+          lead="The tasks could not be loaded."
+          onRetry={() => Promise.all(never.map((source) => source.reload()))}
+        />
       ) : (
         never.map((source) => (
           <TasksNotLoaded
             key={source.serverId}
             source={source}
             lead={`The tasks of ${source.serverName} could not be loaded.`}
+            onRetry={source.reload}
           />
         ))
       )}
@@ -114,10 +119,14 @@ export function TaskWarnings(props: { readonly sources: readonly SourceData[] })
   );
 }
 
-function TasksNotLoaded(props: { readonly source: SourceData; readonly lead: string }): ReactNode {
+function TasksNotLoaded(props: {
+  readonly source: SourceData;
+  readonly lead: string;
+  readonly onRetry: () => Promise<unknown>;
+}): ReactNode {
   const { source, lead } = props;
   return (
-    <LoadFailed onRetry={source.reload}>
+    <LoadFailed onRetry={props.onRetry}>
       <div className="rumo-notice-title">{lead}</div>
       {failureSentence('', source.loadError).trim()}
     </LoadFailed>

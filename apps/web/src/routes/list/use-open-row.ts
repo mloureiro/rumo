@@ -13,6 +13,7 @@ interface OpenRow {
   readonly held: boolean;
   // The task can be read before the List says it moved, which takes the question cards away.
   readonly picked: boolean;
+  readonly sending: boolean;
 }
 
 export interface KeptRow {
@@ -26,6 +27,8 @@ export interface OpenRowState {
   readonly kept: KeptRow | null;
   toggle(card: BoardCard, index: number): void;
   close(): void;
+  readonly sending: boolean;
+  sent(uid: string, under: boolean): void;
   commanded(uid: string, moves: boolean): void;
   edited(): void;
   picked(own: boolean): void;
@@ -82,6 +85,9 @@ export function useOpenRow(input: {
       ? (needsMe.slice(open.index).find(asks) ?? needsMe.find(asks) ?? null)
       : null;
 
+  // The List can show the move before the send ends, and only its end opens the next question.
+  const awaited = open !== null && open.sending && asks(open.card);
+
   // A server that stops reporting takes its rows along, and the row stays open for its return.
   useLayoutEffect(() => {
     if (open === null || at >= 0 || !reporting) return;
@@ -94,13 +100,15 @@ export function useOpenRow(input: {
         released: false,
         held: false,
         picked: false,
+        sending: false,
       });
+      openedByPress.current = true;
     } else if (!departed) setOpen(null);
-    else if (!open.held)
+    else if (!open.held && !awaited)
       setOpen(
         open.picked || inUse(document.getElementById(panelId)) ? { ...open, held: true } : null,
       );
-  }, [open, at, reporting, departed, panelId, nextQuestion, needsMe, scope]);
+  }, [open, at, reporting, departed, awaited, panelId, nextQuestion, needsMe, scope]);
 
   const [left, setLeft] = useState(0);
   const drawn = useRef<OpenRow | null>(null);
@@ -129,12 +137,24 @@ export function useOpenRow(input: {
       setOpen((current) =>
         current?.uid === uid
           ? null
-          : { uid, card, index, scope, released: false, held: false, picked: false },
+          : {
+              uid,
+              card,
+              index,
+              scope,
+              released: false,
+              held: false,
+              picked: false,
+              sending: false,
+            },
       );
     },
     [scope],
   );
   const close = useCallback((): void => setOpen(null), []);
+  const sent = useCallback((uid: string, under: boolean): void => {
+    setOpen((current) => (current?.uid === uid ? { ...current, sending: under } : current));
+  }, []);
   const commanded = useCallback((uid: string, moves: boolean): void => {
     setOpen((current) =>
       current?.uid !== uid
@@ -161,6 +181,8 @@ export function useOpenRow(input: {
     kept,
     toggle,
     close,
+    sending: awaited,
+    sent,
     commanded,
     edited,
     picked,

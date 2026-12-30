@@ -58,6 +58,22 @@ fn until(what: &str, mut done: impl FnMut() -> bool) {
     }
 }
 
+// On Linux a process another test starts can briefly hold a copied program open for writing.
+fn launch(command: &mut Command) -> Child {
+    let started = Instant::now();
+    loop {
+        match command.spawn() {
+            Err(error)
+                if error.kind() == io::ErrorKind::ExecutableFileBusy
+                    && started.elapsed() < Duration::from_secs(20) =>
+            {
+                sleep(Duration::from_millis(20));
+            }
+            spawned => return spawned.unwrap(),
+        }
+    }
+}
+
 fn processes() -> Vec<(u32, String)> {
     let output = Command::new("ps")
         .args(["-A", "-ww", "-o", "pid=,command="])
@@ -229,7 +245,7 @@ impl Bed {
         if let Some(pause) = pause {
             command.env("RUMO_UPDATE_PAUSE", pause);
         }
-        command.spawn().unwrap()
+        launch(&mut command)
     }
 
     fn run_updater(&self) {
@@ -240,10 +256,10 @@ impl Bed {
     }
 
     fn start_app(&self) -> Child {
-        self.command(&self.app().join(bundle::EXECUTABLE_RELATIVE))
-            .env("RUMO_SERVER_ROOT", self.root())
-            .spawn()
-            .unwrap()
+        launch(
+            self.command(&self.app().join(bundle::EXECUTABLE_RELATIVE))
+                .env("RUMO_SERVER_ROOT", self.root()),
+        )
     }
 
     fn journal(&self) -> Journal {
@@ -386,11 +402,10 @@ fn server_app_136_a_version_that_never_reports_is_swapped_back_and_held() {
         bed.installed_and_staged(new_schema, behaviour);
         let elsewhere = bed.path("Elsewhere/Rumo Server.app");
         bed.bundle(&elsewhere, NEW, "s1", "good");
-        let mut other = bed
-            .command(&elsewhere.join(bundle::EXECUTABLE_RELATIVE))
-            .env("RUMO_SERVER_ROOT", bed.path("other-root"))
-            .spawn()
-            .unwrap();
+        let mut other = launch(
+            bed.command(&elsewhere.join(bundle::EXECUTABLE_RELATIVE))
+                .env("RUMO_SERVER_ROOT", bed.path("other-root")),
+        );
         bed.update(true);
 
         bed.run_updater();
@@ -600,7 +615,7 @@ fn server_app_139_a_process_of_the_api_that_stays_keeps_the_data_from_being_copi
         .join(bundle::RESOURCES_RELATIVE)
         .join("api/rumo-api");
     fs::copy(STUB, &api).unwrap();
-    let mut left = bed.command(&api).spawn().unwrap();
+    let mut left = launch(&mut bed.command(&api));
     bed.update(true);
 
     bed.run_updater();

@@ -66,6 +66,7 @@ function Harness(props: Spies & { readonly taskId: string; readonly serverName: 
               panelId={PANEL_ID}
               onOpenTask={props.onOpenTask}
               onClose={props.onClose}
+              onSending={() => undefined}
               onCommand={() => undefined}
               onEdit={() => undefined}
               onPick={() => undefined}
