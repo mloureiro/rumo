@@ -51,6 +51,7 @@ export const epic = pgTable(
     projectId: uuid('project_id').notNull(),
     name: text('name').notNull(),
     icon: text('icon'),
+    rootTaskId: text('root_task_id'),
     closedAt: timestamp('closed_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

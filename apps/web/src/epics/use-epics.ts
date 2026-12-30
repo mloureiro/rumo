@@ -61,7 +61,7 @@ export function useEpics(): EpicsData | null {
     queryFn: async ({ signal }): Promise<EpicEntry[]> => {
       const client = active === null ? null : clientOf(active.id);
       if (client === null || page === null) return [];
-      return fetchEpicEntries(client, page.keys, { signal });
+      return fetchEpicEntries(client, page.keys, page.features, { signal });
     },
   });
   if (page === null || !offered) return null;

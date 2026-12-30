@@ -438,6 +438,16 @@ describe('client routes: keys, passkeys, machines, feeds, documents, account, pr
     );
   });
 
+  it('[contract-036] an epic list and an account export take an optional flag that asks for the root task of an epic', () => {
+    expect(FEATURES).toContain('epic-root');
+    const list = route('client.epics.list').request;
+    expect(parse(list, {}).success).toBe(true);
+    expect(parse(list, { withRoot: 'true' }).success).toBe(true);
+    expect(parse(list, { withRoot: 'yes' }).success).toBe(false);
+    const exported = route('client.account.export').request;
+    expect(parse(exported, { table: 'epic', withEpicRoot: 'true' }).success).toBe(true);
+  });
+
   it('[contract-029] applying a polished prompt is a feature of its route and the revision route is gone', () => {
     expect(FEATURES).toContain('apply-polish');
     expect(route('client.tasks.apply-polish').feature).toBe('apply-polish');

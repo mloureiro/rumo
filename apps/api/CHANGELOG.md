@@ -4,5 +4,6 @@
 
 Not released
 
+- An epic made from a task keeps that task as its root: `epics/list` answers `rootTaskId` when asked with `withRoot`, and an account export and import keep it. The root can leave the epic, move to another project or be deleted as before, and the epic then has none. An epic made before this, or with no task, has none.
 - A message sent again with the same `noteId`, by `tasks/reply`, `tasks/send`, `tasks/stop` or the machine commands `reply`, `send`, `stop`, `add-note` and `wake`, is written once: the repeat answers as a success with the task as it is now, and nothing is written, moved, resumed or stopped. An id taken by a note of another task or another author is a `conflict`.
 - A create sent again with the same id is answered as a success instead of `conflict`: the task, fork, schedule, epic or project made the first time comes back, nothing is written and no client is told to reload. An id taken by a task of another parent, fork source or schedule, or by an epic of another project or task, is still a `conflict`.

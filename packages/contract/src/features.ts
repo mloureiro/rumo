@@ -37,6 +37,7 @@ export const FEATURE_LABELS = {
   'schedule-project': 'moving a schedule to another project',
   'server-update': 'server updates',
   'message-note-id': 'messages that can be sent again',
+  'epic-root': 'the root task of an epic',
 } as const;
 
 export type Feature = keyof typeof FEATURE_LABELS;

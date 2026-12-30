@@ -2,12 +2,13 @@ import { z } from 'zod';
 
 import { epicCreate, epicRef, epicUpdate, wireEpic } from '../../schemas/epic.js';
 import { emptyResult } from '../../schemas/common.js';
+import { queryBoolean } from '../../schemas/query.js';
 import { clientCommand, clientQuery } from '../route.js';
 
 const epics = { feature: 'epics' } as const;
 
 export const listClientEpicsRoute = clientQuery('epics/list', {
-  request: z.object({}).strict(),
+  request: z.object({ withRoot: queryBoolean.optional() }).strict(),
   response: z.object({ epics: z.array(wireEpic) }).strict(),
   ...epics,
 });
