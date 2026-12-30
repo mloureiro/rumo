@@ -36,6 +36,9 @@ Fork works the same way: its draft keeps one id until the fork is made. New epic
 set-up guide send one id for as long as they are open, so a second click after a lost answer makes nothing twice. These
 creates also give up after 20 seconds, and none of them waits for the board to reload.
 
+Settings › Task defaults sets the model and the effort a new task or schedule gets when they are left at Default, and a
+project's page sets its own. A pick is saved at once. The account export carries these values.
+
 It declares contract level 1 and the sealing package it was built with, and states clearly when a server is too old or
 too new. The build writes `dist/version.json` with the part version and the contract level.
 

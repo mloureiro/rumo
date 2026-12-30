@@ -2001,3 +2001,27 @@ a.rumo-settings-row-title:hover {
 .rumo-settings-allow > .rumo-settings-note {
   flex: 1 1 16rem;
 }
+
+.rumo-settings-row-item:has(> .rumo-default-end) {
+  flex-wrap: wrap;
+}
+
+.rumo-settings-row-item:has(> .rumo-default-end) > .rumo-settings-row-body {
+  flex-basis: 7rem;
+}
+
+.rumo-default-end {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--rumo-space-2);
+  max-width: 100%;
+  margin-inline-start: auto;
+}
+
+.rumo-default-text {
+  flex: none;
+  color: var(--rumo-text-muted);
+  font-size: var(--rumo-text-small);
+  white-space: nowrap;
+}
