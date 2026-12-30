@@ -75,10 +75,12 @@
   margin: var(--rumo-space-1) 0 0;
 }
 
-.markdown .contains-task-list,
 .markdown .task-list-item {
-  padding-inline-start: 0;
   list-style: none;
+}
+
+.markdown .contains-task-list:not(:has(> :not(.task-list-item))) {
+  padding-inline-start: 0;
 }
 
 .markdown .task-list-item > :is(ul, ol) {
@@ -146,6 +148,14 @@
   color: var(--rumo-text-muted);
   text-overflow: ellipsis;
   white-space: nowrap;
+  order: -2;
+}
+
+.markdown-code-head .rumo-copy-refused {
+  order: -1;
+  min-width: 0;
+  margin-inline-end: var(--rumo-space-1);
+  text-align: end;
 }
 
 .markdown-code pre {
@@ -274,10 +284,27 @@
   margin: 0 0 var(--rumo-space-3);
 }
 
-.markdown > :first-child {
+.rumo-task-prompt > .rumo-task-prompt-body[data-collapsed]:has(.markdown-table, .markdown-code) {
+  display: block;
+  max-height: calc(2 * var(--rumo-text-body-line) * 1em);
+}
+
+.rumo-task-polish-diff .markdown :where(p) {
+  margin: 0 0 var(--rumo-space-3);
+}
+
+.rumo-task-polish-diff .markdown del {
+  display: inline;
+  color: var(--rumo-text-muted);
+  white-space: normal;
+}
+
+.markdown > :first-child,
+.markdown > :first-child :first-child {
   margin-top: 0;
 }
 
-.markdown > :last-child {
+.markdown > :last-child,
+.markdown > :last-child :last-child {
   margin-bottom: 0;
 }

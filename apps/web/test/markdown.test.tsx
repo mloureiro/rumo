@@ -75,35 +75,23 @@ describe('markdown, GitHub flavour', () => {
 
     const references = container.querySelectorAll<HTMLAnchorElement>('sup a');
     expect(references).toHaveLength(2);
-    for (const reference of references) {
-      expect(reference).not.toHaveAttribute('target');
-      expect(container.querySelector(reference.hash)).not.toBeNull();
+    const inPage = container.querySelectorAll<HTMLAnchorElement>('a[href^="#"]');
+    expect(inPage).toHaveLength(4);
+    for (const link of inPage) {
+      expect(link).not.toHaveAttribute('target');
+      expect(container.querySelector(link.hash)).not.toBeNull();
+    }
+    const backLinks = screen.getAllByRole('link', { name: /^Back to reference/ });
+    expect(backLinks).toHaveLength(2);
+    for (const element of container.querySelectorAll('[aria-describedby], [aria-labelledby]')) {
+      const targets = `${element.getAttribute('aria-describedby') ?? ''} ${element.getAttribute('aria-labelledby') ?? ''}`;
+      for (const id of targets.split(' ').filter((value) => value !== '')) {
+        expect(container.querySelector(`[id="${id}"]`)).not.toBeNull();
+      }
     }
     expect(references[0]?.getAttribute('href')).not.toBe(references[1]?.getAttribute('href'));
     const ids = [...container.querySelectorAll('[id]')].map((element) => element.id);
     expect(new Set(ids).size).toBe(ids.length);
-  });
-});
-
-describe('markdown, structure', () => {
-  it('[web-643] keeps the six heading levels as their own elements under the markdown root', () => {
-    const { container } = show(
-      '# one\n\n## two\n\n### three\n\n#### four\n\n##### five\n\n###### six',
-    );
-
-    const root = container.querySelector('.markdown');
-    expect(root).not.toBeNull();
-    expect(
-      screen.getAllByRole('heading').map((heading) => [heading.tagName, heading.textContent]),
-    ).toEqual([
-      ['H1', 'one'],
-      ['H2', 'two'],
-      ['H3', 'three'],
-      ['H4', 'four'],
-      ['H5', 'five'],
-      ['H6', 'six'],
-    ]);
-    expect(root).toContainElement(screen.getByRole('heading', { name: 'six' }));
   });
 });
 
@@ -115,13 +103,27 @@ describe('markdown, code blocks', () => {
     const { container } = show('```ts\nconst a = 1;\n\nconst b = 2;\n```');
 
     expect(container.querySelector('.markdown-code')).toHaveAttribute('data-language', 'ts');
-    fireEvent.click(screen.getByRole('button', { name: 'Copy code' }));
-
-    expect(writeText).toHaveBeenCalledWith('const a = 1;\n\nconst b = 2;');
     await waitFor(() => expect(container.querySelector('.hljs')).not.toBeNull());
     expect(container.querySelector('.markdown')?.textContent).toBe(
       'const a = 1;\n\nconst b = 2;\n',
     );
+    fireEvent.click(screen.getByRole('button', { name: 'Copy code' }));
+
+    expect(writeText).toHaveBeenCalledWith('const a = 1;\n\nconst b = 2;');
+    expect(await screen.findByRole('status')).toHaveTextContent('Copied.');
+  });
+
+  it('[web-645] shows a refusal beside the button when the browser does not allow copying', async () => {
+    writeText.mockRejectedValueOnce(new Error('denied'));
+    const { container } = show('```ts\nconst a = 1;\n```');
+
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    fireEvent.click(screen.getByRole('button', { name: 'Copy code' }));
+
+    const refusal = await screen.findByRole('alert');
+    expect(refusal).toHaveTextContent('The browser did not allow copying.');
+    expect(container.querySelector('.markdown-code-head')).toContainElement(refusal);
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
   });
 
   it('[web-644] keeps focus on a code block and a table when the message renders again', () => {

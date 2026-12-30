@@ -11,7 +11,8 @@ const TABLE = [
 const WIDE_LINE = `const wide = '${'x'.repeat(400)}';`;
 const WIDE_CONTENT = `${TABLE}\n\n\`\`\`ts\n${WIDE_LINE}\n\`\`\``;
 
-async function openWide(page: Page): Promise<void> {
+async function openWide(page: Page, narrow = false): Promise<void> {
+  if (narrow) await page.setViewportSize({ width: 375, height: 812 });
   const world = new PhoneWorld();
   await world.seed({
     id: 'task-wide',
@@ -39,7 +40,7 @@ for (const viewport of ['', ' @desktop']) {
     test(`[web-644] a wide table and a long code line scroll inside the message and not the page${viewport}`, async ({
       page,
     }) => {
-      await openWide(page);
+      await openWide(page, viewport === '');
       const regions = page.getByRole('region', { name: 'Table' });
       await expect(regions).toHaveCount(2);
 
@@ -52,27 +53,56 @@ for (const viewport of ['', ' @desktop']) {
       }
     });
 
-    test(`[web-644] the keyboard scrolls a wide table sideways${viewport}`, async ({ page }) => {
-      await openWide(page);
-      const region = page.getByRole('region', { name: 'Table' }).last();
-      await region.scrollIntoViewIfNeeded();
-      await region.focus();
-      await expect(region).toBeFocused();
-      const before = await region.evaluate((element) => element.scrollLeft);
+    for (const [name, scroller] of [
+      ['table', (page: Page) => page.getByRole('region', { name: 'Table' }).last()],
+      ['code line', (page: Page) => page.locator('.markdown pre').last()],
+    ] as const) {
+      test(`[web-644] the keyboard scrolls a wide ${name} sideways${viewport}`, async ({
+        page,
+      }) => {
+        await openWide(page, viewport === '');
+        const region = scroller(page);
+        await region.scrollIntoViewIfNeeded();
+        await region.focus();
+        await expect(region).toBeFocused();
+        const before = await region.evaluate((element) => element.scrollLeft);
 
-      await expect
-        .poll(async () => {
-          await page.keyboard.press('ArrowRight');
-          return region.evaluate((element) => element.scrollLeft);
-        })
-        .toBeGreaterThan(before);
-      expect(await documentFits(page)).toBe(true);
-    });
+        await expect
+          .poll(async () => {
+            await page.keyboard.press('ArrowRight');
+            return region.evaluate((element) => element.scrollLeft);
+          })
+          .toBeGreaterThan(before);
+        expect(await documentFits(page)).toBe(true);
+      });
+    }
   });
 }
 
+test('[web-645] a refused copy shows its message in the head of the block and the page still fits', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: () => Promise.reject(new Error('denied')) },
+      configurable: true,
+    });
+  });
+  await openWide(page, true);
+  const block = page.locator('.rumo-task-bubble .markdown-code');
+  await block.getByRole('button', { name: 'Copy code' }).click();
+
+  const refusal = block.getByRole('alert');
+  await expect(refusal).toHaveText('The browser did not allow copying.');
+  const head = await block.locator('.markdown-code-head').boundingBox();
+  const message = await refusal.boundingBox();
+  expect(message!.x).toBeGreaterThanOrEqual(head!.x);
+  expect(message!.x + message!.width).toBeLessThanOrEqual(head!.x + head!.width);
+  expect(await documentFits(page)).toBe(true);
+});
+
 test('[web-645] Copy code is a 44 px target on a phone', async ({ page }) => {
-  await openWide(page);
+  await openWide(page, true);
   const buttons = await page.getByRole('button', { name: 'Copy code' }).all();
   expect(buttons).toHaveLength(2);
   for (const button of buttons) {

@@ -10,13 +10,12 @@ export default function HighlightedCode(props: {
   readonly text: string;
 }): ReactNode {
   const { language, text } = props;
-  const tree = useMemo(
-    () => (lowlight.registered(language) ? lowlight.highlight(language, text) : null),
+  const content = useMemo(
+    () =>
+      lowlight.registered(language)
+        ? toJsxRuntime(lowlight.highlight(language, text), { Fragment, jsx, jsxs })
+        : text,
     [language, text],
   );
-  return (
-    <code className="hljs">
-      {tree === null ? text : toJsxRuntime(tree, { Fragment, jsx, jsxs })}
-    </code>
-  );
+  return <code className="hljs">{content}</code>;
 }

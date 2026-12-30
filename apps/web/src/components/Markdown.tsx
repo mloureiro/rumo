@@ -14,9 +14,14 @@ import './markdown.css';
 const SANITIZED_ID_PREFIX = 'user-content-';
 
 const COMPONENTS: Components = {
-  a: ({ href, children }) =>
+  a: ({ href, id, 'aria-label': ariaLabel, children }) =>
     href?.startsWith('#') === true ? (
-      <Anchor inherit href={`#${SANITIZED_ID_PREFIX}${href.slice(1)}`}>
+      <Anchor
+        inherit
+        href={`#${SANITIZED_ID_PREFIX}${href.slice(1)}`}
+        {...(id === undefined ? {} : { id })}
+        {...(ariaLabel === undefined ? {} : { 'aria-label': ariaLabel })}
+      >
         {children}
       </Anchor>
     ) : (
