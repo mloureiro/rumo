@@ -2,6 +2,12 @@ import type { ReactNode } from 'react';
 import { useLocation } from 'react-router';
 
 import { isNotAnswering, useServers, type ServerEntry } from '../servers/index.js';
+import {
+  UpdateNotice,
+  mayBeRestarting,
+  useHeldUpdate,
+  useSilentTooLong,
+} from '../updates/index.js';
 import { useNow } from '../time/clock.js';
 import { agoText } from '../time/format.js';
 import { Notice } from './Notice.js';
@@ -23,9 +29,21 @@ export function LastAnswer({ at }: { readonly at: number }): ReactNode {
   );
 }
 
+export const UPDATING_TEXT = 'Rumo Server is updating. It comes back in a moment.';
+
 function DownBanner({ server }: { readonly server: ServerEntry }): ReactNode {
   const { lastAnswerAt } = useServers();
   const at = lastAnswerAt(server.id);
+  const held = useHeldUpdate(server.id);
+  const tooLong = useSilentTooLong(server.id, held.dataUpdatedAt);
+  const job = held.data?.job ?? null;
+  if (job !== null && mayBeRestarting(job) && !tooLong) {
+    return (
+      <Notice tone="info">
+        <span className="rumo-connection-text">{UPDATING_TEXT}</span>
+      </Notice>
+    );
+  }
   return (
     <Notice tone="warn">
       <span className="rumo-connection-text">
@@ -41,12 +59,16 @@ export function ConnectionBanners(): ReactNode {
   const { pathname } = useLocation();
   if (pathname.replace(/\/$/, '') === SERVERS_PATH) return null;
   const down = servers.filter((server) => isNotAnswering(connectionOf(server.id)));
-  if (down.length === 0) return null;
   return (
-    <div className="rumo-connection-banners">
-      {down.map((server) => (
-        <DownBanner key={server.id} server={server} />
-      ))}
-    </div>
+    <>
+      {down.length === 0 ? null : (
+        <div className="rumo-connection-banners">
+          {down.map((server) => (
+            <DownBanner key={server.id} server={server} />
+          ))}
+        </div>
+      )}
+      <UpdateNotice hidden={down.length > 0} />
+    </>
   );
 }

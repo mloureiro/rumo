@@ -95,6 +95,8 @@ describe('the network surface of the real API', { timeout: 120_000 }, () => {
       ALLOWED_HOSTS: 'localhost,127.0.0.1,[::1]',
       WEB_ROOT: join(app.scratch, 'resources/web'),
       CONTROL_SOCKET: join(app.root, 'run/api.sock'),
+      APP_SOCKET: join(app.root, 'run/app.sock'),
+      SERVER_OWNER: 'tester',
       ACCESS_LOG: join(app.root, 'logs/access.log'),
     });
     const me = await fetch(`${app.url}/api/client/me`, { headers: CONTRACT });

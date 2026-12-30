@@ -5,7 +5,7 @@ import type { Feature } from '../features.js';
 
 export type AuthKind = 'public' | 'client' | 'machine';
 export type HttpMethod = 'GET' | 'POST';
-export type Module = 'scheduling' | 'feeds' | 'request-signature';
+export type Module = 'scheduling' | 'feeds' | 'request-signature' | 'updates';
 
 export interface Route<Req extends z.ZodType, Res extends z.ZodType> {
   name: string;

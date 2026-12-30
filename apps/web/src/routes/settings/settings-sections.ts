@@ -5,9 +5,9 @@ import {
   Bell,
   Desktop,
   Devices,
+  DownloadSimple,
   FolderSimple,
   HardDrives,
-  Info,
   LinkSimple,
   LockSimple,
   Robot,
@@ -32,7 +32,7 @@ import {
   useThemeValue,
   useTitlesValue,
 } from './section-value-hooks.js';
-import { useVersionsLine } from './versions-line.js';
+import { useUpdatesValue } from './versions-line.js';
 
 export const SETTINGS_BASE = '/settings';
 
@@ -166,13 +166,13 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     useValue: useServersValue,
   },
   {
-    path: 'versions',
-    label: 'Versions',
+    path: 'updates',
+    label: 'Updates',
     group: 'About',
     scope: null,
     lead: null,
-    icon: Info,
-    useValue: useVersionsLine,
+    icon: DownloadSimple,
+    useValue: useUpdatesValue,
   },
 ];
 
@@ -186,6 +186,7 @@ export const sectionAt = (pathname: string): SettingsSection | null => {
 
 export const SETTINGS_TAB_REDIRECTS: Readonly<Record<string, string>> = {
   ...Object.fromEntries(SETTINGS_SECTIONS.map((section) => [section.path, settingsHref(section)])),
+  versions: `${SETTINGS_BASE}/updates`,
   feeds: FEEDS_HREF,
 };
 

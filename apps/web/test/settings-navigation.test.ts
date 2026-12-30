@@ -154,7 +154,7 @@ describe('Settings routes', () => {
         expect(row('Machines')).toHaveTextContent('2 machines');
         expect(row('Servers')).toHaveTextContent('localhost Online');
         expect(within(row('Servers')).getByText('Online')).toHaveAttribute('data-tone', 'ok');
-        expect(row('Versions')).toHaveTextContent(/Client .+, server .+/);
+        expect(row('Updates')).toHaveTextContent(/Client .+, server .+/);
       });
       expect(row('Links')).toHaveTextContent(/^Links$/);
       expect(row('Agents')).toHaveTextContent(/^Agents$/);

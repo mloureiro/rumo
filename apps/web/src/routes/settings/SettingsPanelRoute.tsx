@@ -13,7 +13,7 @@ import { SettingsPageFrame } from './SettingsPageFrame.js';
 import type { SettingsSection } from './settings-sections.js';
 import { ThemePanel } from './ThemePanel.js';
 import { TitlesPanel } from './TitlesPanel.js';
-import { VersionsPanel } from './VersionsPanel.js';
+import { UpdatesPanel } from './UpdatesPanel.js';
 
 const PANELS: Readonly<Record<string, ComponentType>> = {
   account: AccountPanel,
@@ -27,7 +27,7 @@ const PANELS: Readonly<Record<string, ComponentType>> = {
   agents: AgentsPanel,
   machines: MachinesPanel,
   servers: ServersPage,
-  versions: VersionsPanel,
+  updates: UpdatesPanel,
 };
 
 export function SettingsPanelRoute(props: { readonly section: SettingsSection }): ReactNode {

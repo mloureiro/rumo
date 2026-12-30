@@ -13,6 +13,7 @@ import { effectiveHost, listenModule } from './listen/index.js';
 import { requestSignatureModule } from './request-signature/index.js';
 import { schedulingModule } from './scheduling/index.js';
 import { signInModule } from './sign-in/index.js';
+import { updatesModule } from './updates/index.js';
 import { webModule } from './web/index.js';
 
 export const MODULES = [
@@ -27,6 +28,7 @@ export const MODULES = [
   eventsModule,
   schedulingModule,
   feedsModule,
+  updatesModule,
   webModule,
   cleanupModule,
 ] as const;
