@@ -469,6 +469,19 @@ describe('the epic line', () => {
     ).toBeInTheDocument();
   });
 
+  it('[web-699] the line links the task the server keeps as the root, and Details marks that task alone', async () => {
+    world.features = [...world.features, 'epic-root'];
+    Object.assign(world.epicRows.find((row) => row.id === EPIC_LAUNCH) ?? {}, { rootTaskId: 'l3' });
+    const { user } = await inAlphaWithLaunch();
+    const link = await within(await epicLine()).findByRole('link', { name: 'Launch todo' });
+    expect(link).toHaveAttribute('href', '/tasks/l3');
+
+    await user.click(link);
+    expect(
+      await screen.findByRole('combobox', { name: 'Epic: Launch (root)' }),
+    ).toBeInTheDocument();
+  });
+
   it('[web-566] with no single root the line holds the actions alone', async () => {
     await inAlphaWithLaunch();
     expect(await screen.findByText('Launch todo')).toBeInTheDocument();

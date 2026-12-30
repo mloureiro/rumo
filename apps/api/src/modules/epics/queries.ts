@@ -1,6 +1,6 @@
-import { desc, eq } from 'drizzle-orm';
+import { and, desc, eq, getTableColumns } from 'drizzle-orm';
 
-import { epic } from '../../db/schema/index.js';
+import { epic, task } from '../../db/schema/index.js';
 import { ApiError } from '../../errors.js';
 import type { ScopedDatabase } from '../database/index.js';
 
@@ -12,5 +12,16 @@ export const getEpic = async (tx: ScopedDatabase, id: string): Promise<EpicRow> 
   return row;
 };
 
-export const listEpics = (tx: ScopedDatabase): Promise<EpicRow[]> =>
-  tx.select().from(epic).orderBy(desc(epic.createdAt), desc(epic.id));
+export interface ListedEpic extends EpicRow {
+  presentRootId: string | null;
+}
+
+export const listEpics = (tx: ScopedDatabase): Promise<ListedEpic[]> =>
+  tx
+    .select({ ...getTableColumns(epic), presentRootId: task.id })
+    .from(epic)
+    .leftJoin(
+      task,
+      and(eq(task.owner, epic.owner), eq(task.id, epic.rootTaskId), eq(task.epicId, epic.id)),
+    )
+    .orderBy(desc(epic.createdAt), desc(epic.id));

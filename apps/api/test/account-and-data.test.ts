@@ -208,6 +208,19 @@ describe.each(TARGETS)('board import on $name', (target) => {
       });
     });
 
+    it('[api-182] a file written before epics kept their root task imports them with none', async () => {
+      const owner = 'jade-import';
+      const older = syntheticRecords({ owner }).map((entry) => {
+        if (entry.table !== 'epic') return entry;
+        return { ...entry, row: { ...entry.row, rootTaskId: undefined } };
+      });
+      await importFrom(database, older);
+      await database.withOwner(owner, async (tx) => {
+        const [stored] = await tx.select().from(schema.epic);
+        expect(stored?.rootTaskId).toBeNull();
+      });
+    });
+
     it('[api-148] a task row without the follow-up switch imports with it off, and an agent task there that never ran as a proposal', async () => {
       const owner = 'ivo-import';
       const agent = { createdBy: 'agent', parentId: null, legacyDirectory: null } as const;
@@ -392,7 +405,7 @@ describe.each(TARGETS)('account export and import on $name', (target) => {
       app: FastifyInstance,
       table: AccountTable,
       snapshot?: string,
-      asked: { withFollowUpStart?: 'true'; withRunDirectory?: 'true' } = {},
+      asked: { withFollowUpStart?: 'true'; withRunDirectory?: 'true'; withEpicRoot?: 'true' } = {},
     ): Promise<unknown[]> => {
       const rows: unknown[] = [];
       let cursor: string | undefined;
@@ -441,7 +454,10 @@ describe.each(TARGETS)('account export and import on $name', (target) => {
     const moveAccount = async (): Promise<Moved> => {
       const tables: Moved['tables'] = [];
       for (const table of IMPORT_ORDER) {
-        const rows = await exportAll(sourceApp, table, undefined, { withFollowUpStart: 'true' });
+        const rows = await exportAll(sourceApp, table, undefined, {
+          withFollowUpStart: 'true',
+          withEpicRoot: 'true',
+        });
         if (rows.length === 0) continue;
         const answer = await call(destinationApp, '/api/client/account/import', {
           keyId: '0123456789abcdef',
@@ -546,6 +562,16 @@ describe.each(TARGETS)('account export and import on $name', (target) => {
         withRunDirectory: 'true',
       })) as object[];
       expect(full.filter((row) => !('directoryId' in row))).toEqual([]);
+    });
+
+    it('[api-182] epic rows carry their root task only when the export asks for it, and an import keeps it', async () => {
+      const plain = (await exportAll(sourceApp, 'epic')) as object[];
+      expect(plain.length).toBeGreaterThan(0);
+      expect(plain.filter((row) => 'rootTaskId' in row)).toEqual([]);
+      for (const app of [sourceApp, destinationApp]) {
+        const [row] = await exportAll(app, 'epic', undefined, { withEpicRoot: 'true' });
+        expect(row).toMatchObject({ id: EPIC_ID, rootTaskId: 't-parent' });
+      }
     });
 
     it('[api-099] export follows its cursor across pages and refuses a cursor from another table', async () => {

@@ -88,8 +88,10 @@ export function SettingsGroup(props: {
   const isRoot =
     view.epicId !== null &&
     cards !== undefined &&
-    rootOf([...cards, { task: { ...task, epicId: view.epicId } }], view.epicId)?.task.id ===
-      task.id;
+    rootOf(
+      [...cards, { task: { ...task, epicId: view.epicId } }],
+      epicList.find((epic) => epic.id === view.epicId) ?? { id: view.epicId, rootTaskId: null },
+    )?.task.id === task.id;
   const epicsLoading = data.epics === undefined;
   const projectGlyph = (id: string): ReactNode => (
     <EntityGlyph

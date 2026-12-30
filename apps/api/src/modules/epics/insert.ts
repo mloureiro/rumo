@@ -6,6 +6,7 @@ export interface NewEpic {
   projectId: string;
   name: string;
   icon: string | null;
+  rootTaskId?: string;
 }
 
 export const insertEpic = async (tx: ScopedDatabase, values: NewEpic): Promise<boolean> => {

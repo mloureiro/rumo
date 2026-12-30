@@ -53,6 +53,11 @@ const makeEpic = async (taskId: string, extra: { id?: string; name?: string } = 
   return { id, reply };
 };
 
+const rootOf = async (id: string): Promise<unknown> => {
+  const { epics } = (await call(board, 'client.epics.list', { withRoot: 'true' })).body;
+  return epics.find((entry) => entry.id === id)?.rootTaskId;
+};
+
 const listed = async () => (await call(board, 'client.epics.list', {})).body.epics;
 
 describe('epics', () => {
@@ -177,6 +182,57 @@ describe('epics', () => {
     await call(board, 'client.epics.reopen', { id });
     expect((await listed()).find((entry) => entry.id === id)?.closedAt).toBeNull();
     expect(await epicOf(root)).toBe(id);
+  });
+
+  it('[api-181] the list tells the task an epic was made from only when asked, and null for an epic made with no task', async () => {
+    const root = await seedRoot();
+    const { id } = await makeEpic(root);
+    const empty = randomUUID();
+    await call(board, 'client.epics.create', {
+      id: empty,
+      projectId: board.projectId,
+      name: envelope(),
+      icon: null,
+    });
+
+    expect(await rootOf(id)).toBe(root);
+    expect(await rootOf(empty)).toBeNull();
+    expect((await listed()).filter((entry) => 'rootTaskId' in entry)).toEqual([]);
+  });
+
+  it('[api-181] the root leaves the epic, joins another, moves project and is deleted freely, and the epic then has none', async () => {
+    const side = randomUUID();
+    await board.database.withOwner(OWNER, (tx) =>
+      tx.insert(schema.project).values({ id: side, position: 6 }),
+    );
+    const root = await seedRoot();
+    const { id } = await makeEpic(root);
+    const setEpic = (epicId: string | null) =>
+      call(board, 'client.tasks.set-epic', { id: root, epicId });
+
+    expect((await setEpic(null)).status).toBe(200);
+    expect(await rootOf(id)).toBeNull();
+    expect((await setEpic(id)).status).toBe(200);
+    expect(await rootOf(id)).toBe(root);
+
+    const second = await makeEpic(root);
+    expect([await rootOf(id), await rootOf(second.id)]).toEqual([null, root]);
+
+    const moved = await call(board, 'client.tasks.set-project', {
+      id: root,
+      projectId: side,
+      directoryId: null,
+    });
+    expect(moved.status).toBe(200);
+    expect(await rootOf(second.id)).toBeNull();
+
+    const gone = await seedRoot();
+    const third = await makeEpic(gone);
+    await board.database.withOwner(OWNER, (tx) =>
+      tx.delete(schema.task).where(eq(schema.task.id, gone)),
+    );
+    expect(await rootOf(third.id)).toBeNull();
+    expect((await call(board, 'client.epics.delete', { id: third.id })).status).toBe(200);
   });
 
   it('[api-129] delete keeps the tasks and clears their epic, and an unknown epic is not-found', async () => {
