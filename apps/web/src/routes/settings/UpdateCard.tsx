@@ -226,8 +226,8 @@ function Actions({ card, ...props }: UpdateCardProps & { readonly card: FirstCar
   }
   if (card.kind === 'queued' || (card.kind === 'working' && canStillCancel(card.job))) {
     if (card.kind === 'working' && card.job.when === 'now' && !isWeb(card.job)) return null;
-    if (state.auto === true && !isWeb(card.job) && !card.job.back)
-      note = cancelSkipsText(card.job.to);
+    const skips = state.auto === true && state.blocked?.code !== 'went-back';
+    if (skips && !isWeb(card.job) && !card.job.back) note = cancelSkipsText(card.job.to);
     row = (
       <>
         <Act
