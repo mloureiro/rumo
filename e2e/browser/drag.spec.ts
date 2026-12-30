@@ -603,7 +603,9 @@ test.describe('what a drag shows', () => {
       });
       const main = page.locator('main');
       await main.evaluate((board) => board.scrollTo(0, board.scrollHeight));
+      await cardIn(page, 'todo', titles.at(-1)!).scrollIntoViewIfNeeded();
       const scrolled = await main.evaluate((board) => board.scrollTop);
+      expect(scrolled).toBeGreaterThan(0);
 
       const name = await centreOf(backlogColumn(page).locator('.rumo-col-head'));
       await page.clock.pauseAt(new Date(Date.now() + 10_000));

@@ -13,8 +13,10 @@ import { flushSync } from 'react-dom';
 
 import {
   DismissButton,
+  LoadFailed,
   LoadingWords,
   Notice,
+  failureSentence,
   useFailure,
   useToasts,
 } from '../../components/index.js';
@@ -64,9 +66,9 @@ import { useMoveControls } from '../moving/use-move-controls.js';
 import { useListActions } from '../list/list-actions.js';
 import {
   trackSize,
-  useColumnStates,
   widthKeyOf,
   type ColumnState,
+  type ColumnStateControls,
   type WidthKey,
 } from './column-state.js';
 import { ColumnActions } from './ColumnActions.js';
@@ -92,12 +94,14 @@ export function TaskWarnings(props: { readonly sources: readonly SourceData[] })
   return (
     <>
       {never.length === 0 ? null : never.length === sources.length ? (
-        <BoardAlert tone="warn">The tasks could not be loaded. Retrying.</BoardAlert>
+        <TasksNotLoaded source={never[0] as SourceData} lead="The tasks could not be loaded." />
       ) : (
         never.map((source) => (
-          <BoardAlert key={source.serverId} tone="warn">
-            The tasks of {source.serverName} could not be loaded. Retrying.
-          </BoardAlert>
+          <TasksNotLoaded
+            key={source.serverId}
+            source={source}
+            lead={`The tasks of ${source.serverName} could not be loaded.`}
+          />
         ))
       )}
       {inTrouble.map((source) => (
@@ -107,6 +111,16 @@ export function TaskWarnings(props: { readonly sources: readonly SourceData[] })
         </BoardAlert>
       ))}
     </>
+  );
+}
+
+function TasksNotLoaded(props: { readonly source: SourceData; readonly lead: string }): ReactNode {
+  const { source, lead } = props;
+  return (
+    <LoadFailed onRetry={source.reload}>
+      <div className="rumo-notice-title">{lead}</div>
+      {failureSentence('', source.loadError).trim()}
+    </LoadFailed>
   );
 }
 
@@ -137,10 +151,7 @@ export function CliBanner(props: { readonly data: BoardData }): ReactNode {
 const BAR_OPENS_AFTER_MS = 350;
 const MERGED_KEY = 'merged';
 
-export interface ExpandedSections {
-  readonly done: boolean;
-  readonly closed: boolean;
-}
+export type ExpandedSections = Readonly<Partial<Record<BoardBox, boolean>>>;
 
 const dropStatusOf = (track: readonly BoardBox[]): TaskStatus | undefined =>
   track.filter(isStatus).find(canDropOn);
@@ -161,15 +172,15 @@ function TrackRest(props: { readonly status: TaskStatus }): ReactNode {
 export function Board(props: {
   readonly sources: readonly SourceData[];
   readonly showServers?: boolean;
+  readonly columns: ColumnStateControls;
   readonly expanded: ExpandedSections;
-  readonly onExpand: (section: keyof ExpandedSections, open: boolean) => void;
+  readonly onExpand: (section: BoardBox, open: boolean) => void;
 }): ReactNode {
-  const { sources } = props;
+  const { sources, columns } = props;
   const now = useNow();
   const tier = useLayoutTier();
   const [dragging, setDragging] = useState(false);
   const { failure, report, clear } = useFailure<string>();
-  const columns = useColumnStates();
   const slices = useSliceOpen(dragging);
   const tracksRef = useRef<HTMLDivElement>(null);
   const several = props.showServers === true || sources.length > 1;
@@ -310,9 +321,7 @@ export function Board(props: {
   const refusalFor = (box: BoardBox): string | null =>
     liftedCard === undefined ? null : refusalOf(boxOf(liftedCard), box);
   const isShown = (box: BoardBox): boolean => {
-    if (tier === 'phone') {
-      return box === 'done' || box === 'closed' ? props.expanded[box] : true;
-    }
+    if (tier === 'phone') return props.expanded[box] ?? true;
     const key = widthKeyOf(box);
     return columns.states[key] !== 'rail' || peeks(key);
   };
@@ -334,7 +343,6 @@ export function Board(props: {
       cards={groups[box]}
       now={now}
       loading={box === 'closed' ? closedLoading : loading}
-      unloaded={box !== 'closed' && unloaded}
       projectNameFor={projectNameFor}
       serverNameFor={serverNameFor}
       usageHoldFor={usageHoldFor}
@@ -413,7 +421,7 @@ export function Board(props: {
   }, [columns.states]);
 
   const jump = (box: BoardBox): void => {
-    if (box === 'done') flushSync(() => props.onExpand('done', true));
+    if (props.expanded[box] === false) flushSync(() => props.onExpand(box, true));
     const section = document.querySelector<HTMLElement>(
       `.rumo-board-sections [data-column="${box}"]`,
     );
@@ -422,11 +430,12 @@ export function Board(props: {
   };
 
   const phoneSection = (box: BoardBox): ReactNode => {
-    if (box !== 'done' && box !== 'closed') return columnFor(box, { layout: 'section' });
+    const open = props.expanded[box];
+    if (open === undefined) return columnFor(box, { layout: 'section' });
     return columnFor(box, {
       layout: 'section',
-      collapsed: !props.expanded[box],
-      onToggle: () => props.onExpand(box, !props.expanded[box]),
+      collapsed: !open,
+      onToggle: () => props.onExpand(box, !open),
     });
   };
 
@@ -461,9 +470,7 @@ export function Board(props: {
           <ColumnRail
             sections={track.map((box) => ({
               box,
-              count: (box === 'closed' ? !closedCounted : loading || unloaded)
-                ? null
-                : groups[box].length,
+              count: (box === 'closed' ? !closedCounted : loading) ? null : groups[box].length,
               unseen: box === 'proposals' && !loading ? unseen : 0,
             }))}
             drop={dropStatus ?? first}
@@ -499,7 +506,7 @@ export function Board(props: {
           <SectionJumps
             sections={sections
               .filter((box) => box !== 'closed')
-              .map((box) => ({ box, count: loading || unloaded ? null : groups[box].length }))}
+              .map((box) => ({ box, count: loading ? null : groups[box].length }))}
             onJump={jump}
           />
           <div className="rumo-board-sections">{sections.map(phoneSection)}</div>
@@ -524,7 +531,7 @@ export function Board(props: {
     <MoveProvider controls={controls} mover={mover}>
       <Stack gap="sm" className="rumo-board-stack">
         {tier === 'phone' ? <LastRead placement="page" /> : null}
-        <div className="rumo-board-above">
+        <div className="rumo-board-above" data-unloaded={unloaded ? 'true' : undefined}>
           {failure?.key !== MERGED_KEY ? null : (
             <Notice tone="danger" action={<DismissButton onDismiss={clear} />}>
               {failure.sentence}
@@ -540,7 +547,7 @@ export function Board(props: {
             <SetupPointer next={setup.next} />
           )}
         </div>
-        {guideArriving ? null : guide === null ? (
+        {guideArriving || unloaded ? null : guide === null ? (
           <>
             {emptyBoard && !waitingForSetup && !epicFiltered && filter === null ? (
               <BoardEmpty />
