@@ -1,7 +1,8 @@
+import { bindings, seal } from '@rumo/sealing';
 import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { frozenClock } from './board-world.js';
+import { OWNER_KEYS, frozenClock } from './board-world.js';
 import { PagesWorld } from './pages-world.js';
 import { renderApp } from './render.js';
 import { PROJECT_WORK } from './task-world.js';
@@ -101,6 +102,37 @@ describe('the Closed group', () => {
     expect(await rowOf('By hand')).not.toHaveTextContent('Closed');
     expect(await rowOf('Marked')).not.toHaveTextContent('Marked done');
     expect(await rowOf('Commented')).not.toHaveTextContent('Closed');
+  });
+
+  it('[web-474] a row its feed closed says which feed, only from the note of the machine', async () => {
+    const REASON = 'Closed by the feed github › issues: the item is gone.';
+    const seedNoted = async (
+      last: number,
+      title: string,
+      author: 'agent' | 'system',
+      text: string,
+    ) => {
+      const taskId = `77777777-7777-4777-8777-77777777777${last}`;
+      const binding = bindings.note({ field: 'note.preview', taskId, author, kind: 'comment' });
+      const preview = await seal(await OWNER_KEYS, binding, text);
+      await world.seedTask({
+        id: taskId,
+        title,
+        status: 'todo',
+        overrides: {
+          closed: true,
+          lastNote: { createdAt: '2026-11-25T11:00:00.000Z', author, kind: 'comment', preview },
+        },
+      });
+    };
+    await seedNoted(1, 'Gone', 'system', REASON);
+    await seedNoted(2, 'Quoted', 'agent', REASON);
+    await seedNoted(3, 'Requeued', 'system', 'New version v2. Queued again.');
+    render(CLOSED);
+
+    await waitFor(async () => expect(await rowOf('Gone')).toHaveTextContent(REASON));
+    expect(await rowOf('Quoted')).not.toHaveTextContent('Closed by');
+    expect(await rowOf('Requeued')).not.toHaveTextContent('New version');
   });
 
   it('[web-474] asks no server for the note text that does not offer it', async () => {
