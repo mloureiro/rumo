@@ -93,7 +93,7 @@ describe('the network surface of the real API', { timeout: 120_000 }, () => {
       HOST: '127.0.0.1',
       PORT: String(app.port),
       ALLOWED_HOSTS: 'localhost,127.0.0.1,[::1]',
-      WEB_ROOT: join(app.scratch, 'resources/web'),
+      WEB_ROOT: join(app.root, 'web/current'),
       CONTROL_SOCKET: join(app.root, 'run/api.sock'),
       APP_SOCKET: join(app.root, 'run/app.sock'),
       SERVER_OWNER: 'tester',

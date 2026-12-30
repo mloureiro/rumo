@@ -325,6 +325,8 @@ With `WEB_ROOT` set, the API serves the browser client's build: GET and HEAD onl
 `no-cache`, non-asset misses fall back to `index.html`, traversal, NUL and backslash give 400, symlinks out of the
 root are not followed, byte ranges as today (api-108, api-109). Every answer, API or static, carries the header
 table from the contract (api-110, web-079). There is no separate front process.
+`WEB_ROOT` can be a link that is swapped while the API runs: it is resolved on each request, and a missing or refused
+asset answers `no-store` (api-172).
 
 The CSP for the browser client is the table's, with one widening:
 `connect-src 'self' https: http://localhost:* http://127.0.0.1:* http://[::1]:*`, because one browser client talks
