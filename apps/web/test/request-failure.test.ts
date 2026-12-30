@@ -5,6 +5,7 @@ import {
   createFailureSentence,
   failureKindOf,
   failureSentence,
+  messageFailureSentence,
   type FailureKind,
 } from '../src/components/request-failure.js';
 import { ApiError } from '../src/session/index.js';
@@ -140,5 +141,29 @@ describe('createFailureSentence', () => {
 
   it.each(SENTENCES)('[web-673] %s', (_name, cause, retried, sentence) => {
     expect(createFailureSentence('epic', LEAD, cause, retried)).toBe(sentence);
+  });
+});
+
+describe('messageFailureSentence', () => {
+  const UNKNOWN: readonly (readonly [string, unknown, string])[] = [
+    ['a lost connection', new TypeError('x'), 'The connection to the server was lost.'],
+    ['an unreadable answer', new UnreadableAnswerError(), "The server's answer could not be read."],
+    ['no answer', new NoAnswerError(), 'The server took too long to answer.'],
+    ['a 500', api(500), 'The server could not finish the request.'],
+  ];
+
+  it.each(UNKNOWN)('[web-693] %s says the message may have been sent', (_name, cause, reason) => {
+    expect(messageFailureSentence(cause, true)).toBe(
+      `${reason} The message may have been sent. Sending it again will not repeat it.`,
+    );
+    expect(messageFailureSentence(cause, false)).toBe(
+      `${reason} The message may have been sent. Check the conversation before sending it again.`,
+    );
+  });
+
+  it('[web-693] a refusal says nothing was changed', () => {
+    expect(messageFailureSentence(api(409), true)).toBe(
+      'Nothing was changed. The server refused it in its current state.',
+    );
   });
 });
