@@ -299,6 +299,65 @@ test.describe('Copy under a message', () => {
     expect(await message.boundingBox()).toEqual(resting);
   });
 
+  for (const [width, refused] of [
+    [1200, false],
+    [1440, false],
+    [1200, true],
+  ] as const) {
+    test(`[web-654] keeps no empty line for the hidden button and moves nothing at ${width} px, copy ${refused ? 'refused' : 'done'} @desktop`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.addInitScript((refuses) => {
+        Object.defineProperty(navigator, 'clipboard', {
+          value: { writeText: () => (refuses ? Promise.reject(new Error()) : Promise.resolve()) },
+        });
+      }, refused);
+      const world = new PhoneWorld();
+      await world.seed({ id: 'said', title: 'Said', status: 'needs-me' });
+      await world.seedNotes('said', [
+        { id: 'n1', author: 'agent', body: paragraphs(3) },
+        { id: 'n2', author: 'user', body: paragraphs(3) },
+        { id: 'n3', author: 'agent', body: 'Short' },
+      ]);
+      await serve(page.context(), world);
+      await page.goto('/tasks/said');
+      await unlock(page);
+      const messages = page.locator('.rumo-task-message');
+      await expect(messages).toHaveCount(3);
+
+      for (const message of await messages.all()) {
+        const bubble = message.locator('.rumo-task-bubble');
+        const button = message.getByRole('button', { name: /^Copy/ });
+        const boxes = async () => [
+          await message.boundingBox(),
+          await bubble.boundingBox(),
+          (await button.boundingBox())?.x,
+        ];
+        await button.scrollIntoViewIfNeeded();
+        await page.mouse.move(0, 0);
+        const [whole, body, action] = [
+          await message.boundingBox(),
+          await bubble.boundingBox(),
+          await button.boundingBox(),
+        ];
+        expect(Math.abs(whole!.y + whole!.height - (body!.y + body!.height))).toBeLessThanOrEqual(
+          1,
+        );
+        expect(action!.x >= body!.x + body!.width || action!.x + action!.width <= body!.x).toBe(
+          true,
+        );
+
+        const resting = await boxes();
+        await button.click();
+        await expect(
+          refused ? message.getByRole('alert') : message.locator('[data-state="copied"]'),
+        ).toBeVisible();
+        expect(await boxes()).toEqual(resting);
+      }
+    });
+  }
+
   test('[web-654] shows on hover and on keyboard focus of a reply in Runs @desktop', async ({
     page,
   }) => {
