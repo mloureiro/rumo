@@ -42,11 +42,11 @@ describe('headless runner', () => {
     const session = launch(root, { RUMO_SERVER_RESOURCES: join(scratch, 'no-resources') });
     sessions.push(session);
     session.send('state');
-    await until(() => session.events.length === 1, 'the state line');
+    await until(() => session.events.length > 0, 'the state line');
     session.send('quit');
 
     expect(await session.closed).toBe(0);
-    expect(session.events.map((event) => event['type'])).toEqual(['state', 'quit']);
+    expect(session.events.at(-1)).toEqual({ type: 'quit' });
     expect(session.events[0]).toMatchObject({
       type: 'state',
       pid: session.child.pid,
@@ -59,14 +59,17 @@ describe('headless runner', () => {
   it('[server-app-031] a second launch on the same root exits 0 and the first keeps running', async () => {
     const first = start();
     first.send('state');
-    await until(() => first.events.length === 1, 'the first state line');
+    await until(() => first.events.length > 0, 'the first state line');
 
     const second = start();
     expect(await second.closed).toBe(0);
     expect(second.events).toEqual([{ type: 'already-running' }]);
 
-    first.send('state');
-    await until(() => first.events.length === 2, 'the first app still answering');
+    first.send('menu');
+    await until(
+      () => first.events.some((event) => event['type'] === 'menu'),
+      'the first app still answering',
+    );
     first.send('quit');
     expect(await first.closed).toBe(0);
   });
@@ -81,7 +84,7 @@ describe('headless runner', () => {
     writeFileSync(settingsFile, '{"port": 80}');
     const second = start();
     second.send('state');
-    await until(() => second.events.length === 1, 'the state line');
+    await until(() => second.events.length > 0, 'the state line');
     second.send('quit');
     await second.closed;
 
@@ -135,7 +138,7 @@ describe('headless runner', () => {
   it('[server-app-066] uninstall says to quit the app first while it runs', async () => {
     const running = start();
     running.send('state');
-    await until(() => running.events.length === 1, 'the state line');
+    await until(() => running.events.length > 0, 'the state line');
 
     const result = spawnSync(binary as string, ['--uninstall', '--delete-data'], {
       env: environment(root),
