@@ -6,6 +6,7 @@ import type { ScopedDatabase } from '../database/index.js';
 import { setWaitsFor } from '../dependencies/set-waits-for.js';
 import { edgePosition } from './positions.js';
 import { getTask, lockTask } from './queries.js';
+import { repeatOf } from './repeat.js';
 import { recordServerEvent } from './server-events.js';
 import type { NewTask, NewTaskExtras, RunProof, TaskRow } from './types.js';
 
@@ -130,10 +131,7 @@ export const createTask = async (
       );
     return { task: row, created: true };
   }
-  const [existing] =
-    draft.dedupeKey === undefined
-      ? []
-      : await tx.select().from(task).where(eq(task.dedupeKey, draft.dedupeKey));
+  const existing = await repeatOf(tx, draft, extras);
   if (!existing) throw new ApiError('conflict', 'that task id is already taken');
   return { task: existing, created: false };
 };

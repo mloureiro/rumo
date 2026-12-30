@@ -31,7 +31,7 @@ import {
 } from '@rumo/contract';
 import { bindings, seal } from '@rumo/sealing';
 
-import { json } from './fake-board.js';
+import { fated, json, type AnswerFate } from './fake-board.js';
 import { BoardWorld, OWNER_KEYS, hours, isoAt, minutes, type SeedTask } from './board-world.js';
 
 export const PROJECT_HOME = '11111111-1111-4111-8111-111111111111';
@@ -133,6 +133,8 @@ export class TaskWorld extends BoardWorld {
   catalogs: { name: string; catalog: string | null; sealedFor?: string }[] = [];
   holdCatalogs: Promise<void> | null = null;
   failCommand: string | null = null;
+  readonly answerFates = new Map<string, AnswerFate>();
+  private readonly forkTitles = new Map<string, string>();
   holdWrites: Promise<void> | null = null;
   holdReads: Promise<void> | null = null;
   failReads = false;
@@ -407,7 +409,11 @@ export class TaskWorld extends BoardWorld {
       const task = this.tasks.find((candidate) => candidate.id === body?.id);
       if (path === forkClientTaskRoute.path) {
         const parent = this.tasks.find((candidate) => candidate.id === body?.parentId);
-        return json(200, taskOnly({ ...(parent ?? this.tasks[0]!), id: String(body?.id) }));
+        const forkId = String(body?.id);
+        const title = this.forkTitles.get(forkId) ?? String(body?.title);
+        this.forkTitles.set(forkId, title);
+        const fork = { ...(parent ?? this.tasks[0]!), id: forkId, title };
+        return fated(this.answerFates, path, json(200, taskOnly(fork)));
       }
       if (task === undefined)
         return json(404, { error: { code: 'not-found', message: 'no task' } });

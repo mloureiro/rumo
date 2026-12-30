@@ -2,6 +2,7 @@ import {
   createClientTaskRoute,
   listClientSchedulesRoute,
   sharedClientAgentsRoute,
+  type UiTask,
   type UiTaskCreate,
 } from '@rumo/contract';
 import { bindings, type Keys } from '@rumo/sealing';
@@ -9,10 +10,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useRef } from 'react';
 
 import { INLINE_ERROR } from '../app/query-client.js';
-import { callRoute } from '../auth/api.js';
+import { callRoute, CREATE_TIMEOUT_MS } from '../auth/api.js';
 import { useKeys } from '../keys/index.js';
 import { featuresOf, useServers } from '../servers/index.js';
 import { ServerUnavailable, type ServerClient } from '../transport/client.js';
+import { withDeadline } from '../transport/deadline.js';
 import { fetchProjectEntries } from '../projects/fetch-projects.js';
 import { DEPENDENCIES_FEATURE, FOLLOW_UP_FEATURE, boardKey } from '../tasks/task-list.js';
 import { attempt } from '../tasks/card-model.js';
@@ -39,7 +41,7 @@ export interface NewTaskOptions {
   readonly directoriesEnabled: boolean;
   readonly dependenciesEnabled: boolean;
   readonly followUpStartEnabled: boolean;
-  readonly create: (request: UiTaskCreate) => Promise<void>;
+  readonly create: (request: UiTaskCreate) => Promise<UiTask | null>;
   readonly creating: boolean;
   readonly serverId: string;
   readonly keys: Keys;
@@ -115,13 +117,17 @@ export function useNewTaskOptions(): NewTaskOptions | null {
   });
 
   const mutation = useMutation({
-    mutationFn: async (request: UiTaskCreate): Promise<void> => {
+    mutationFn: async (request: UiTaskCreate): Promise<UiTask | null> => {
       const client = clientRef.current;
       if (client === null) throw new ServerUnavailable();
-      await callRoute(client, createClientTaskRoute, request);
+      const { task } = await withDeadline(CREATE_TIMEOUT_MS, undefined, (signal) =>
+        callRoute(client, createClientTaskRoute, request, { signal }),
+      );
+      return task;
     },
     meta: INLINE_ERROR,
-    onSettled: () => queryClient.invalidateQueries({ queryKey: boardKey(scope, keyId) }),
+    // A try whose answer was lost may still have made the task. Success reloads from the client.
+    onError: () => void queryClient.invalidateQueries({ queryKey: boardKey(scope, keyId) }),
   });
 
   if (serverId === null || keys === null) return null;

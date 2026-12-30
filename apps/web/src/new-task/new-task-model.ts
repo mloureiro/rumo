@@ -178,6 +178,22 @@ const localTime = (text: string): string | null => {
   return Number.isNaN(time.getTime()) ? null : time.toISOString();
 };
 
+const LATER_HOUR = 8;
+
+export function defaultLaterStart(now: number): string {
+  const start = new Date(now);
+  start.setDate(start.getDate() + 1);
+  const two = (value: number): string => String(value).padStart(2, '0');
+  const day = `${start.getFullYear()}-${two(start.getMonth() + 1)}-${two(start.getDate())}`;
+  return `${day}T${two(LATER_HOUR)}:00`;
+}
+
+export function withWhen(form: NewTaskForm, when: WhenKind, now: number): Partial<NewTaskForm> {
+  const offered = defaultLaterStart(now);
+  if (when === 'later') return { when, startAt: form.startAt === '' ? offered : form.startAt };
+  return { when, startAt: form.startAt === offered ? '' : form.startAt };
+}
+
 export interface FormProblems {
   readonly lane?: string;
   readonly agent?: string;

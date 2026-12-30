@@ -261,7 +261,11 @@ export const createTaskActionHandlers =
         }),
 
       'client.tasks.fork': ({ input, principal, request }) =>
-        write(principal.owner, async (tx) => uiOne(tx, request, await forkTask(tx, input))),
+        write(principal.owner, async (tx, _touched, unchanged) => {
+          const { task, created } = await forkTask(tx, input);
+          if (!created) unchanged();
+          return uiOne(tx, request, task);
+        }),
 
       'client.tasks.answer': ({ input, principal, request }) =>
         write(principal.owner, async (tx) =>

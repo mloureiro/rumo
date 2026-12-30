@@ -26,10 +26,16 @@ export const taskWriter =
   ({ database, events }: ServerServices) =>
   async <T>(
     owner: string,
-    work: (tx: ScopedDatabase, touched: Set<string>) => Promise<T>,
+    work: (tx: ScopedDatabase, touched: Set<string>, unchanged: () => void) => Promise<T>,
   ): Promise<T> => {
     const touched = new Set<string>();
-    const result = await database.withOwner(owner, (tx) => work(tx, touched));
+    let changed = true;
+    const result = await database.withOwner(owner, (tx) =>
+      work(tx, touched, () => {
+        changed = false;
+      }),
+    );
+    if (!changed) return result;
     const own = projectIdOf(result);
     await announceTaskChange(events, owner, own);
     for (const projectId of touched)

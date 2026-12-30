@@ -556,6 +556,10 @@ button.rumo-col-head {
   background: var(--rumo-status-needs-me-subtle);
 }
 
+.rumo-col-body > .rumo-col-merged.rumo-col-merged[data-variant][data-disabled] {
+  border: 1px dashed var(--rumo-border-strong);
+}
+
 .rumo-col-merged .mantine-Button-label {
   height: auto;
   white-space: normal;

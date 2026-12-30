@@ -1,7 +1,14 @@
 import { TextInput } from '@mantine/core';
 import { useId, type ReactNode } from 'react';
 
-import { WHEN_KINDS, WHEN_LABELS, type NewTaskForm, type WhenKind } from './new-task-model.js';
+import { useNow } from '../time/clock.js';
+import {
+  WHEN_KINDS,
+  WHEN_LABELS,
+  withWhen,
+  type NewTaskForm,
+  type WhenKind,
+} from './new-task-model.js';
 import { Segments, type Segment } from './Segments.js';
 
 const WHEN_SEGMENTS: readonly Segment<WhenKind>[] = WHEN_KINDS.map((kind) => ({
@@ -17,6 +24,7 @@ export function WhenRow(props: {
 }): ReactNode {
   const { form, problem, reasonId, onChange } = props;
   const startId = useId();
+  const now = useNow();
   return (
     <div className="rumo-when">
       <span className="rumo-overline" aria-hidden="true">
@@ -26,7 +34,7 @@ export function WhenRow(props: {
         label="When"
         value={form.when}
         options={WHEN_SEGMENTS}
-        onChange={(when) => onChange({ when })}
+        onChange={(when) => onChange(withWhen(form, when, now))}
       />
       {form.when === 'later' ? (
         <div className="rumo-when-start">
