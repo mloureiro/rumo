@@ -349,6 +349,8 @@ machine to its owner in `machines/list` with `withStoppedWorkers` (api-179). No 
 
 With `APP_SOCKET` and `SERVER_OWNER` set, which the server app does for the API it starts, the API offers the feature `server-update` and serves the `update/*` client routes to that user only. Each route sends one command to the app over the socket, waits at most 5 s and answers the app's state; no request names a version or an address, and the app decides what is installed. No answer is a 503. A refusal is a 409 whose code says why, except `busy` and `stopping`, which are 503. A hosted API has neither variable.
 
+The app can also update by itself, a switch that is off until the owner turns it on. After a check it applies a newer browser client, which stops nothing, and queues a newer server app only for when no task runs. It decides on the Keychain and the disk as measured at that moment, and again right before the stop; a job it made that can no longer run is removed, not failed. It does not try by itself a version that went back, one the owner cancelled, one that already reached the stop, or one whose Keychain helper is newer than the installed one. The switch is in the updater's preferences, because an older app refuses a key of `settings.json` it does not know.
+
 ### Events
 
 - Driver `memory`: an in-process emitter. Driver `postgres`: `LISTEN/NOTIFY` on one channel per owner, for
