@@ -233,10 +233,18 @@ describe.each(TARGETS)('projects, directories, keys and settings on $name', (tar
         expect(refused.code).toBe('23505');
       });
 
+      it('[api-166] the same project id twice answers {} both times and keeps the first name', async () => {
+        const id = await makeProject(alice, { position: 6 });
+        const named = async () =>
+          (await read(alice, 'projects/list')).body.projects.filter((entry) => entry.id === id);
+        const before = await named();
+        const again = await call(alice, 'projects/create', { id, name: envelope(43), icon: null });
+        expect([again.status, again.body]).toEqual([200, {}]);
+        expect(await named()).toEqual(before);
+      });
+
       it('[api-102] a user creates, renames, re-icons, reorders, archives and deletes a project', async () => {
         const id = await makeProject(alice, { position: 7 });
-        const dup = await call(alice, 'projects/create', { id, name: envelope(), icon: null });
-        expect(dup.body.error.code).toBe('conflict');
         const update = await call(alice, 'projects/update', {
           id,
           name: envelope(41),

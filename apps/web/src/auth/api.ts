@@ -12,6 +12,7 @@ export class UnreadableAnswerError extends Error {
 }
 
 export const READ_TIMEOUT_MS = 20_000;
+export const CREATE_TIMEOUT_MS = 20_000;
 
 export interface RequestOptions {
   readonly signal?: AbortSignal;

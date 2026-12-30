@@ -32,5 +32,5 @@ export const taskUserActions: UserActions = {
   rerun: async (tx, actor, input) => wireOne(tx, await rerunTask(tx, input.id, actingAs(actor))),
   'set-closed': async (tx, actor, input) =>
     wireOne(tx, await setTaskClosed(tx, input.id, input.closed, actingAs(actor))),
-  fork: async (tx, _actor, input) => wireOne(tx, await forkTask(tx, input)),
+  fork: async (tx, _actor, input) => wireOne(tx, (await forkTask(tx, input)).task),
 };

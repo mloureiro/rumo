@@ -10,6 +10,7 @@ import {
   Notice,
   SilentReason,
   failureSentence,
+  useCreateId,
   useFailure,
   useSilentReason,
 } from '../../components/index.js';
@@ -21,7 +22,6 @@ import {
   FOLDER_NOT_ADDED,
   MoveDirectoryConfirm,
   RUNNING_IN_FOLDER,
-  newProjectId,
   useMoveDirectory,
   type ProjectsData,
 } from '../../projects/index.js';
@@ -99,6 +99,7 @@ function ProjectFormBody(props: {
   const [busy, setBusy] = useState(false);
   const silent = useSilentReason('Add project');
   const silentId = useId();
+  const created = useCreateId('project', 'The project could not be set up.');
 
   if (!declared.failed && !declared.settled) return null;
 
@@ -165,9 +166,14 @@ function ProjectFormBody(props: {
         const fresh = projects.projects?.find(
           (project) => project.isDefault && !project.archived && project.name === null,
         );
-        id = fresh?.id ?? newProjectId();
+        id = fresh?.id ?? created.id;
         if (fresh === undefined) {
-          await projects.actions.create({ id, name: name.trim(), icon: null });
+          try {
+            await projects.actions.create({ id, name: name.trim(), icon: null });
+          } catch (cause) {
+            report(created.failureOf(cause));
+            return;
+          }
         } else {
           await projects.actions.rename(id, name.trim());
         }

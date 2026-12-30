@@ -240,9 +240,9 @@ export function ServerRow(props: {
         <Text size="xs" c="dimmed" ff="var(--rumo-font-mono)" truncate title={server.url}>
           {shownAddress(server.url)}
         </Text>
-        {signIn === null ? null : (
-          <Text size="xs" c="dimmed">
-            {signIn}
+        {signIn === null && !connecting ? null : (
+          <Text size="xs" c="dimmed" aria-hidden={signIn === null || undefined}>
+            {signIn ?? '\u00a0'}
           </Text>
         )}
         {answeredAt === null ? null : (

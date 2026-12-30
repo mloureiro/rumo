@@ -383,10 +383,10 @@ test.describe('what a drag shows', () => {
       .getByRole('navigation', { name: 'Main' })
       .getByRole('link', { name: 'List' })
       .click();
-    const handle = page.getByRole('button', { name: `Move ${titles[0]!}` });
-    await page.getByRole('heading', { name: 'List', level: 1 }).waitFor({ state: 'attached' });
+    const list = page.locator('.rumo-list');
+    const handle = list.getByRole('button', { name: `Move ${titles[0]!}` });
     await handle.waitFor();
-    const running = page.getByRole('region', { name: /^Running/ });
+    const running = list.getByRole('region', { name: /^Running/ });
     await running.evaluate((section) => section.scrollIntoView({ block: 'center' }));
     const from = await centreOf(handle);
     const outside = await centreOf(running);
@@ -412,8 +412,9 @@ test.describe('what a drag shows', () => {
       .getByRole('navigation', { name: 'Main' })
       .getByRole('link', { name: 'List' })
       .click();
-    const handle = page.getByRole('button', { name: `Move ${titles[8]!}` });
-    const target = page.getByRole('listitem').filter({ hasText: titles[6]! });
+    const list = page.locator('.rumo-list');
+    const handle = list.getByRole('button', { name: `Move ${titles[8]!}` });
+    const target = list.getByRole('listitem').filter({ hasText: titles[6]! });
     await target.evaluate((row) => row.scrollIntoView({ block: 'center' }));
     const to = await centreOf(target);
 
