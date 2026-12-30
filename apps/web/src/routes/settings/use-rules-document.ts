@@ -90,7 +90,7 @@ export function useRulesEditor<Rule>(
   });
   const [saving, setSaving] = useState(false);
   const [conflict, setConflict] = useState(false);
-  const { failure, report, note, clear } = useFailure();
+  const { failure, report, clear } = useFailure();
   const serialized = codec.serialize(rules);
   const dirty = serialized !== codec.serialize(saved);
 
@@ -112,7 +112,7 @@ export function useRulesEditor<Rule>(
     } catch (cause) {
       if (isVersionConflict(cause)) {
         setConflict(true);
-        note(CONFLICT_TEXT);
+        report(CONFLICT_TEXT);
       } else report(`The ${noun} could not be saved.`);
     } finally {
       setSaving(false);

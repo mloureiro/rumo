@@ -1,4 +1,4 @@
-import { Button, Group, Modal, Stack, Text, TextInput } from '@mantine/core';
+import { Button, Modal, Text, TextInput } from '@mantine/core';
 import {
   useEffect,
   useRef,
@@ -8,12 +8,13 @@ import {
   type ReactNode,
 } from 'react';
 
+import { DialogBody, DialogFoot, useDialogFrame } from '../components/DialogFrame.js';
 import { PlugsConnected, Plus, WarningCircle } from '../components/icons.js';
-import { usePhone } from '../components/layout-tier.js';
 import { BLANK_NAME_MESSAGE, addressProblemMessage, useServers } from '../servers/index.js';
 import './servers-dialog.css';
 import { testAddress } from './test-address.js';
 
+const WIDTH = 480;
 const ICON = 'var(--rumo-icon-md)';
 
 type Notice =
@@ -47,7 +48,7 @@ export function AddServerDialog(props: {
   const addressField = useRef<HTMLInputElement>(null);
   const generation = useRef(0);
   const backdropPress = useRef(false);
-  const phone = usePhone();
+  const frame = useDialogFrame(WIDTH);
 
   useEffect(() => {
     if (!opened) return;
@@ -137,14 +138,14 @@ export function AddServerDialog(props: {
       opened={opened}
       onClose={close}
       title="Add server"
-      fullScreen={phone}
+      {...frame}
       className="rumo-servers-form"
       closeOnClickOutside={false}
       overlayProps={{ onMouseDown: pressedBackdrop, onClick: releasedBackdrop }}
       trapFocus
     >
-      <form onSubmit={submit} noValidate>
-        <Stack>
+      <form className="rumo-dialog-form" onSubmit={submit} noValidate>
+        <DialogBody>
           <TextInput
             ref={nameField}
             label="Name"
@@ -175,28 +176,28 @@ export function AddServerDialog(props: {
               {notice.text}
             </Text>
           ) : null}
-          <Group justify="flex-end">
-            <Button variant="subtle" color="var(--rumo-text)" onClick={close}>
-              Cancel
-            </Button>
-            <Button
-              variant="default"
-              onClick={test}
-              disabled={testing}
-              aria-label="Test"
-              leftSection={<PlugsConnected size={ICON} weight="bold" aria-hidden="true" />}
-            >
-              {testing ? 'Testing…' : 'Test'}
-            </Button>
-            <Button
-              type="submit"
-              loading={adding}
-              leftSection={<Plus size={ICON} weight="bold" aria-hidden="true" />}
-            >
-              Add server
-            </Button>
-          </Group>
-        </Stack>
+        </DialogBody>
+        <DialogFoot>
+          <Button variant="subtle" color="var(--rumo-text)" onClick={close}>
+            Cancel
+          </Button>
+          <Button
+            variant="default"
+            onClick={test}
+            disabled={testing}
+            aria-label="Test"
+            leftSection={<PlugsConnected size={ICON} weight="bold" aria-hidden="true" />}
+          >
+            {testing ? 'Testing…' : 'Test'}
+          </Button>
+          <Button
+            type="submit"
+            loading={adding}
+            leftSection={<Plus size={ICON} weight="bold" aria-hidden="true" />}
+          >
+            Add server
+          </Button>
+        </DialogFoot>
       </form>
     </Modal>
   );
