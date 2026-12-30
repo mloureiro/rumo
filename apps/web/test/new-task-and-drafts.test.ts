@@ -17,7 +17,7 @@ import { CREATE_TIMEOUT_MS } from '../src/auth/api.js';
 import type { RumoBridge } from '../src/bridge/types.js';
 import { MORE_OPTIONS_DEFAULTS } from '../src/new-task/new-task-model.js';
 import { draftStore, textHash } from '../src/storage/index.js';
-import { OWNER_KEYS, frozenClock, hours, isoAt, minutes } from './board-world.js';
+import { FROZEN_NOW, OWNER_KEYS, frozenClock, hours, isoAt, minutes } from './board-world.js';
 import { json } from './fake-board.js';
 import { lockBehindDialogs, toastOf } from './page-helpers.js';
 import { renderApp } from './render.js';
@@ -477,11 +477,33 @@ describe('new task form', () => {
     expect((await submitted()).when).toBe('now');
   });
 
+  it('[web-668] Later starts at 8:00 tomorrow, ready to create, and leaves no start behind', async () => {
+    const { user } = render();
+    const dialog = await openForm(user);
+    await user.type(promptOf(dialog), 'go');
+    await chooseWhen(user, dialog, 'Later');
+
+    const tomorrow = new Date(FROZEN_NOW);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    tomorrow.setHours(8, 0, 0, 0);
+    const start = within(dialog).getByLabelText<HTMLInputElement>('Start at');
+    expect(new Date(start.value).getTime()).toBe(tomorrow.getTime());
+    expect(start).not.toBeInvalid();
+    expect(createButton(dialog)).toBeEnabled();
+
+    await chooseWhen(user, dialog, 'Repeating');
+    expect(within(dialog).getByLabelText('First run (optional)')).toHaveValue('');
+    await chooseWhen(user, dialog, 'Later');
+    await user.click(createButton(dialog));
+    expect((await submitted()).when).toEqual({ at: tomorrow.toISOString() });
+  });
+
   it('[web-062] When Later needs a start time and sends it', async () => {
     const { user } = render();
     const dialog = await openForm(user);
     await user.type(promptOf(dialog), 'go');
     await chooseWhen(user, dialog, 'Later');
+    fireEvent.change(within(dialog).getByLabelText('Start at'), { target: { value: '' } });
     expect(createButton(dialog)).toBeDisabled();
 
     fireEvent.change(within(dialog).getByLabelText('Start at'), {
