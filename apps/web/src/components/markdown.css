@@ -1,12 +1,314 @@
-.markdown :is(code, pre) {
-  font-family: var(--rumo-font-mono);
+.markdown {
+  overflow-wrap: anywhere;
+  line-height: var(--rumo-text-body-line);
 }
 
-.markdown pre {
-  max-width: 100%;
-  padding: var(--rumo-space-2) var(--rumo-space-3);
-  overflow-x: auto;
+.markdown :where(p, ul, ol, blockquote, hr, .markdown-code, .markdown-table) {
+  margin: 0 0 var(--rumo-space-3);
+}
+
+.markdown :is(h1, h2, h3, h4, h5, h6) {
+  margin: var(--rumo-space-3) 0 var(--rumo-space-1);
+  font-size: 1em;
+  font-weight: 600;
+  line-height: var(--rumo-text-body-line);
+  color: var(--rumo-text-strong);
+}
+
+.markdown :is(h1, h2) {
+  margin: var(--rumo-space-4) 0 var(--rumo-space-2);
+  line-height: var(--rumo-text-heading-line);
+  text-wrap: balance;
+}
+
+.markdown h1 {
+  font-size: var(--rumo-text-heading);
+}
+
+.markdown h2 {
+  font-size: var(--rumo-text-body);
+}
+
+.markdown :is(h4, h5, h6) {
+  color: var(--rumo-text-muted);
+}
+
+.markdown :is(h1, h2, h3, h4, h5, h6) + :is(h1, h2, h3, h4, h5, h6) {
+  margin-top: var(--rumo-space-2);
+}
+
+.markdown strong {
+  font-weight: 600;
+}
+
+.markdown del {
+  color: var(--rumo-text-muted);
+  text-decoration: line-through;
+}
+
+.markdown a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.markdown :is(ul, ol) {
+  padding-inline-start: var(--rumo-space-6);
+}
+
+.markdown li::marker {
+  color: var(--rumo-text-muted);
+}
+
+.markdown li + li {
+  margin-top: var(--rumo-space-1);
+}
+
+.markdown li > p {
+  margin: 0;
+}
+
+.markdown li > p:not(:last-child) {
+  margin-bottom: var(--rumo-space-1);
+}
+
+.markdown li > :is(ul, ol) {
+  margin: var(--rumo-space-1) 0 0;
+}
+
+.markdown .task-list-item {
+  list-style: none;
+}
+
+.markdown .contains-task-list:not(:has(> :not(.task-list-item))) {
+  padding-inline-start: 0;
+}
+
+.markdown .task-list-item > :is(ul, ol) {
+  padding-inline-start: var(--rumo-space-6);
+}
+
+.markdown-task-done,
+.markdown-task-open {
+  margin-inline-end: var(--rumo-space-2);
+  vertical-align: text-bottom;
+}
+
+.markdown-task-done {
+  color: var(--rumo-text);
+}
+
+.markdown-task-open {
+  color: var(--rumo-text-muted);
+}
+
+.markdown blockquote {
+  margin-inline: 0;
+  padding-inline-start: var(--rumo-space-3);
+  border-inline-start: 2px solid var(--rumo-border-strong);
+  color: var(--rumo-text-muted);
+}
+
+.markdown :not(pre) > code {
+  padding: 1px var(--rumo-space-1);
   border-radius: var(--rumo-radius-sm);
-  background: var(--rumo-surface-sunken);
-  font-size: var(--rumo-text-small);
+  background: var(--markdown-code-surface, var(--rumo-surface-sunken));
+  font-family: var(--rumo-font-mono);
+  font-size: 0.92em;
+  color: var(--rumo-text-strong);
+}
+
+.markdown hr {
+  height: 0;
+  margin-block: var(--rumo-space-4);
+  border: 0;
+  border-top: 1px solid var(--rumo-border-subtle);
+}
+
+.markdown-code {
+  max-width: 100%;
+  border: 1px solid var(--rumo-border-subtle);
+  border-radius: var(--rumo-radius-md);
+  background: var(--markdown-code-surface, var(--rumo-surface-sunken));
+}
+
+.markdown-code-head {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-inline: var(--rumo-space-3) var(--rumo-space-1);
+}
+
+.markdown-code-head[data-language]::before {
+  content: attr(data-language);
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--rumo-font-mono);
+  font-size: var(--rumo-text-caption);
+  color: var(--rumo-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  order: -2;
+}
+
+.markdown-code-head .rumo-copy-refused {
+  order: -1;
+  min-width: 0;
+  margin-inline-end: var(--rumo-space-1);
+  text-align: end;
+}
+
+.markdown-code pre {
+  margin: 0;
+  padding: 0 var(--rumo-space-3) var(--rumo-space-3);
+  overflow-x: auto;
+  font-family: var(--rumo-font-mono);
+  font-size: var(--rumo-text-dense);
+  line-height: var(--rumo-text-dense-line);
+  color: var(--rumo-text-strong);
+  white-space: pre;
+  tab-size: 2;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+.markdown-code pre:focus-visible {
+  border-radius: 0 0 var(--rumo-radius-md) var(--rumo-radius-md);
+  outline-offset: calc(var(--rumo-focus-ring-width) * -1);
+}
+
+.markdown-code pre code {
+  display: block;
+  min-height: 1lh;
+  font: inherit;
+}
+
+.markdown-code
+  .hljs
+  :is(
+    .hljs-keyword,
+    .hljs-built_in,
+    .hljs-type,
+    .hljs-literal,
+    .hljs-selector-tag,
+    .hljs-selector-class,
+    .hljs-selector-id,
+    .hljs-name,
+    .hljs-tag,
+    .hljs-attr,
+    .hljs-attribute,
+    .hljs-symbol,
+    .hljs-meta
+  ) {
+  color: var(--rumo-accent-text);
+}
+
+.markdown-code .hljs :is(.hljs-string, .hljs-number, .hljs-regexp, .hljs-link) {
+  color: var(--rumo-text);
+}
+
+.markdown-code .hljs :is(.hljs-comment, .hljs-quote, .hljs-doctag) {
+  color: var(--rumo-text-muted);
+  font-style: italic;
+}
+
+.markdown-code .hljs :is(.hljs-title, .hljs-section) {
+  color: var(--rumo-text-strong);
+  font-weight: 600;
+}
+
+.markdown-code .hljs .hljs-addition {
+  background: var(--rumo-success-subtle);
+  color: var(--rumo-success);
+}
+
+.markdown-code .hljs .hljs-deletion {
+  background: var(--rumo-danger-subtle);
+  color: var(--rumo-danger);
+}
+
+.markdown-table {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+.markdown-table table {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.markdown-table :is(th, td) {
+  padding: var(--rumo-space-2) var(--rumo-space-3);
+  vertical-align: top;
+}
+
+.markdown-table th {
+  border-bottom: 1px solid var(--rumo-border-strong);
+  font-weight: 600;
+  color: var(--rumo-text-strong);
+}
+
+.markdown-table th:not([align]) {
+  text-align: start;
+}
+
+.markdown-table tbody tr:not(:last-child) > td {
+  border-bottom: 1px solid var(--rumo-border-subtle);
+}
+
+.markdown section[data-footnotes] {
+  margin-top: var(--rumo-space-4);
+  padding-top: var(--rumo-space-3);
+  border-top: 1px solid var(--rumo-border-subtle);
+  font-size: var(--rumo-text-caption);
+  color: var(--rumo-text-muted);
+}
+
+.markdown section[data-footnotes] > h2 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.rumo-list-bubble .markdown {
+  --markdown-code-surface: var(--rumo-surface-raised);
+}
+
+.rumo-task-prompt .markdown > :where(p) {
+  margin: 0 0 var(--rumo-space-3);
+}
+
+.rumo-task-prompt > .rumo-task-prompt-body[data-collapsed]:has(.markdown-table, .markdown-code) {
+  display: block;
+  max-height: calc(3 * var(--rumo-text-body-line) * 1em);
+}
+
+.rumo-task-prompt > .rumo-task-prompt-body[data-cut]:has(.markdown-table, .markdown-code) {
+  mask-image: linear-gradient(to bottom, #000 55%, transparent);
+}
+
+.rumo-task-polish-diff .markdown :where(p) {
+  margin: 0 0 var(--rumo-space-3);
+}
+
+.rumo-task-polish-diff .markdown del {
+  display: inline;
+  color: var(--rumo-text-muted);
+  white-space: normal;
+}
+
+.markdown > :first-child,
+.markdown > :first-child :first-child:not(:where(.markdown > :first-child :not(:first-child) *)) {
+  margin-top: 0;
+}
+
+.markdown > :last-child,
+.markdown > :last-child :last-child:not(:where(.markdown > :last-child :not(:last-child) *)) {
+  margin-bottom: 0;
 }
