@@ -4,6 +4,7 @@ import {
   getClientKeysRoute,
   importClientAccountRoute,
   parseBoardExportLine,
+  setClientRunDefaultsRoute,
   setupClientKeysRoute,
   type AccountTable,
   type BoardExportRecord,
@@ -179,6 +180,25 @@ export const storeExportedSetup = (client: ServerClient, exported: AccountExport
     throw cause instanceof AccountKeyTaken ? cause : new ImportNotStarted(cause);
   });
 
+const storeAccountDefaults = async (
+  client: ServerClient,
+  exported: AccountExport,
+): Promise<void> => {
+  const user = exported.records.find(
+    (record): record is Extract<BoardExportRecord, { table: 'user' }> => record.table === 'user',
+  );
+  if (user === undefined) return;
+  const { defaultModel, defaultEffort } = user.row;
+  const given = {
+    ...(defaultModel ? { model: defaultModel } : {}),
+    ...(defaultEffort ? { effort: defaultEffort } : {}),
+  };
+  if (Object.keys(given).length === 0) return;
+  await callRoute(client, setClientRunDefaultsRoute, given).catch((cause: unknown) => {
+    throw new ImportStopped(cause);
+  });
+};
+
 export const importExportedRows = async (
   client: ServerClient,
   exported: AccountExport,
@@ -237,5 +257,6 @@ export const importExportedRows = async (
       );
     }
   }
+  await storeAccountDefaults(client, exported);
   return { ...total, tables };
 };

@@ -39,6 +39,36 @@ describe('importExportedRows() answers', () => {
   });
 });
 
+describe('importExportedRows() account defaults', () => {
+  const user = (row: Record<string, unknown>) => ({ owner: 'owner', table: 'user', row });
+
+  it.each([
+    [{ defaultModel: 'opus', defaultEffort: 'high' }, [{ model: 'opus', effort: 'high' }]],
+    [{ defaultEffort: 'low' }, [{ effort: 'low' }]],
+    [{}, []],
+  ])(
+    '[web-748] a user line with %j sets the account defaults after the rows',
+    async (row, sent) => {
+      const posted: { path: string; body: unknown }[] = [];
+      const client: ServerClient = {
+        transport: undefined as never,
+        request: async (path, init) => {
+          posted.push({ path: String(path), body: JSON.parse(String(init?.body ?? 'null')) });
+          return path.includes('run-defaults')
+            ? json(200, {})
+            : json(200, { inserted: 1, existing: 0, invalid: 0, orphaned: 0 });
+        },
+      };
+
+      await importExportedRows(client, exportOf([user(row), accountRecord('project')]));
+
+      const sets = posted.filter((request) => request.path.includes('run-defaults'));
+      expect(sets.map((request) => request.body)).toEqual(sent);
+      expect(posted.slice(posted.length - sets.length)).toEqual(sets);
+    },
+  );
+});
+
 describe('importExportedRows() progress', () => {
   it('[web-075] reports each request before it is sent and leaves the totals as they were', async () => {
     const seen: ImportProgressReport[] = [];

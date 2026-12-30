@@ -115,6 +115,30 @@ describe('account tables', () => {
     expect(kept?.row).toHaveProperty('lastUsedAt', SEEN);
   });
 
+  const userRow = (row: Record<string, unknown>) =>
+    ({ owner: 'owner', table: 'user', row }) as unknown as BoardExportRecord;
+  const projectRow = (row: Record<string, unknown>) =>
+    ({ owner: 'owner', table: 'project', row }) as unknown as BoardExportRecord;
+
+  it.each([
+    ['the user line', userRow({ defaultModel: 'opus' })],
+    ['a project', projectRow({ defaultEffort: 'high' })],
+  ])(
+    '[web-749] refuses a file with a default on %s for a server without the feature',
+    (_line, record) => {
+      expect(unofferedFeatures(new Set(), [record], [])).toEqual(['run-defaults']);
+      expect(unofferedFeatures(new Set(), [record], ['run-defaults'])).toEqual([]);
+    },
+  );
+
+  it('[web-749] drops the null defaults of a file for a server without the feature', () => {
+    const [fitted] = withoutUnknownNullKeys(
+      [projectRow({ id: 'p', defaultModel: null, defaultEffort: null })],
+      [],
+    );
+    expect(fitted?.row).toEqual({ id: 'p' });
+  });
+
   it('[web-075] imports every account table but device, each once', () => {
     expect([...IMPORT_ORDER].sort()).toEqual(
       ACCOUNT_TABLES.filter((table) => table !== 'device').sort(),
