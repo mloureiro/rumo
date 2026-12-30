@@ -5,10 +5,11 @@ import { Check, Clock, LockSimple, Stop } from '../../components/icons.js';
 import { Markdown } from '../../components/index.js';
 import { parseTime } from '../../time/format.js';
 import { CollapsedText } from './CollapsedText.js';
+import { CopyMarkdown } from './CopyMarkdown.js';
 import { PolishCard, type PolishSupport } from './PolishCard.js';
 import { showQuestionCard } from './question-card.js';
 import { QUESTION_HINT } from './QuestionCards.js';
-import { alignNewest, isAtEnd, keepNewestAligned, scrollerOf } from './scroll-newest.js';
+import { alignNewest, alignStart, isAtEnd, keepAligned, scrollerOf } from './scroll-newest.js';
 import { ThreadEvent } from './ThreadEvent.js';
 import {
   UNREADABLE_PROMPT,
@@ -129,6 +130,7 @@ function NoteView(props: {
       aria-label={`${AUTHOR_LABELS[note.author]} note`}
       data-author={note.author}
       data-kind={note.kind}
+      data-open={open === null ? undefined : ''}
     >
       {open?.bare === true ? null : (
         <WhoLine
@@ -170,6 +172,14 @@ function NoteView(props: {
           )}
         </div>
       )}
+      {open === null && entry.body !== null && entry.body !== '' ? (
+        <div className="rumo-task-actions">
+          <CopyMarkdown
+            text={entry.body}
+            what={note.author === 'user' ? 'your note' : 'agent note'}
+          />
+        </div>
+      ) : null}
     </article>
   );
 }
@@ -192,7 +202,12 @@ function PromptEntry(props: {
           <span className="rumo-task-unreadable">{UNREADABLE_PROMPT}</span>
         </p>
       ) : (
-        <CollapsedText text={text} collapsible={collapsible} moreLabel={PROMPT_LINES_HINT} />
+        <CollapsedText
+          text={text}
+          collapsible={collapsible}
+          moreLabel={PROMPT_LINES_HINT}
+          actions={text === '' ? undefined : <CopyMarkdown text={text} what="prompt" />}
+        />
       )}
     </article>
   );
@@ -227,6 +242,7 @@ export function Thread(props: {
   const end = useRef<HTMLDivElement>(null);
   const seen = useRef(0);
   const atEnd = useRef(true);
+  const onQuestion = useRef(false);
   useEffect(() => {
     const remember = (event: Event): void => {
       const target = end.current;
@@ -244,7 +260,7 @@ export function Thread(props: {
     const box = target?.closest('.rumo-task-main')?.querySelector('[data-pinned-panel]');
     if (!shown || target === null || box === null || box === undefined) return undefined;
     const observer = new ResizeObserver(() => {
-      if (atEnd.current) alignNewest(target);
+      if (atEnd.current && !onQuestion.current) alignNewest(target);
     });
     observer.observe(box);
     return () => observer.disconnect();
@@ -262,8 +278,20 @@ export function Thread(props: {
     const before = seen.current;
     seen.current = entries.length;
     if (entries.length <= before || !atEnd.current) return undefined;
+    const question =
+      before === 0
+        ? (target.parentElement?.querySelector<HTMLElement>('.rumo-task-message[data-open]') ??
+          null)
+        : null;
+    if (question !== null) {
+      onQuestion.current = true;
+      alignStart(question);
+      return keepAligned(question, alignStart, () => {
+        onQuestion.current = false;
+      });
+    }
     alignNewest(target);
-    return before === 0 ? keepNewestAligned(target) : undefined;
+    return before === 0 ? keepAligned(target, alignNewest) : undefined;
   }, [shown, entries.length]);
   return (
     <Box component="section" aria-label="Thread">

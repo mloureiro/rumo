@@ -32,7 +32,7 @@ describe('notices in the conversation', () => {
       'a queued resume',
       'todo',
       { next: 'resume', machine: 'laptop' },
-      "The next run resumes the agent's session on laptop.",
+      'At the top of Todo: it resumes its session when a machine is free.',
     ],
   ] as const)('[web-517] says so for %s', async (_name, status, overrides, sentence) => {
     const thread = await open(await seed(overrides, status));

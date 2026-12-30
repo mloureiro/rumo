@@ -26,7 +26,7 @@ export interface ToolItem {
   readonly type: 'tool';
   readonly seq: number;
   readonly name: string;
-  readonly description: string | null;
+  readonly agent: string | null;
   readonly input: unknown;
   readonly result: {
     readonly seq: number;
@@ -144,7 +144,7 @@ export function buildItems(events: readonly DecodedEvent[]): TranscriptItem[] {
         type: 'tool',
         seq: event.seq,
         name,
-        description: text(record(input).description),
+        agent: text(record(input).subagent_type),
         input,
         result:
           result === undefined

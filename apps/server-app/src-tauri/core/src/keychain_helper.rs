@@ -1,3 +1,4 @@
+use std::fmt;
 use std::fs::{self, DirBuilder, File, OpenOptions};
 use std::io::{self, Read, Write};
 use std::os::fd::AsRawFd;
@@ -10,7 +11,10 @@ use std::time::{Duration, Instant};
 
 use sha2::{Digest, Sha256};
 
-use crate::credentials::{ACCOUNTS, CredentialError, CredentialStore, FileStore, KeychainStore};
+use crate::credentials::{
+    ACCOUNTS, CredentialError, CredentialStore, FileStore, KeychainStore, WORKER_DATA_KEY,
+    WORKER_TOKEN, is_refusal_status,
+};
 use crate::keychain_protocol::{
     EXIT_ABSENT, EXIT_OK, EXIT_WOULD_ASK, SERVICE, VERSION, frame, refuse_the_real_service,
 };
@@ -24,7 +28,7 @@ pub const BUNDLED_HELPER: &str = "keychain/rumo-keychain";
 const RECORD_FILE: &str = "rumo-keychain.sha256";
 const MOVED_MARKER: &str = "keychain-moved";
 const LOCK_FILE: &str = "keychain.lock";
-const WAITING: &str = "macOS is waiting for an answer about the Keychain";
+pub const WAITING: &str = "macOS is waiting for an answer about the Keychain";
 const STOPPED: &str = "stopped because the app is quitting";
 
 // macOS keeps a permission dialog up until someone answers, which can be the next morning.
@@ -155,11 +159,16 @@ struct Answer {
 
 impl Answer {
     fn refusal(&self) -> CredentialError {
-        failure(if self.err.is_empty() {
+        let error = failure(if self.err.is_empty() {
             format!("it ended with code {}", self.code)
         } else {
             self.err.clone()
-        })
+        });
+        let status = self.err.strip_prefix("Keychain status ");
+        match status.and_then(|status| status.parse().ok()) {
+            Some(status) if is_refusal_status(status) => error.as_refused(),
+            _ => error,
+        }
     }
 }
 
@@ -302,18 +311,21 @@ impl Helper {
                 break status;
             }
             let stop = if self.quitting.out_of_time() {
-                Some(STOPPED)
+                Some(failure(STOPPED))
             } else if started.elapsed() >= limit {
                 Some(
-                    "macOS got no answer about access to the Keychain; quit and reopen Rumo Server",
+                    failure(
+                        "macOS got no answer about access to the Keychain; quit and reopen Rumo Server",
+                    )
+                    .as_refused(),
                 )
             } else {
                 None
             };
-            if let Some(reason) = stop {
+            if let Some(error) = stop {
                 let _ = child.kill();
                 let _ = child.wait();
-                return Err(failure(reason));
+                return Err(error);
             }
             thread::sleep(POLL);
         };
@@ -437,7 +449,7 @@ impl HelperStore {
         let started = Instant::now();
         while unsafe { libc::flock(guard.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 {
             if started.elapsed() >= LOCK_LIMIT {
-                return Err(CredentialError::new(WAITING));
+                return Err(CredentialError::new(WAITING).as_refused());
             }
             thread::sleep(POLL);
         }
@@ -519,33 +531,58 @@ pub struct Opened {
     keychain: Option<(Helper, Arc<HelperStore>)>,
 }
 
-pub type Unasked = Arc<dyn Fn() -> Result<(), String> + Send + Sync>;
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum LookFailure {
+    WouldAsk,
+    NoAnswer(String),
+}
+
+impl fmt::Display for LookFailure {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            LookFailure::WouldAsk => f.write_str("macOS would ask before the Keychain can be read"),
+            LookFailure::NoAnswer(error) => f.write_str(error),
+        }
+    }
+}
+
+pub const WORKER_ACCOUNTS: [&str; 2] = [WORKER_TOKEN, WORKER_DATA_KEY];
+
+pub type Unasked = Arc<dyn Fn() -> Result<(), LookFailure> + Send + Sync>;
 
 // Fails where a read would put a dialog on the screen. Before the move there is no item to ask about.
-pub fn readable_unasked(helper: &Helper, store: &HelperStore, service: &str) -> Result<(), String> {
+pub fn readable_unasked(
+    helper: &Helper,
+    store: &HelperStore,
+    service: &str,
+    accounts: &[&str],
+) -> Result<(), LookFailure> {
     if !store.moved() {
         return Ok(());
     }
     let target = moved_service(service);
-    for account in ACCOUNTS {
+    for account in accounts {
         match helper.check(&target, account) {
             Ok(Readiness::Readable | Readiness::Absent) => {}
-            Ok(Readiness::WouldAsk) => {
-                return Err("macOS would ask before the Keychain can be read".to_string());
-            }
-            Err(error) => return Err(error.to_string()),
+            Ok(Readiness::WouldAsk) => return Err(LookFailure::WouldAsk),
+            Err(error) => return Err(LookFailure::NoAnswer(error.to_string())),
         }
     }
     Ok(())
 }
 
 impl Opened {
-    pub fn unasked(&self, service: String) -> Unasked {
+    pub fn unasked(&self, service: String, accounts: &'static [&'static str]) -> Unasked {
         let keychain = self.keychain.clone();
         Arc::new(move || match &keychain {
-            Some((helper, store)) => readable_unasked(helper, store, &service),
+            Some((helper, store)) => readable_unasked(helper, store, &service, accounts),
             None => Ok(()),
         })
+    }
+
+    pub fn can_look(&self) -> Arc<dyn Fn() -> bool + Send + Sync> {
+        let keychain = self.keychain.clone();
+        Arc::new(move || keychain.as_ref().is_none_or(|(_, store)| store.moved()))
     }
 
     pub fn mover(&self, service: String, log: AppLog) -> Arc<dyn Fn() + Send + Sync> {

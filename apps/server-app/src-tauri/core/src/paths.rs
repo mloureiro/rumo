@@ -125,6 +125,10 @@ impl AppPaths {
         self.root.join("run/app.sock")
     }
 
+    pub fn credentials_mark(&self) -> PathBuf {
+        self.root.join("run/worker-credentials.json")
+    }
+
     pub fn updates_dir(&self) -> PathBuf {
         self.root.join("updates")
     }

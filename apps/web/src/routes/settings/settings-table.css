@@ -224,12 +224,6 @@ a.rumo-table-name:hover {
   white-space: nowrap;
 }
 
-.rumo-copy-refused {
-  color: var(--rumo-danger);
-  font-size: var(--rumo-text-caption);
-  font-weight: 600;
-}
-
 @media (max-width: 47.99em) {
   .rumo-table-frame {
     overflow: visible;
