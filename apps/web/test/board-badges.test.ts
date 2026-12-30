@@ -2,6 +2,7 @@ import type { UiTaskListItem } from '@rumo/contract';
 import { describe, expect, it } from 'vitest';
 
 import {
+  ageOf,
   isMergedOnly,
   priorityShown,
   prStatesOf,
@@ -344,6 +345,11 @@ describe('card pull request icons', () => {
 });
 
 describe('time text', () => {
+  it('[web-033] a task that never ran shows how long ago it was created', async () => {
+    const card = await cardOf({ createdAt: isoAt(-hours(22)), lastActiveAt: null });
+    expect(ageOf(card, FROZEN_NOW)).toBe('22 h ago');
+  });
+
   it('[web-036] spans round to the nearest unit', () => {
     expect(spanText(30_000)).toBe('under a minute');
     expect(spanText(minutes(5))).toBe('5 min');

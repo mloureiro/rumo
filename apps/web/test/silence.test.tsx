@@ -1,11 +1,12 @@
 import { createClientTaskRoute } from '@rumo/contract';
+import { bindings, seal } from '@rumo/sealing';
 import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HANDOFF_POLL_MS } from '../src/auth/HandoffWaiting.js';
 import { CONNECT_TIMEOUT_MS } from '../src/servers/index.js';
 import { fixedRegistry, json } from './fake-board.js';
-import { frozenClock } from './board-world.js';
+import { OWNER_KEYS, frozenClock } from './board-world.js';
 import { GOLDEN, KeyBoard, PAIR_CODE, TEST_KDF } from './key-board.js';
 import { openSettings } from './page-helpers.js';
 import { PROJECT_ALPHA, PROJECT_HOME_ID, ProjectsWorld } from './projects-world.js';
@@ -167,6 +168,70 @@ describe('New task while its server is silent', () => {
     expect(banner()).toBeInTheDocument();
     expect(screen.getByRole('dialog', { name: 'New task' })).toBe(dialog);
     expect(create).toHaveAttribute('data-loading', 'true');
+  });
+});
+
+describe('what a silent server blocks', () => {
+  it('[web-664] New task stays in the header, blocked and saying why, until the server answers', async () => {
+    const { user, server } = open();
+    await screen.findByText('A queued task');
+    await server.fallSilent();
+
+    expect(header()).toHaveAttribute('aria-disabled', 'true');
+    expect(header()).toHaveAccessibleDescription(
+      'localhost is not answering. New task works again when it answers.',
+    );
+    await user.click(header());
+    await user.keyboard('c');
+    expect(screen.queryByRole('dialog', { name: 'New task' })).toBeNull();
+
+    await server.answerAgain();
+    await waitFor(() => expect(header()).not.toHaveAttribute('aria-disabled'));
+    await user.click(header());
+    expect(await screen.findByRole('dialog', { name: 'New task' })).toBeInTheDocument();
+  });
+
+  it('[web-664] Move merged to Done says why it is blocked and moves nothing', async () => {
+    await world.seed({
+      id: 't2',
+      title: 'Merged work',
+      status: 'needs-me',
+      overrides: {
+        prs: [
+          {
+            id: 'p1',
+            pr: await seal(await OWNER_KEYS, bindings.pr('p1'), 'https://example.test/pull/1'),
+            state: 'merged',
+          },
+        ],
+      },
+    });
+    const { user, server } = open();
+    const move = await screen.findByRole('button', { name: 'Move merged to Done (1)' });
+    await server.fallSilent();
+    const sent = world.fetch.mock.calls.length;
+
+    expect(move).toHaveAccessibleDescription(
+      'localhost is not answering. Move merged to Done works again when it answers.',
+    );
+    await user.click(move);
+    expect(
+      world.fetch.mock.calls.slice(sent).filter(([, init]) => init?.method === 'POST'),
+    ).toEqual([]);
+  });
+
+  it.each([
+    ['the board', '/'],
+    ['a task', '/tasks/t1'],
+  ])('[web-665] %s says once that its server does not answer', async (_name, path) => {
+    const { server } = open(path);
+    await screen.findAllByText('A queued task');
+    await server.fallSilent();
+    await advance(60_000);
+
+    expect(banner()).toBeInTheDocument();
+    expect(screen.queryByText(/^Could not refresh/)).toBeNull();
+    expect(screen.queryByTitle(/^Rumo last read the server at /)).toBeNull();
   });
 });
 

@@ -12,6 +12,7 @@ import { useLocation, useNavigate, useParams, useSearchParams } from 'react-rout
 import {
   LinkRulesProvider,
   useCompactShell,
+  useIsSilent,
   usePageTitle,
   usePhone,
   useSaveMarks,
@@ -80,6 +81,7 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
   const { id, data } = props;
   const { view } = data;
   const actions = useTaskActions(data, id);
+  const silent = useIsSilent();
   const now = useNow();
   const compact = useCompactShell();
   const phone = usePhone();
@@ -192,7 +194,7 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
   const errors = taskErrors({
     action: actions.failure?.sentence ?? null,
     run: runError,
-    refreshFailed: data.failure !== null,
+    refreshFailed: data.failure !== null && !silent,
   });
   const reveal = (): void => {
     if (tab !== 'conversation') {

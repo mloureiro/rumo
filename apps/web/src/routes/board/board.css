@@ -72,6 +72,12 @@
   display: none;
 }
 
+.rumo-board-above[data-unloaded] {
+  width: 100%;
+  max-width: 608px;
+  margin: var(--rumo-space-3) auto 0;
+}
+
 .rumo-jumps {
   display: flex;
   gap: var(--rumo-space-2);
@@ -554,6 +560,10 @@ button.rumo-col-head {
 
 .rumo-col-body > .rumo-col-merged:hover:not([data-disabled]) {
   background: var(--rumo-status-needs-me-subtle);
+}
+
+.rumo-col-body > .rumo-col-merged.rumo-col-merged[data-variant][data-disabled] {
+  border: 1px dashed var(--rumo-border-strong);
 }
 
 .rumo-col-merged .mantine-Button-label {

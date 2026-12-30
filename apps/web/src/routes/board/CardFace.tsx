@@ -6,7 +6,6 @@ import {
   GitMerge,
   GitPullRequest,
   LockSimple,
-  Prohibit,
   Robot,
   Smiley,
   Tag as TagIcon,
@@ -16,6 +15,7 @@ import { IconGlyph } from '../../components/IconGlyph.js';
 import { iconLabel } from '../../components/icon-label.js';
 import type { OfflineMachine } from '../../components/machines/index.js';
 import { PriorityBadge } from '../../components/PriorityBadge.js';
+import { PullRequestClosed } from '../../components/PullRequestClosed.js';
 import { AUTO_COMPACT_PERCENT } from '../../tasks/context-model.js';
 import { cardUid, UNREADABLE_TITLE, type BoardCard } from '../../tasks/card-model.js';
 import { ageOf, priorityShown, prStatesOf, pulses } from './badges.js';
@@ -25,7 +25,6 @@ import './card.css';
 import { CardReasonLine } from './CardReason.js';
 import { Tag } from './Tag.js';
 
-const PR_ICONS = { open: GitPullRequest, merged: GitMerge, closed: Prohibit } as const;
 const PR_NAMES = { open: 'PR open', merged: 'PR merged', closed: 'PR closed' } as const;
 const AGE_LESS = ['running', 'waiting', 'todo'];
 const AGENT_STARTED = 'Started by agent';
@@ -55,16 +54,16 @@ export interface CardFaceProps {
 }
 
 export function PrIcon(props: { readonly state: PrState }): ReactNode {
-  const Glyph = PR_ICONS[props.state];
-  return (
-    <Glyph
-      size="var(--rumo-icon-md)"
-      weight="bold"
-      role="img"
-      aria-label={PR_NAMES[props.state]}
-      data-pr-state={props.state}
-    />
-  );
+  const { state } = props;
+  const shared = {
+    size: 'var(--rumo-icon-md)',
+    role: 'img',
+    'aria-label': PR_NAMES[state],
+    'data-pr-state': state,
+  };
+  if (state === 'open') return <GitPullRequest weight="bold" {...shared} />;
+  if (state === 'merged') return <GitMerge weight="bold" {...shared} />;
+  return <PullRequestClosed {...shared} />;
 }
 
 function Labels(props: { readonly labels: readonly string[] }): ReactNode {

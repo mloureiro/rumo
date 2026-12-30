@@ -1,7 +1,6 @@
-import { Button } from '@mantine/core';
 import { useCallback, useRef, type ReactNode } from 'react';
 
-import { CaretDown, CaretRight, GitMerge, Prohibit } from '../../components/icons.js';
+import { CaretDown, CaretRight, Prohibit } from '../../components/icons.js';
 import { LoadFailed, LoadingShape } from '../../components/index.js';
 import type { OfflineMachine } from '../../components/machines/index.js';
 import { DropPlace } from '../moving/DropPlace.js';
@@ -12,6 +11,7 @@ import { BOX_LOOKS, type BoardBox } from './boxes.js';
 import { CardView } from './CardView.js';
 import { cardUid, type BoardCard } from '../../tasks/card-model.js';
 import { EmptyColumnBox } from './EmptyColumnBox.js';
+import { MoveMergedButton } from './MoveMergedButton.js';
 import { useNameAlone } from './use-name-alone.js';
 
 export interface LoadFailure {
@@ -32,8 +32,8 @@ export interface ColumnViewProps {
   readonly mergedCount?: number;
   readonly onMoveMerged?: () => void;
   readonly movingMerged?: number;
+  readonly mergedServer?: string | null;
   readonly loading?: boolean;
-  readonly unloaded?: boolean;
   readonly failures?: readonly LoadFailure[];
   readonly layout?: 'column' | 'section';
   readonly collapsed?: boolean;
@@ -81,7 +81,6 @@ export function ColumnView(props: ColumnViewProps): ReactNode {
   const { box, cards, now, projectNameFor, serverNameFor, usageHoldFor, offlineFor } = props;
   const layout = props.layout ?? 'column';
   const loading = props.loading === true;
-  const unloaded = props.unloaded === true;
   const failures = props.failures ?? [];
   const label = BOX_LOOKS[box].label;
   const over = props.over === true;
@@ -90,7 +89,7 @@ export function ColumnView(props: ColumnViewProps): ReactNode {
   const collapsible = props.onToggle !== undefined;
   const collapsed = collapsible && props.collapsed === true;
   const unknown = box === 'closed' && failures.length > 0 && cards.length === 0;
-  const counted = !loading && !unloaded && !unknown;
+  const counted = !loading && !unknown;
   const tinted = !loading && box === 'needs-me' && cards.length > 0;
   const heading = (
     <Heading box={box} count={counted ? cards.length : null} unseen={props.unseen ?? 0} />
@@ -158,7 +157,7 @@ export function ColumnView(props: ColumnViewProps): ReactNode {
       data-drop-end={collapsed ? 'true' : undefined}
       data-over={over ? 'true' : undefined}
       data-refusing={refusal === null ? undefined : 'true'}
-      data-empty={!loading && !unloaded && cards.length === 0 ? 'true' : undefined}
+      data-empty={!loading && cards.length === 0 ? 'true' : undefined}
     >
       {collapsible ? (
         <button
@@ -198,21 +197,13 @@ export function ColumnView(props: ColumnViewProps): ReactNode {
       {collapsed ? null : (
         <div ref={body} className="rumo-col-body">
           {merged === 0 && !moving ? null : (
-            <Button
+            <MoveMergedButton
               ref={leaveButton}
-              className="rumo-col-merged"
-              variant="subtle"
-              size="compact-sm"
-              fullWidth
-              leftSection={<GitMerge size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
-              aria-disabled={moving || undefined}
-              {...(moving ? { 'data-disabled': true } : {})}
-              onClick={() => {
-                if (!moving) props.onMoveMerged?.();
-              }}
-            >
-              Move merged to Done ({props.movingMerged ?? merged})
-            </Button>
+              count={props.movingMerged ?? merged}
+              moving={moving}
+              silentServer={props.mergedServer ?? null}
+              onMove={props.onMoveMerged}
+            />
           )}
           {failures.map((failure) => (
             <LoadFailed key={failure.key} onRetry={failure.retry}>
@@ -223,7 +214,7 @@ export function ColumnView(props: ColumnViewProps): ReactNode {
             <LoadingShape shape="board" quiet />
           ) : cards.length > 0 || place !== null ? (
             items
-          ) : unloaded || failures.length > 0 ? null : (
+          ) : failures.length > 0 ? null : (
             <EmptyColumnBox box={box} />
           )}
         </div>

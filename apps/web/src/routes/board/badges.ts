@@ -119,7 +119,9 @@ export function pulses(card: BoardCard, now: number): boolean {
 }
 
 export function ageOf(card: BoardCard, now: number): string | null {
-  const at = parseTime(card.task.lastNote?.createdAt ?? card.task.lastActiveAt);
+  const at = parseTime(
+    card.task.lastNote?.createdAt ?? card.task.lastActiveAt ?? card.task.createdAt,
+  );
   return at === null ? null : agoText(at, now);
 }
 
