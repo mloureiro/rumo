@@ -79,18 +79,28 @@ struct Bed {
 }
 
 impl Drop for Bed {
-    // Only processes whose command names this test's own folder.
     fn drop(&mut self) {
-        let own = self.dir.path().file_name().unwrap().to_str().unwrap();
-        for (pid, command) in processes() {
-            if command.contains(own) {
-                unsafe { libc::kill(pid as i32, libc::SIGKILL) };
-            }
-        }
+        self.kill_all();
     }
 }
 
 impl Bed {
+    // Only processes whose command names this test's own folder.
+    fn own_processes(&self) -> Vec<u32> {
+        let own = self.dir.path().file_name().unwrap().to_str().unwrap();
+        processes()
+            .into_iter()
+            .filter(|(_, command)| command.contains(own))
+            .map(|(pid, _)| pid)
+            .collect()
+    }
+
+    fn kill_all(&self) {
+        for pid in self.own_processes() {
+            unsafe { libc::kill(pid as i32, libc::SIGKILL) };
+        }
+    }
+
     fn new() -> Bed {
         let bed = Bed {
             dir: tempfile::tempdir().unwrap(),
@@ -494,11 +504,10 @@ fn killed_then_started_again(point: &str, behaviour: &str) -> Bed {
     );
 
     // As after a power cut: nothing is left running, and the installed app is started.
-    for pid in bed.running() {
-        unsafe { libc::kill(pid as i32, libc::SIGKILL) };
-    }
-    until("the lock to be free", || {
-        !lock::is_held(&bed.paths().lock_file()).unwrap()
+    // An updater the killed app had started would hold the pause it inherited for good.
+    until("every process to be gone", || {
+        bed.kill_all();
+        bed.own_processes().is_empty()
     });
     let mut app = bed.start_app();
     sleep(Duration::from_millis(100));
