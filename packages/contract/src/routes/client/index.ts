@@ -10,6 +10,7 @@ export * from './keys.js';
 export * from './machines.js';
 export * from './passkeys.js';
 export * from './projects.js';
+export * from './run-defaults.js';
 export * from './schedules.js';
 export * from './settings.js';
 export * from './tasks.js';

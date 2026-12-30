@@ -104,8 +104,14 @@ export const boardExportHeader = z
   })
   .strict();
 
+const runDefaultsFields = {
+  defaultModel: nullable(modelName).optional(),
+  defaultEffort: nullable(z.enum(EFFORTS)).optional(),
+};
+
 const userRow = z
   .object({
+    ...runDefaultsFields,
     createdAt: exportTime,
     keyId: nullable(keyIdString),
     keySlots: nullable(keySlots),
@@ -159,6 +165,7 @@ const projectRow = z
     archivedAt: nullable(exportTime),
     createdAt: exportTime,
     updatedAt: exportTime,
+    ...runDefaultsFields,
   })
   .strict();
 

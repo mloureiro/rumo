@@ -308,6 +308,24 @@ describe('BoardExport', () => {
     expect(epic(set(rows.epic, { rootTaskId: '' })).success).toBe(false);
   });
 
+  it('[contract-040] a user row and a project row carry the default model and effort and still parse without them', () => {
+    for (const table of ['user', 'project'] as const) {
+      const parsed = (row: unknown) => boardExportRecord.safeParse({ owner, table, row });
+      expect(parsed(rows[table]).success).toBe(true);
+      for (const extra of [
+        { defaultModel: 'opus', defaultEffort: 'high' },
+        { defaultModel: null, defaultEffort: null },
+      ])
+        expect(parsed(set(rows[table], extra)).success).toBe(true);
+      expect(parsed(set(rows[table], { defaultModel: '-x' })).success).toBe(false);
+      expect(parsed(set(rows[table], { defaultEffort: 'extreme' })).success).toBe(false);
+    }
+    const halfKeyed = set(rows.user, { keyId: null, defaultModel: 'opus' });
+    expect(boardExportRecord.safeParse({ owner, table: 'user', row: halfKeyed }).success).toBe(
+      false,
+    );
+  });
+
   it('[contract-013] the header names its format version and its source', () => {
     expect(boardExportHeader.safeParse({ ...header, version: 2 }).success).toBe(false);
     expect(boardExportHeader.safeParse({ ...header, format: 'other' }).success).toBe(false);
