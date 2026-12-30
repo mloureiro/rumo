@@ -6,6 +6,8 @@ import {
   listClientTasksRoute,
   moveClientTaskRoute,
   replyClientTaskRoute,
+  sendClientTaskRoute,
+  stopClientTaskRoute,
 } from '@rumo/contract';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -174,7 +176,6 @@ describe('opening a row of Needs me', () => {
   it('[web-590] closes the open row for another, and keeps its text for later', async () => {
     const { user } = openList();
     await user.type(await open(user, 'Pick a colour'), 'half an answer');
-
     await user.click(await answerButton('Check the copy'));
 
     expect(await screen.findByText('Done, have a look.')).toBeInTheDocument();
@@ -568,7 +569,6 @@ describe('an open row whose task moves for another reason', () => {
     await waitFor(() => expect(group('Needs me')).toHaveAccessibleName('Needs me 1'));
     expect(group('Waiting')).toHaveAccessibleName('Waiting 1');
     expect(group('Waiting').querySelector('.rumo-empty-box')).toBeNull();
-
     await user.click(await answerButton('Check the copy'));
 
     expect(panels()).toEqual([]);
@@ -1129,5 +1129,83 @@ describe('text written while a send is under way', () => {
 
     await waitFor(() => expect(group('Needs me')).toHaveAccessibleName('Needs me 1'));
     expect(await replyBox()).toHaveValue('first second');
+  });
+});
+
+describe('a message sent again from the List', () => {
+  const noteIds = (route: { path: string }) =>
+    world.commandsTo(route).map((body) => body.noteId as string | undefined);
+  const failed = async () => {
+    await advance(5_000);
+    await screen.findByText(/The message may have been sent/, {
+      selector: '.rumo-task-error-sentence',
+    });
+  };
+  // Only a row in Needs me has the button that opens and closes its box.
+  const reopen = async (user: ReturnType<typeof renderApp>['user']) => {
+    changeTask('t2', { status: 'needs-me' });
+    await poll();
+    await user.click(await answerButton('Check the copy'));
+    await advance(600);
+    return open(user, 'Check the copy');
+  };
+  const press = async (user: ReturnType<typeof renderApp>['user'], name: string) => {
+    const button = () => within(panelOf('Check the copy')).getByRole('button', { name });
+    await waitFor(() => expect(button()).toBeEnabled());
+    await user.click(button());
+  };
+
+  beforeEach(() => {
+    world.features = ['message-note-id'];
+  });
+
+  it.each([
+    ['Send & continue', 'needs-me', replyClientTaskRoute],
+    ['Send', 'running', sendClientTaskRoute],
+    ['Stop & send', 'running', stopClientTaskRoute],
+  ] as const)(
+    '[web-690] %s keeps its id when the box is closed and opened again',
+    async (button, status, route) => {
+      const { user } = openList();
+      await user.type(await open(user, 'Check the copy'), 'carry on');
+      changeTask('t2', { status });
+      await poll();
+      // A press that lands as the buttons change is dropped.
+      await advance(1_000);
+      world.answerFates.set(route.path, 'answer-lost');
+      world.failReads = true;
+      await press(user, button);
+      await failed();
+
+      expect(await reopen(user)).toHaveValue('carry on');
+      await press(user, button);
+
+      await waitFor(() => expect(noteIds(route)).toHaveLength(2));
+      expect(noteIds(route)).toEqual([expect.any(String), noteIds(route)[0]]);
+    },
+  );
+
+  it('[web-690] an old try that succeeds late leaves a newer try its id', async () => {
+    const { user } = openList();
+    await user.type(await open(user, 'Check the copy'), 'carry on');
+    world.failReads = true;
+    const release = holdResponses(replyClientTaskRoute.path);
+    await press(user, 'Comment');
+    await waitFor(() => expect(world.commandsTo(replyClientTaskRoute)).toHaveLength(1));
+    held = null;
+    await user.type(await reopen(user), ' and more');
+    world.answerFates.set(replyClientTaskRoute.path, 'answer-lost');
+    await press(user, 'Comment');
+    await failed();
+    release();
+    await advance(5_000);
+
+    await reopen(user);
+    await press(user, 'Comment');
+
+    await waitFor(() => expect(noteIds(replyClientTaskRoute)).toHaveLength(3));
+    const [first, second, third] = noteIds(replyClientTaskRoute);
+    expect(second).not.toBe(first);
+    expect(third).toBe(second);
   });
 });
