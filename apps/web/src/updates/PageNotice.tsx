@@ -5,9 +5,9 @@ import { ArrowsClockwise } from '../components/icons.js';
 import { Notice } from '../components/Notice.js';
 import { useEnvironment } from '../session/index.js';
 
-export const NEW_PAGE_TEXT = 'A new version of this page is ready.';
+export const newPageText = (version: string): string => `Version ${version} of this page is ready.`;
 
-export function PageNotice(): ReactNode {
+export function PageNotice({ version }: { readonly version: string }): ReactNode {
   const environment = useEnvironment();
   return (
     <div className="rumo-connection-banners rumo-update-banner">
@@ -26,7 +26,7 @@ export function PageNotice(): ReactNode {
           </Button>
         }
       >
-        <span className="rumo-connection-text">{NEW_PAGE_TEXT}</span>
+        <span className="rumo-connection-text">{newPageText(version)}</span>
       </Notice>
     </div>
   );

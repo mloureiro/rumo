@@ -39,8 +39,8 @@ async function servedBuild(): Promise<PageBuild | null> {
 // The client app and the Android app carry their own page, and the development server builds it as it goes.
 const servedByThisServer = (): boolean => !import.meta.env.DEV && currentBridge() === null;
 
-export function useNewPage(installedWeb: string | null | undefined): boolean {
-  const [newer, setNewer] = useState(false);
+export function useNewPage(installedWeb: string | null | undefined): string | null {
+  const [newer, setNewer] = useState<string | null>(null);
   const ask = useRef<() => void>(() => undefined);
   const installed = useRef(installedWeb);
 
@@ -54,7 +54,8 @@ export function useNewPage(installedWeb: string | null | undefined): boolean {
       void servedBuild().then((served) => {
         asking = false;
         if (left || served === null) return;
-        setNewer(served.version !== PART_VERSION || !sameCommit(served.commit, BUILD_COMMIT));
+        const differs = served.version !== PART_VERSION || !sameCommit(served.commit, BUILD_COMMIT);
+        setNewer(differs ? served.version : null);
       });
     };
     let timer = setInterval(check, PAGE_CHECK_MS);

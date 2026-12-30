@@ -131,7 +131,7 @@ describe('the Updates page on a server that updates itself', { timeout: 420_000 
     page.setDefaultTimeout(180_000);
     const heading = (name: string) => page.getByRole('heading', { name, exact: true });
     const button = (name: string) => page.getByRole('button', { name, exact: true });
-    const notice = page.getByText('A new version of this page is ready.');
+    const notice = page.getByText('Version 0.0.5 of this page is ready.');
     const script = (): Promise<string | null> =>
       page.locator('script[type="module"]').getAttribute('src');
 

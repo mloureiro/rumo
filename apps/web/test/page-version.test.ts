@@ -9,7 +9,8 @@ import { renderApp, testEnvironment } from './render.js';
 import { advance } from './silent-server.js';
 import { UpdatesWorld, updateState } from './updates-world.js';
 
-const READY = 'A new version of this page is ready.';
+const READY = 'Version 0.0.9 of this page is ready.';
+const ANY_READY = /of this page is ready\.$/;
 const MINUTE = 60_000;
 const commit = BUILD_COMMIT ?? 'abcdef012345';
 
@@ -57,19 +58,33 @@ afterEach(() => {
 
 describe('a new version of the page', () => {
   it.each([
-    ['another version', newer, true],
-    ['another commit', serving({ version: PART_VERSION, commit: 'f'.repeat(40) }), true],
-    ['the same build', own, false],
-    ['the same version with no commit', serving({ version: PART_VERSION }), false],
-    ['no file', () => new Response(null, { status: 404 }), false],
-    ['the index page', () => new Response('<!doctype html><title>Rumo</title>'), false],
-    ['another document', serving({ name: 'rumo' }), false],
-  ])('[web-690] with %s served, says so only when it differs', async (_name, page, says) => {
+    ['another version', newer, '0.0.9'],
+    ['another commit', serving({ version: PART_VERSION, commit: 'f'.repeat(40) }), PART_VERSION],
+    ['the same build', own, null],
+    ['the same version with no commit', serving({ version: PART_VERSION }), null],
+    ['no file', () => new Response(null, { status: 404 }), null],
+    ['the index page', () => new Response('<!doctype html><title>Rumo</title>'), null],
+    ['another document', serving({ name: 'rumo' }), null],
+  ])('[web-690] with %s served, says so only when it differs', async (_name, page, version) => {
     world.page = page;
     await opened();
     await advance(MINUTE);
     expect(world.pageAsks).toBe(1);
-    expect(screen.queryByText(READY) !== null).toBe(says);
+    expect(screen.queryByText(ANY_READY)?.textContent ?? null).toBe(
+      version === null ? null : `Version ${version} of this page is ready.`,
+    );
+  });
+
+  it('[web-690] names the version the server has now, also when it changes again', async () => {
+    world.page = newer;
+    await opened();
+    await advance(MINUTE);
+    expect(await screen.findByText(READY)).toBeInTheDocument();
+
+    world.page = serving({ version: '0.0.10' });
+    await advance(MINUTE);
+    expect(await screen.findByText('Version 0.0.10 of this page is ready.')).toBeInTheDocument();
+    expect(screen.queryByText(READY)).not.toBeInTheDocument();
   });
 
   it('[web-691] asks once a minute while it is visible and on coming back, never while hidden', async () => {
@@ -115,7 +130,7 @@ describe('a new version of the page', () => {
 
     world.page = own;
     await advance(MINUTE);
-    await waitFor(() => expect(screen.queryByText(READY)).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText(ANY_READY)).not.toBeInTheDocument());
     expect(environment.reload).toHaveBeenCalledOnce();
   });
 

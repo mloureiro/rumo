@@ -28,7 +28,7 @@ function toldAbout(state: UiUpdateState, now: number): readonly Told[] {
   const did = (): string => {
     if (failed === null) return '';
     if (isWeb(failed)) {
-      return `${failed.back ? `Going back to browser client ${failed.to}` : `The browser client update to ${failed.to}`} did not work. The previous version is still served.`;
+      return `${failed.back ? `Going back to browser client ${failed.to}` : `The browser client update to ${failed.to}`} did not work. You still have the previous version.`;
     }
     return `${failed.back ? `Going back to ${failed.to}` : `The update to ${failed.to}`} did not work. The previous version is running.`;
   };
@@ -50,7 +50,7 @@ function toldAbout(state: UiUpdateState, now: number): readonly Told[] {
 
 export function UpdateNotice(props: {
   readonly hidden: boolean;
-  readonly newPage: boolean;
+  readonly newPage: string | null;
 }): ReactNode {
   const { availability, query } = useUpdate({ page: false });
   const settings = useSettings({ inlineError: true });
@@ -59,7 +59,7 @@ export function UpdateNotice(props: {
   const [closedHere, setClosedHere] = useState<readonly string[]>([]);
   const state = query.data;
   if (props.hidden) return null;
-  const otherwise = props.newPage ? <PageNotice /> : null;
+  const otherwise = props.newPage === null ? null : <PageNotice version={props.newPage} />;
   if (availability !== 'offered' || state === undefined || settings === null) return otherwise;
   if (pathname.replace(/\/$/, '') === UPDATES_PATH) return otherwise;
   if (settings.offered && settings.settings === undefined && !settings.failed) return otherwise;
