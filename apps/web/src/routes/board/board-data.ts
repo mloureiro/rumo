@@ -5,7 +5,7 @@ import { useCallback, useMemo } from 'react';
 
 import { INLINE_ERROR } from '../../app/query-client.js';
 import { callRoute } from '../../auth/api.js';
-import { loadFailed } from '../../components/index.js';
+import { loadFailed, useLoadError } from '../../components/index.js';
 import { useServers } from '../../servers/index.js';
 import { ServerUnavailable, type ServerClient } from '../../transport/client.js';
 import { openPrompt, type BoardCard, type OpenedPrompt } from '../../tasks/card-model.js';
@@ -61,6 +61,8 @@ export interface BoardData {
   readonly projectIcons: ReadonlyMap<string, string | null> | null;
   readonly refreshFailed: boolean;
   readonly neverLoaded: boolean;
+  readonly loadError: unknown;
+  readonly reload: () => Promise<unknown>;
   readonly readAt: number;
   readonly projectFilter: BoardProjectFilter | null;
   readonly epicFilter: boolean;
@@ -96,6 +98,9 @@ export function useBoardData(): BoardData | null {
   const filterName = filter === null ? null : (projects.data?.names.get(filter) ?? null);
 
   const neverLoaded = tasks.data === undefined && loadFailed(tasks);
+  const loadError = useLoadError(tasks, `${serverId ?? ''} ${keys?.keyId ?? ''}`);
+  const { refetch } = tasks;
+  const reload = useCallback(() => refetch(), [refetch]);
 
   return useMemo(
     () =>
@@ -112,6 +117,8 @@ export function useBoardData(): BoardData | null {
             projectIcons: withProjects ? (projects.data?.icons ?? null) : null,
             refreshFailed: tasks.isError && tasks.data !== undefined,
             neverLoaded,
+            loadError,
+            reload,
             readAt: tasks.dataUpdatedAt,
             projectFilter: filtering ? { name: filterName, hidden } : null,
             epicFilter: epicFiltering,
@@ -124,6 +131,8 @@ export function useBoardData(): BoardData | null {
       tasks.isError,
       tasks.data,
       neverLoaded,
+      loadError,
+      reload,
       tasks.dataUpdatedAt,
       machines.data,
       projects.data,

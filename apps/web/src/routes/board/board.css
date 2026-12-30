@@ -72,6 +72,12 @@
   display: none;
 }
 
+.rumo-board-above[data-unloaded] {
+  width: 100%;
+  max-width: 608px;
+  margin: var(--rumo-space-3) auto 0;
+}
+
 .rumo-jumps {
   display: flex;
   gap: var(--rumo-space-2);

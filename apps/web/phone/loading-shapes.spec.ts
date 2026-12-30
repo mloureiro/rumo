@@ -162,7 +162,7 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
   });
 }
 
-const RETRYING = 'The tasks could not be loaded. Retrying.';
+const RETRYING = 'The tasks could not be loaded.';
 
 const FAILED_FIRST = [
   { name: 'the board', held: listClientTasksRoute.path, path: '/', words: RETRYING },
