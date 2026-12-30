@@ -460,7 +460,8 @@ describe('Settings › Updates, through the restart', () => {
     await card('Updating to version 0.0.2');
 
     // A long life of the tab is not a silence.
-    await advance(10 * 60_000);
+    vi.setSystemTime(Date.now() + 10 * 60_000);
+    await advance(3_000);
     await server.fallSilent();
     const current = () => screen.getByRole('listitem', { current: 'step' });
     expect(current()).toHaveTextContent('Starting version 0.0.2');
@@ -470,11 +471,13 @@ describe('Settings › Updates, through the restart', () => {
     expect(screen.queryByText(/could not be read/)).not.toBeInTheDocument();
     expect(screen.queryByText(/has not come back yet/)).not.toBeInTheDocument();
 
-    await advance(3 * 60_000);
+    vi.setSystemTime(Date.now() + 3 * 60_000);
+    await advance(1_000);
     expect(screen.getByText(/is updating/)).toBeInTheDocument();
     expect(screen.queryByText(/is not answering/)).not.toBeInTheDocument();
 
-    await advance(60_000);
+    vi.setSystemTime(Date.now() + 60_000);
+    await advance(1_000);
     expect(screen.getByText(/has not come back yet/)).toBeInTheDocument();
     expect(screen.getByText(/is not answering/)).toBeInTheDocument();
     expect(screen.getByText(/^Last answer/)).toBeInTheDocument();
@@ -496,6 +499,8 @@ describe('Settings › Updates, through the restart', () => {
     const server = silentServer({ check: world.check, fetch: world.fetch });
     vi.stubGlobal('fetch', world.fetch);
     renderApp({ path: '/', check: server.check });
+    // Only a job read before the silence is held.
+    await waitFor(() => expect(world.reads).toBeGreaterThan(0));
     await advance(100);
     await server.fallSilent();
     expect(await screen.findByText(/is updating/)).toBeInTheDocument();
