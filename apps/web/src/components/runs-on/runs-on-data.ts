@@ -64,6 +64,7 @@ export function useRunsOnData(projectId: string): RunsOnData {
     lastSeenAt: entry.lastSeenAt,
     clientStatus: entry.machine.clientStatus,
     clientVersion: entry.machine.clientVersion,
+    ...(entry.stopped ? { stopped: entry.stopped } : {}),
   }));
 
   const advertised = useQuery({

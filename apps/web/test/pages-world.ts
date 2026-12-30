@@ -253,6 +253,7 @@ export class PagesWorld extends TaskWorld {
   }
 
   private async machineList(): Promise<Response> {
+    const stopped = this.stoppedAnswer();
     const keys = await OWNER_KEYS;
     return json(200, {
       machines: await Promise.all(
@@ -278,6 +279,7 @@ export class PagesWorld extends TaskWorld {
       ...(this.onlineWithinSeconds === undefined
         ? {}
         : { onlineWithinSeconds: this.onlineWithinSeconds }),
+      ...stopped,
     });
   }
 

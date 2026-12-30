@@ -40,6 +40,7 @@ export function DetailsSidebar(props: {
   readonly compact: boolean;
   readonly projectName: string | null;
   readonly offline: OfflineMachine | null;
+  readonly halted: boolean;
   readonly runs: readonly WireTranscriptRun[] | undefined;
   readonly params: URLSearchParams;
   readonly now: number;
@@ -85,7 +86,7 @@ export function DetailsSidebar(props: {
         runs={props.runs}
         thread={view.thread}
         params={props.params}
-        live={view.task.status === 'running'}
+        live={view.task.status === 'running' && !props.halted}
         now={now}
       />
       <OriginGroup view={view} now={now} />

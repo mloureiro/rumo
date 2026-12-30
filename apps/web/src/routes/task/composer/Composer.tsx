@@ -45,6 +45,7 @@ import { composerLayout, composerState, type ComposerActionId } from './composer
 import { ComposerActions, type ComposerActionSpecs } from './ComposerActions.js';
 import { QuestionBar } from './QuestionBar.js';
 import { ReplyField } from './ReplyField.js';
+import { useMessageAttempt, type MessageIntent } from './use-message-attempt.js';
 
 const ICON = 'var(--rumo-icon-md)';
 const FIELD_SHARE = 0.38;
@@ -134,6 +135,23 @@ export function Composer(props: {
     else pressedByKey.current = event.detail === 0;
   };
   const held = busy || actions.busy;
+  const attempts = useMessageAttempt({
+    taskId: task.id,
+    thread: view.thread,
+    held,
+    text: message,
+    clear: () => {
+      setMessage('');
+      setCleared((count) => count + 1);
+    },
+    dismiss: () => {
+      if (actions.failure?.unsure === true) actions.dismissFailure();
+    },
+  });
+  const write = (value: string): void => {
+    setMessage(value);
+    if (value === '') attempts.drop();
+  };
   const suggestion = state === 'needsMe' ? currentSuggestion(view) : null;
   const answerable =
     asked !== null && !asked.changed && canSubmit(asked.questions, asked.choices, message);
@@ -212,13 +230,14 @@ export function Composer(props: {
   const textual = (
     label: string,
     icon: ReactNode | null,
-    call: (text: string) => Promise<boolean>,
+    intent: MessageIntent,
+    call: (text: string, noteId: string) => Promise<boolean>,
   ): ComposerActionSpecs[ComposerActionId] => ({
     label,
     icon,
     disabled: !hasText || held,
     ...(hasText ? {} : { title: NEEDS_TEXT }),
-    run: () => send(call),
+    run: () => send(attempts.sending(intent, call)),
   });
   const plain = (
     label: string,
@@ -234,13 +253,21 @@ export function Composer(props: {
   });
   const command = (call: () => Promise<boolean>) => (): void => void run(call);
   const stopping = state === 'stopping' ? ALREADY_STOPPING : null;
-  const stopAndSend = textual('Stop & send', null, (text) => actions.stop(text));
+  const stopAndSend = textual('Stop & send', null, 'stop', (text, noteId) =>
+    actions.stop(text, noteId),
+  );
+  const deliver = (label: string): ComposerActionSpecs[ComposerActionId] =>
+    textual(label, null, 'deliver', (text, noteId) => actions.reply(text, true, noteId));
 
   const specs: ComposerActionSpecs = {
-    comment: textual('Comment', null, (text) => actions.reply(text, false)),
-    send: textual('Send', glyph(PaperPlaneRight), (text) => actions.send(text)),
-    sendAndContinue: textual('Send & continue', null, (text) => actions.reply(text, true)),
-    reopenAndSend: textual('Reopen & send', null, (text) => actions.reply(text, true)),
+    comment: textual('Comment', null, 'comment', (text, noteId) =>
+      actions.reply(text, false, noteId),
+    ),
+    send: textual('Send', glyph(PaperPlaneRight), 'deliver', (text, noteId) =>
+      actions.send(text, noteId),
+    ),
+    sendAndContinue: deliver('Send & continue'),
+    reopenAndSend: deliver('Reopen & send'),
     stopAndSend:
       stopping === null ? stopAndSend : { ...stopAndSend, disabled: true, title: stopping },
     stop: plain(
@@ -335,7 +362,7 @@ export function Composer(props: {
           <ReplyField
             field={field}
             value={message}
-            onChange={setMessage}
+            onChange={write}
             onSubmit={primary}
             onTall={measured}
             placeholder={layout.placeholder}

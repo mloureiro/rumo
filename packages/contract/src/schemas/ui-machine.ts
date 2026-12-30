@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { FEED_ACTIONS, MACHINE_STATES } from '../enums.js';
+import { FEED_ACTIONS, MACHINE_STATES, WORKER_STOP_REASONS } from '../enums.js';
 import { sealedField } from '../limits.js';
 import { feedId, feedRequest, isoTime, machineName } from './ids.js';
 
@@ -17,6 +17,14 @@ export const uiMachine = z
     usage: sealedField('machine.usage').nullable(),
     usageUpdatedAt: isoTime.nullable(),
     grant: z.boolean(),
+  })
+  .strict();
+
+export const uiStoppedWorker = z
+  .object({
+    name: storedMachineName,
+    reason: z.enum(WORKER_STOP_REASONS),
+    since: isoTime,
   })
   .strict();
 

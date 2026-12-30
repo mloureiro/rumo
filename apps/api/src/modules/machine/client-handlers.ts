@@ -13,6 +13,7 @@ import {
   setGrant,
 } from './machines.js';
 import { readDocument, saveDocument } from './shared-documents.js';
+import type { StoppedWorker } from './worker-report.js';
 import { eventOutput, latestContext, listEvents, listRuns, taskExists } from './transcripts.js';
 import { clientStatus } from './versions.js';
 
@@ -29,22 +30,45 @@ const sealedDocument = async (
       };
 };
 
+const stoppedAmong = (
+  stopped: StoppedWorker | null,
+  owner: string,
+  rows: readonly { name: string; revokedAt: Date | null }[],
+) =>
+  stopped !== null &&
+  stopped.owner === owner &&
+  rows.some((row) => row.name === stopped.name && row.revokedAt === null)
+    ? [{ name: stopped.name, reason: stopped.reason, since: stopped.since }]
+    : [];
+
 export const clientHandlers = (): HandlerTable => ({
   'client.machines.list': ({ input, principal, context }) =>
-    context.services.database.withOwner(principal.owner, async (tx) => ({
-      ...(input.withPresence === true ? { onlineWithinSeconds: ONLINE_WINDOW_SECONDS } : {}),
-      machines: (await listMachineRows(tx)).map(({ clientLevel, ...row }) => ({
-        ...row,
-        createdAt: row.createdAt.toISOString(),
-        lastSeenAt: isoOrNull(row.lastSeenAt),
-        revokedAt: isoOrNull(row.revokedAt),
-        usageUpdatedAt: isoOrNull(row.usageUpdatedAt),
-        clientStatus: clientStatus(
-          { clientVersion: row.clientVersion, clientLevel },
-          context.config.build.cli,
-        ),
-      })),
-    })),
+    context.services.database.withOwner(principal.owner, async (tx) => {
+      const rows = await listMachineRows(tx);
+      return {
+        ...(input.withPresence === true ? { onlineWithinSeconds: ONLINE_WINDOW_SECONDS } : {}),
+        ...(input.withStoppedWorkers === true
+          ? {
+              stoppedWorkers: stoppedAmong(
+                context.services.workerReport.stopped(),
+                principal.owner,
+                rows,
+              ),
+            }
+          : {}),
+        machines: rows.map(({ clientLevel, ...row }) => ({
+          ...row,
+          createdAt: row.createdAt.toISOString(),
+          lastSeenAt: isoOrNull(row.lastSeenAt),
+          revokedAt: isoOrNull(row.revokedAt),
+          usageUpdatedAt: isoOrNull(row.usageUpdatedAt),
+          clientStatus: clientStatus(
+            { clientVersion: row.clientVersion, clientLevel },
+            context.config.build.cli,
+          ),
+        })),
+      };
+    }),
 
   'client.machines.catalogs': ({ principal, context }) =>
     context.services.database.withOwner(principal.owner, async (tx) => ({

@@ -1383,7 +1383,7 @@ fn web_updated(desk: &Desk) -> Value {
 }
 
 #[test]
-fn server_app_211_a_newer_browser_client_applies_at_once_and_touches_no_task() {
+fn server_app_215_a_newer_browser_client_applies_at_once_and_touches_no_task() {
     for when in [When::Now, When::Idle] {
         let bed = web_bed(false);
         bed.fake.start_run("t1");
@@ -1418,7 +1418,7 @@ fn server_app_211_a_newer_browser_client_applies_at_once_and_touches_no_task() {
 }
 
 #[test]
-fn server_app_211_a_browser_client_that_needs_a_newer_server_is_said_and_not_applied() {
+fn server_app_215_a_browser_client_that_needs_a_newer_server_is_said_and_not_applied() {
     let bed = web_bed(true);
     let desk = checked(&bed);
 
@@ -1436,7 +1436,7 @@ fn server_app_211_a_browser_client_that_needs_a_newer_server_is_said_and_not_app
 }
 
 #[test]
-fn server_app_211_a_server_update_takes_the_place_of_a_browser_client_one() {
+fn server_app_215_a_server_update_takes_the_place_of_a_browser_client_one() {
     let bed = web_bed(false);
     bed.fake.start_run("t1");
     let desk = checked(&bed);
@@ -1464,7 +1464,7 @@ fn server_app_211_a_server_update_takes_the_place_of_a_browser_client_one() {
 }
 
 #[test]
-fn server_app_211_a_browser_client_update_is_cancelled_or_fails_with_its_reason() {
+fn server_app_215_a_browser_client_update_is_cancelled_or_fails_with_its_reason() {
     let bed = web_bed(false);
     let desk = checked(&bed);
     bed.fake.staging_blocked.store(true, Ordering::SeqCst);
@@ -1483,7 +1483,7 @@ fn server_app_211_a_browser_client_update_is_cancelled_or_fails_with_its_reason(
 }
 
 #[test]
-fn server_app_212_back_returns_the_browser_client_when_it_was_the_last_thing_updated() {
+fn server_app_216_back_returns_the_browser_client_when_it_was_the_last_thing_updated() {
     let bed = web_bed(false);
     let desk = checked(&bed);
     desk.ask(Request::Start(When::Now)).unwrap();
@@ -1506,7 +1506,7 @@ fn server_app_212_back_returns_the_browser_client_when_it_was_the_last_thing_upd
 }
 
 #[test]
-fn server_app_213_a_queued_browser_client_update_survives_a_restart() {
+fn server_app_217_a_queued_browser_client_update_survives_a_restart() {
     let bed = web_bed(false);
     let queued = |step| {
         Some(Job {
@@ -1539,7 +1539,7 @@ fn server_app_213_a_queued_browser_client_update_survives_a_restart() {
 }
 
 #[test]
-fn server_app_209_a_folder_removed_under_a_running_app_points_back_to_its_own_copy() {
+fn server_app_213_a_folder_removed_under_a_running_app_points_back_to_its_own_copy() {
     let bed = web_bed(false);
     let desk = checked(&bed);
     desk.ask(Request::Start(When::Now)).unwrap();
@@ -1575,7 +1575,7 @@ fn server_app_150_a_run_that_starts_during_the_hold_starts_it_again() {
 }
 
 #[test]
-fn server_app_214_the_state_lists_the_tasks_running_at_the_moment_it_is_asked() {
+fn server_app_218_the_state_lists_the_tasks_running_at_the_moment_it_is_asked() {
     let bed = Bed::new();
     let desk = bed.desk();
     assert_eq!(desk.ask(Request::Status).unwrap()["running"], json!([]));

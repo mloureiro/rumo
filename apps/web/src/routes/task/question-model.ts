@@ -175,3 +175,9 @@ export function restoreAnswerDraft(
     return fresh;
   }
 }
+
+export function questionLead(body: string | null, questions: readonly Question[]): string | null {
+  const said = body?.trim() ?? '';
+  const restated = questions.every(({ question }) => said.includes(question.trim()));
+  return said === '' || restated ? null : said;
+}

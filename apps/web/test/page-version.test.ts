@@ -65,7 +65,7 @@ describe('a new version of the page', () => {
     ['no file', () => new Response(null, { status: 404 }), null],
     ['the index page', () => new Response('<!doctype html><title>Rumo</title>'), null],
     ['another document', serving({ name: 'rumo' }), null],
-  ])('[web-690] with %s served, says so only when it differs', async (_name, page, version) => {
+  ])('[web-699] with %s served, says so only when it differs', async (_name, page, version) => {
     world.page = page;
     await opened();
     await advance(MINUTE);
@@ -75,7 +75,7 @@ describe('a new version of the page', () => {
     );
   });
 
-  it('[web-690] names the version the server has now, also when it changes again', async () => {
+  it('[web-699] names the version the server has now, also when it changes again', async () => {
     world.page = newer;
     await opened();
     await advance(MINUTE);
@@ -87,7 +87,7 @@ describe('a new version of the page', () => {
     expect(screen.queryByText(READY)).not.toBeInTheDocument();
   });
 
-  it('[web-691] asks once a minute while it is visible and on coming back, never while hidden', async () => {
+  it('[web-700] asks once a minute while it is visible and on coming back, never while hidden', async () => {
     world.page = own;
     await opened();
     expect(world.pageAsks).toBe(0);
@@ -105,7 +105,7 @@ describe('a new version of the page', () => {
     expect(world.pageAsks).toBe(3);
   });
 
-  it('[web-691] asks nothing inside the client app or the Android app', async () => {
+  it('[web-700] asks nothing inside the client app or the Android app', async () => {
     vi.stubGlobal('rumoBridge', { kind: 'client-app', listServers: async () => [] });
     world.page = newer;
     render();
@@ -113,7 +113,7 @@ describe('a new version of the page', () => {
     expect(world.pageAsks).toBe(0);
   });
 
-  it('[web-691] asks nothing in the development server', async () => {
+  it('[web-700] asks nothing in the development server', async () => {
     vi.stubEnv('DEV', true);
     world.page = newer;
     await opened();
@@ -121,7 +121,7 @@ describe('a new version of the page', () => {
     expect(world.pageAsks).toBe(0);
   });
 
-  it('[web-692] reloads only on Reload, and is gone when the server serves this page again', async () => {
+  it('[web-701] reloads only on Reload, and is gone when the server serves this page again', async () => {
     world.page = newer;
     const { user, environment } = await opened();
     await advance(MINUTE);
@@ -134,7 +134,7 @@ describe('a new version of the page', () => {
     expect(environment.reload).toHaveBeenCalledOnce();
   });
 
-  it('[web-692] leaves an open dialog and what was typed in it where they are', async () => {
+  it('[web-701] leaves an open dialog and what was typed in it where they are', async () => {
     world.machines = [{ name: 'laptop', clientStatus: 'current' }];
     world.page = newer;
     const { user, environment } = await opened();
@@ -148,7 +148,7 @@ describe('a new version of the page', () => {
     expect(environment.reload).not.toHaveBeenCalled();
   });
 
-  it('[web-693] asks at once when the update state says the served page changed', async () => {
+  it('[web-702] asks at once when the update state says the served page changed', async () => {
     world.page = own;
     world.update = updateState({
       installedWeb: PART_VERSION,

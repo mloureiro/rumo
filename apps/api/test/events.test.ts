@@ -28,6 +28,8 @@ import {
 import { loadConfig } from '../src/modules/index.js';
 import { createServer } from '../src/server.js';
 import { createOpenStreams } from '../src/streams.js';
+import { systemClock } from '../src/clock.js';
+import { createWorkerReport } from '../src/modules/machine/index.js';
 import { tokenHash } from '@rumo/sealing';
 import { CONTRACT_HEADERS, CLIENT_TOKEN, MACHINE_TOKEN, loginEnv, noLoginEnv } from './helpers.js';
 import {
@@ -132,6 +134,7 @@ const node = async (options: {
     },
     streams: createOpenStreams(),
     events: bus,
+    workerReport: createWorkerReport(systemClock),
   };
   const app = await createServer(loadConfig(options.env ?? noLoginEnv()), services, {
     handlerSets: [eventsHandlers(options.timings ?? FAST)],

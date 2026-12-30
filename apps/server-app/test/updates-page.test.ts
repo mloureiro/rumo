@@ -86,7 +86,7 @@ describe('the Updates page on a server that updates itself', { timeout: 420_000 
     expect(await page.evaluate(() => Reflect.get(window, 'openedOnce'))).toBe(true);
   });
 
-  it('[server-app-217] an open tab says the updated browser client is ready, Reload brings it, and the running task is untouched', async () => {
+  it('[server-app-221] an open tab says the updated browser client is ready, Reload brings it, and the running task is untouched', async () => {
     let source: WebSource | undefined;
     const env: Record<string, string> = {
       RUMO_KEYCHAIN_PROMPTS: 'off',

@@ -11,7 +11,12 @@ import { Link } from 'react-router';
 
 import { ArrowUpRight } from '../../components/icons.js';
 import { useDraftStore } from '../../drafts/index.js';
-import { LinkRulesProvider, useCompactShell, usePhone } from '../../components/index.js';
+import {
+  LinkRulesProvider,
+  useCompactShell,
+  useIsSilent,
+  usePhone,
+} from '../../components/index.js';
 import type { OfflineMachine } from '../../components/machines/index.js';
 import { ServerScope, type ServerEntry } from '../../servers/index.js';
 import { useListOrigin } from '../../tasks/task-origin.js';
@@ -22,7 +27,7 @@ import { replyDraftName } from '../task/compose.js';
 import { ErrorLine } from '../task/ErrorLine.js';
 import { PullRequestMark } from '../task/Attachments.js';
 import { showQuestionCard } from '../task/question-card.js';
-import { initialPicks, type Choice, type Question } from '../task/question-model.js';
+import { initialPicks, questionLead, type Choice, type Question } from '../task/question-model.js';
 import { QUESTION_HINT, QuestionCards, UnreadableQuestion } from '../task/QuestionCards.js';
 import {
   attemptCommand,
@@ -82,11 +87,11 @@ function reporting(
     setEpic: (epicId) => sent(false, actions.setEpic(epicId)),
     setLabels: (labels) => sent(false, actions.setLabels(labels)),
     setIcon: (icon) => sent(false, actions.setIcon(icon)),
-    reply: (text, resume) => sent(resume, actions.reply(text, resume), text),
+    reply: (text, resume, noteId) => sent(resume, actions.reply(text, resume, noteId), text),
     dismiss: (noteId) => sent(false, actions.dismiss(noteId)),
     answer: (...given) => sent(true, actions.answer(...given), given[3]),
-    send: (text) => sent(true, actions.send(text), text),
-    stop: (text) => sent(true, actions.stop(text), text),
+    send: (text, noteId) => sent(true, actions.send(text, noteId), text),
+    stop: (text, noteId) => sent(true, actions.stop(text, noteId), text),
     takeBack: () => sent(true, actions.takeBack()),
     done: () => sent(true, actions.done()),
     rerun: () => sent(true, actions.rerun()),
@@ -161,6 +166,7 @@ function Panel(props: ListAnswerProps & { readonly data: TaskData }): ReactNode 
   const question = view === undefined ? null : openQuestionOf(view);
   const answer = useAnswer(taskId, question);
   const now = useNow();
+  const silent = useIsSilent();
   const compact = useCompactShell();
   const phone = usePhone();
   const origin = useListOrigin();
@@ -207,8 +213,10 @@ function Panel(props: ListAnswerProps & { readonly data: TaskData }): ReactNode 
       ({ note }) => note.author === 'agent' && note.kind === 'comment',
     );
     const asked = question?.questions?.map((entry) => entry.question) ?? [];
-    const said = loaded.thread.find(({ note }) => note.id === question?.noteId)?.body?.trim() ?? '';
-    const lead = said === '' || [...asked, asked.join(' ')].includes(said) ? null : said;
+    const lead = questionLead(
+      loaded.thread.find(({ note }) => note.id === question?.noteId)?.body ?? null,
+      question?.questions ?? [],
+    );
     const message =
       last === undefined ? null : (
         <ListMessage key={last.note.id} entry={last} now={now} asked={asked} />
@@ -222,7 +230,7 @@ function Panel(props: ListAnswerProps & { readonly data: TaskData }): ReactNode 
           errors={taskErrors({
             action: actions.failure?.sentence ?? null,
             run: runErrorOf(loaded),
-            refreshFailed: data.failure !== null,
+            refreshFailed: data.failure !== null && !silent,
           })}
           now={now}
           compact={compact}

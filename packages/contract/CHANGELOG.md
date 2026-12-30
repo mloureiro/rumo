@@ -1,8 +1,16 @@
 # Changelog
 
-## 1.19.0
+## 1.21.0
 
 The update state says what is needed to update the browser client by itself. `installedWeb` is the version the server serves. `latest.web` is a newer one, and `latest.webWithServer` is true when this server cannot serve it, so it comes with a server update. `canGoBackWeb` is the version `update/back` returns the browser client to; when it is set, `back` does that and leaves the server as it is. `running` lists the ids of the tasks that run on the server's own computer. All of them are optional, because an older server app sends none. A job or a result of `kind: web` is the browser client's. No route, request or feature changes, and the contract level stays 1.
+
+## 1.20.0
+
+The `stopped-workers` feature marks a server that is told when the worker on its own host is stopped. Only a server with a control socket advertises it. `machines/list` takes an optional `withStoppedWorkers`, and with `withStoppedWorkers=true` the answer carries `stoppedWorkers`, one `{ name, reason, since }` for each of the caller's machines whose worker is reported stopped, or an empty list. `reason` is `keychain`, `credentials`, `crash` or `setup`. A request without the flag gets the 1.19 shape, so an older client keeps parsing it, and a client sets the flag only when the server advertises the feature, because an older server refuses the unknown key. The contract level stays 1.
+
+## 1.19.0
+
+The `message-note-id` feature marks a server that takes the id of a message's note from the sender, so a message sent again after a lost answer is written once. `tasks/reply`, `tasks/send` and `tasks/stop`, the machine commands `reply`, `send`, `stop`, `add-note` and `wake`, take an optional `noteId`; `stop` refuses one with no `message`. A repeat of a note the task already has answers as a success with the task as it is now, whatever its state: no note, no move, no resume and no stop. An id taken by a note of another task or another author answers `conflict`, which `add-note` and `wake` now declare. A client sends `noteId` only when the server advertises the feature, because an older server refuses the unknown key. No answer changes shape. The contract level stays 1.
 
 ## 1.18.0
 

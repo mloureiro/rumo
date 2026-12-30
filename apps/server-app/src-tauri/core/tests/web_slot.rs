@@ -67,7 +67,7 @@ impl Bed {
 }
 
 #[test]
-fn server_app_208_after_the_app_changes_the_copy_that_wins_is_the_newer_one_this_server_can_serve()
+fn server_app_212_after_the_app_changes_the_copy_that_wins_is_the_newer_one_this_server_can_serve()
 {
     // The version and contract of the copy inside the app, and whether the downloaded 0.0.7 stays.
     let cases = [
@@ -94,7 +94,7 @@ fn server_app_208_after_the_app_changes_the_copy_that_wins_is_the_newer_one_this
 }
 
 #[test]
-fn server_app_209_the_link_starts_at_the_app_and_goes_back_to_it_when_a_folder_is_removed() {
+fn server_app_213_the_link_starts_at_the_app_and_goes_back_to_it_when_a_folder_is_removed() {
     let bed = Bed::new();
     let web = bed.slot().link().parent().unwrap().to_path_buf();
 
@@ -114,7 +114,7 @@ fn server_app_209_the_link_starts_at_the_app_and_goes_back_to_it_when_a_folder_i
 }
 
 #[test]
-fn server_app_210_an_open_tab_finds_the_files_of_the_version_replaced_and_no_older_one() {
+fn server_app_214_an_open_tab_finds_the_files_of_the_version_replaced_and_no_older_one() {
     let bed = Bed::new();
     bed.slot().settle().unwrap();
 
@@ -135,7 +135,7 @@ fn server_app_210_an_open_tab_finds_the_files_of_the_version_replaced_and_no_old
 }
 
 #[test]
-fn server_app_210_a_release_that_cannot_be_served_is_refused_and_changes_nothing() {
+fn server_app_214_a_release_that_cannot_be_served_is_refused_and_changes_nothing() {
     let bed = Bed::new();
     bed.slot().settle().unwrap();
     let refused = |version: &str| bed.slot().install(version).unwrap_err();
@@ -156,7 +156,7 @@ fn server_app_210_a_release_that_cannot_be_served_is_refused_and_changes_nothing
 }
 
 #[test]
-fn server_app_210_an_archive_with_a_link_or_a_path_that_leaves_the_folder_is_refused() {
+fn server_app_214_an_archive_with_a_link_or_a_path_that_leaves_the_folder_is_refused() {
     let entries = |name: &str, link: bool| {
         vec![
             Entry {
@@ -182,7 +182,7 @@ fn server_app_210_an_archive_with_a_link_or_a_path_that_leaves_the_folder_is_ref
 }
 
 #[test]
-fn server_app_209_a_link_to_a_folder_outside_the_releases_is_replaced() {
+fn server_app_213_a_link_to_a_folder_outside_the_releases_is_replaced() {
     let bed = Bed::new();
     let outside = bed.dir.path().join("outside");
     page(&outside, "0.0.9", 1, "1.4.0");

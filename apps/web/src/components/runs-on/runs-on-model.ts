@@ -1,5 +1,7 @@
 import type { MachineState } from '@rumo/contract';
 
+import type { WorkerStop } from '../machines/worker-stop.js';
+
 export type RunsOnValue = {
   readonly machine: string;
   readonly directoryId: string;
@@ -10,6 +12,7 @@ export interface RunsOnMachine {
   readonly lastSeenAt: number | null;
   readonly clientStatus: MachineState;
   readonly clientVersion: string | null;
+  readonly stopped?: WorkerStop;
 }
 
 export interface RunsOnDirectory {
@@ -29,7 +32,11 @@ export interface RunsOnGroup {
   readonly online: boolean | null;
   readonly listing: MachineDirectories;
   readonly refused?: string;
+  readonly stopped?: WorkerStop;
 }
+
+const stopOf = (from: { readonly stopped?: WorkerStop }): { readonly stopped?: WorkerStop } =>
+  from.stopped === undefined ? {} : { stopped: from.stopped };
 
 export function refusalOf(
   machine: Pick<RunsOnMachine, 'name' | 'clientStatus' | 'clientVersion'>,
@@ -67,14 +74,14 @@ export function groupsOf(
     const listing = listings.get(machine.name) ?? { status: 'loading' as const };
     if (listing.status === 'ready' && listing.directories.length === 0) continue;
     const refused = refusalOf(machine, versionToInstall);
+    const answering =
+      onlineWithinSeconds === null ? null : isOnline(machine.lastSeenAt, onlineWithinSeconds, now);
     groups.push({
       ...(refused === undefined ? {} : { refused }),
+      ...stopOf(machine),
       machine: machine.name,
       lastSeenAt: machine.lastSeenAt,
-      online:
-        onlineWithinSeconds === null
-          ? null
-          : isOnline(machine.lastSeenAt, onlineWithinSeconds, now),
+      online: machine.stopped === undefined ? answering : false,
       listing:
         listing.status === 'ready'
           ? {
@@ -122,6 +129,7 @@ export type Consequence =
       readonly machine: string;
       readonly path: string;
       readonly lastSeenAt: number | null;
+      readonly stopped?: WorkerStop;
     }
   | { readonly kind: 'pinned-refused'; readonly sentence: string }
   | { readonly kind: 'any-refused'; readonly sentence: string }
@@ -135,6 +143,7 @@ export type OfflineConsequence =
       readonly kind: 'holder-offline';
       readonly machine: string;
       readonly lastSeenAt: number | null;
+      readonly stopped?: WorkerStop;
     }
   | { readonly kind: 'none-connected' };
 
@@ -163,6 +172,7 @@ export const isConnected = (
   machines.some(
     (machine) =>
       machine.clientStatus !== 'incompatible' &&
+      machine.stopped === undefined &&
       isOnline(machine.lastSeenAt, onlineWithinSeconds, now),
   );
 
@@ -175,7 +185,12 @@ export function offlineConsequence(
   if (holder === undefined || able.some((group) => group.online !== false)) return null;
   if (able.some((group) => group.listing.status !== 'ready')) return null;
   return connected
-    ? { kind: 'holder-offline', machine: holder.machine, lastSeenAt: holder.lastSeenAt }
+    ? {
+        kind: 'holder-offline',
+        machine: holder.machine,
+        lastSeenAt: holder.lastSeenAt,
+        ...stopOf(holder),
+      }
     : { kind: 'none-connected' };
 }
 
@@ -225,6 +240,7 @@ export function consequenceOf(
           machine: value.machine,
           path: unlisted.path,
           lastSeenAt: group.lastSeenAt,
+          ...stopOf(group),
         }
       : { kind: 'pinned', machine: value.machine, path: unlisted.path };
   }
@@ -237,6 +253,7 @@ export function consequenceOf(
         machine: group.machine,
         path: directory.path,
         lastSeenAt: group.lastSeenAt,
+        ...stopOf(group),
       }
     : { kind: 'pinned', machine: group.machine, path: directory.path };
 }

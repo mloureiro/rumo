@@ -326,7 +326,7 @@ With `WEB_ROOT` set, the API serves the browser client's build: GET and HEAD onl
 root are not followed, byte ranges as today (api-108, api-109). Every answer, API or static, carries the header
 table from the contract (api-110, web-079). There is no separate front process.
 `WEB_ROOT` can be a link that is swapped while the API runs: it is resolved on each request, and a missing or refused
-asset answers `no-store` (api-172).
+asset answers `no-store` (api-181).
 
 The CSP for the browser client is the table's, with one widening:
 `connect-src 'self' https: http://localhost:* http://127.0.0.1:* http://[::1]:*`, because one browser client talks
@@ -337,8 +337,13 @@ the IPC origin, because all server traffic goes through the bridge.
 
 With `CONTROL_SOCKET` set, the API listens on a Unix socket (mode 600) for local administration by its wrapper:
 `hold` (finish in-flight requests, close the database, answer 503 with the data headers on every route except
-`/healthz`), `resume`, `pair-code`, and `status` (api-111). The server app uses `hold` and `resume` around a
-backup (server-app-035) and `pair-code` for "Pair a device…".
+`/healthz`), `resume`, `pair-code`, `status` (api-111) and `worker`. The server app uses `hold` and `resume`
+around a backup (server-app-035) and `pair-code` for "Pair a device…".
+
+`worker` is the one command with a body: `{ owner, machine, stopped: { reason, since } | null }`, at most 4 KB
+(api-177). The server app sends it when the state of its worker changes, when the API is healthy again and every
+60 s. The API keeps the last one in memory for 150 s, announces only a change (api-178), and names the stopped
+machine to its owner in `machines/list` with `withStoppedWorkers` (api-179). No network route takes a report.
 
 ### Server updates
 

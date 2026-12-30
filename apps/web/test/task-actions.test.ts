@@ -2,6 +2,7 @@ import {
   answerClientTaskRoute,
   applyPolishClientTaskRoute,
   dismissQuestionClientTaskRoute,
+  doneClientTaskRoute,
   editClientTaskRoute,
   forkClientTaskRoute,
   getClientTaskRoute,
@@ -1152,6 +1153,24 @@ describe('actions per status', () => {
     expect(world.moves[0]).toMatchObject({ status: 'todo', startInput: expect.any(String) });
   });
 
+  it.each([
+    ['Move to Todo', 'backlog', 'The task could not be moved.'],
+    ['Mark done', 'needs-me', 'Nothing was changed.'],
+  ] as const)(
+    '[web-513] a refused %s says that the task is running',
+    async (name, status, lead) => {
+      await world.seed({ id: ID, title: 'Taken', status });
+      world.refusedMoves = 'The task changed.';
+      world.failCommand = doneClientTaskRoute.path;
+      const { user } = openTask();
+      await user.click(await panelButton(name));
+
+      const sentence = `${lead} It is running: wait until it reports back.`;
+      await waitFor(() => expect(errorLine()).toHaveTextContent(sentence));
+      expect(toastOf()).toHaveTextContent(sentence);
+    },
+  );
+
   it('[web-513] Try again after a refused Discard and then a refused Start starts and does not discard', async () => {
     await seedProposal();
     world.failCommand = setClosedClientTaskRoute.path;
@@ -1162,7 +1181,7 @@ describe('actions per status', () => {
     world.failCommand = null;
     world.refusedMoves = 'The task changed.';
     await startFromDialog(user);
-    await waitFor(() => expect(errorLine()).toHaveTextContent('Nothing was changed.'));
+    await waitFor(() => expect(errorLine()).toHaveTextContent('The task could not be moved.'));
     const again = await screen.findByRole('button', { name: 'Try again' });
     world.refusedMoves = null;
     await user.click(again);
@@ -1325,6 +1344,59 @@ describe('action panel groups', () => {
         await waitFor(async () => expect(await notices()).toEqual([text]));
       },
     );
+
+    const WHY = 'laptop is stopped: its credentials command fails.';
+    const stopLaptop = (): void => {
+      world.features = [...world.features, 'stopped-workers'];
+      world.stoppedWorkers = [{ name: 'laptop', reason: 'credentials', since: isoAt(0) }];
+    };
+
+    it.each([
+      {
+        name: 'stopped',
+        minutesSilent: 1,
+        stopped: true,
+        text: `Paused. ${WHY} This task waits for it.`,
+      },
+      {
+        name: 'silent',
+        minutesSilent: 10,
+        stopped: false,
+        text: 'Paused. laptop is offline, last seen 10 min ago. This task waits for it.',
+      },
+      {
+        name: 'online',
+        minutesSilent: 1,
+        stopped: false,
+        text: "Paused to free its slot. The next run resumes the agent's session on laptop.",
+      },
+    ])(
+      '[web-190] a paused task whose machine is $name, where the server reports stops',
+      async ({ minutesSilent, stopped, text }) => {
+        if (stopped) stopLaptop();
+        else world.features = [...world.features, 'stopped-workers'];
+        world.machines = [
+          { name: 'laptop', clientStatus: 'current', lastSeenAt: isoAt(-minutes(minutesSilent)) },
+        ];
+        await seedPinned({ paused: true, next: 'resume' });
+        openTask();
+
+        await waitFor(async () => expect(await notices()).toEqual([text]));
+      },
+    );
+
+    it('[web-696] a running task on a stopped machine says so, with no activity time', async () => {
+      stopLaptop();
+      world.machines = [{ name: 'laptop', clientStatus: 'current', lastSeenAt: isoAt(0) }];
+      await seedPinned({ lastActiveAt: isoAt(-minutes(3)) });
+      world.tasks = world.tasks.map((task) => ({ ...task, status: 'running' }));
+      openTask();
+
+      await waitFor(async () =>
+        expect(await notices()).toEqual([`${WHY} This task is not running.`]),
+      );
+      expect(screen.queryByText(/^active /)).toBeNull();
+    });
   });
 
   it('[web-114] a closed task shows its line and a filled Reopen', async () => {
@@ -1703,6 +1775,30 @@ describe('questions', () => {
     expect(within(thread).getAllByText(/A warm colour/)).toHaveLength(1);
     expect(within(thread).queryByText(/Which colour should the badge use\?/)).toBeInTheDocument();
     expect(within(await form()).getByText(/A warm colour/)).toBeInTheDocument();
+  });
+
+  it('[web-669] puts what the agent said before its questions above their cards', async () => {
+    await world.seed({
+      id: ID,
+      title: 'Asking',
+      status: 'needs-me',
+      overrides: { openQuestion: true },
+    });
+    await world.seedNotes(ID, [
+      {
+        id: 'q1',
+        author: 'agent',
+        kind: 'question',
+        body: 'Two decisions on the badge.',
+        questions: [COLOUR, SCOPE],
+      },
+    ]);
+    openTask();
+    const cards = await form();
+
+    const thread = screen.getByRole('region', { name: 'Thread' });
+    const said = within(thread).getByText('Two decisions on the badge.');
+    expect(said.compareDocumentPosition(cards)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   it('[web-055] keeps Submit answer disabled and names the question without an answer', async () => {
@@ -2230,4 +2326,273 @@ describe('the box between a command and the refreshed task', () => {
     await waitFor(() => expect(boxButton('Mark done')).toBeEnabled());
     expect(boxButton('Stop')).toBeUndefined();
   });
+});
+
+describe('a message sent again', () => {
+  const ROUTES = {
+    reply: replyClientTaskRoute,
+    send: sendClientTaskRoute,
+    stop: stopClientTaskRoute,
+  };
+  const LOST = 'The connection to the server was lost. The message may have been sent.';
+  const REPEATS = 'Sending it again will not repeat it.';
+
+  beforeEach(() => {
+    world.features = [...world.features, 'message-note-id'];
+  });
+
+  const task = (status: TaskStatus) => world.seed({ id: ID, title: 'Busy', status });
+  const noteIds = (route: { path: string }) =>
+    world.commandsTo(route).map((body) => body.noteId as string | undefined);
+  const notes = () => (world.threads.get(ID) ?? []) as { id: string }[];
+  const failed = () => waitFor(() => expect(errorLine()).not.toBeNull());
+  const type = async (user: ReturnType<typeof openTask>['user'], text: string) =>
+    user.type(await replyBox(), text);
+  const press = async (user: ReturnType<typeof openTask>['user'], name: string) => {
+    await waitFor(async () => expect(await panelButton(name)).toBeEnabled());
+    await user.click(await panelButton(name));
+  };
+  const emptied = () => waitFor(async () => expect(await replyBox()).toHaveValue(''));
+  const loseAnswerAndReload = (route: { path: string }) => {
+    world.answerFates.set(route.path, 'answer-lost');
+    world.failReads = true;
+  };
+  const reloadFails = async () => {
+    await advance(5_000);
+    await failed();
+  };
+  const reload = async () => {
+    world.failReads = false;
+    await act(async () => world.push('changed'));
+  };
+
+  it.each([
+    ['Send & continue', 'needs-me', ROUTES.reply],
+    ['Send', 'running', ROUTES.send],
+    ['Comment', 'running', ROUTES.reply],
+    ['Stop & send', 'running', ROUTES.stop],
+  ] as const)(
+    '[web-690] %s after a lost answer carries the same note id and writes one note',
+    async (button, status, route) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      await task(status);
+      const { user } = openTask();
+      await type(user, 'carry on');
+      loseAnswerAndReload(route);
+      await press(user, button);
+      await reloadFails();
+      expect(errorLine()).toHaveTextContent(`${LOST} ${REPEATS}`);
+
+      await press(user, button);
+
+      await advance(5_000);
+      await emptied();
+      expect(noteIds(route)).toEqual([expect.any(String), noteIds(route)[0]]);
+      expect(notes()).toHaveLength(1);
+    },
+  );
+
+  it('[web-690] a Send that never arrived keeps its id for Send & continue once the run ended', async () => {
+    await task('running');
+    const { user } = openTask();
+    await type(user, 'carry on');
+    world.neverArrives.add(ROUTES.send.path);
+    await press(user, 'Send');
+    await failed();
+
+    world.task(ID).status = 'needs-me';
+    await act(async () => world.push('changed'));
+    await panelButton('Send & continue');
+    // A press that lands as the buttons change is dropped.
+    vi.spyOn(performance, 'now').mockReturnValue(performance.now() + 10_000);
+    await press(user, 'Send & continue');
+
+    await emptied();
+    expect(noteIds(ROUTES.reply)).toEqual(noteIds(ROUTES.send));
+    expect(notes()).toHaveLength(1);
+  });
+
+  it('[web-690] a message that never arrived goes with its id after the page is opened again', async () => {
+    await task('needs-me');
+    const first = openTask();
+    await type(first.user, 'carry on');
+    world.neverArrives.add(ROUTES.reply.path);
+    await press(first.user, 'Send & continue');
+    await failed();
+    first.unmount();
+
+    const { user } = openTask();
+    await press(user, 'Send & continue');
+
+    await emptied();
+    expect(noteIds(ROUTES.reply)).toEqual([expect.any(String), noteIds(ROUTES.reply)[0]]);
+    expect(notes()).toHaveLength(1);
+  });
+
+  const others = [
+    ['with another intent', 'Comment', async () => undefined],
+    [
+      'with changed text',
+      'Send & continue',
+      async (user: ReturnType<typeof openTask>['user']) => type(user, ' now'),
+    ],
+    [
+      'typed again after the box was emptied',
+      'Send & continue',
+      async (user: ReturnType<typeof openTask>['user']) => {
+        await user.clear(await replyBox());
+        await type(user, 'carry on');
+      },
+    ],
+  ] as const;
+
+  it.each(others)('[web-691] a message %s has another id', async (_name, first, change) => {
+    await task('needs-me');
+    const { user } = openTask();
+    await type(user, 'carry on');
+    world.neverArrives.add(ROUTES.reply.path);
+    await press(user, first);
+    await failed();
+
+    await change(user);
+    await press(user, 'Send & continue');
+
+    await emptied();
+    const [before, after] = noteIds(ROUTES.reply);
+    expect(after).toEqual(expect.any(String));
+    expect(after).not.toBe(before);
+  });
+
+  it('[web-691] the same text after a sent message has another id, even when the reload failed', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await task('running');
+    const { user } = openTask();
+    await type(user, 'carry on');
+    world.failReads = true;
+    await press(user, 'Send');
+    await advance(5_000);
+    await emptied();
+
+    await type(user, 'carry on');
+    await press(user, 'Send');
+
+    await waitFor(() => expect(noteIds(ROUTES.send)).toHaveLength(2));
+    expect(noteIds(ROUTES.send)[1]).not.toBe(noteIds(ROUTES.send)[0]);
+  });
+
+  it('[web-692] the box and the error line clear once the conversation shows the message', async () => {
+    await task('running');
+    const { user } = openTask();
+    await type(user, 'carry on');
+    world.answerFates.set(ROUTES.send.path, 'answer-lost');
+    await press(user, 'Send');
+
+    await emptied();
+    await waitFor(() => expect(errorLine()).toBeNull());
+    expect(world.commandsTo(ROUTES.send)).toHaveLength(1);
+
+    await type(user, 'carry on');
+    await press(user, 'Send');
+    await waitFor(() => expect(noteIds(ROUTES.send)).toHaveLength(2));
+    expect(noteIds(ROUTES.send)[1]).not.toBe(noteIds(ROUTES.send)[0]);
+  });
+
+  it('[web-692] text added before the conversation shows the message stays, without the line', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await task('running');
+    const { user } = openTask();
+    await type(user, 'carry on');
+    loseAnswerAndReload(ROUTES.send);
+    await press(user, 'Send');
+    await reloadFails();
+    await type(user, ' and more');
+
+    await reload();
+
+    await waitFor(() => expect(errorLine()).toBeNull());
+    expect(await replyBox()).toHaveValue('carry on and more');
+    await press(user, 'Send');
+    await waitFor(() => expect(noteIds(ROUTES.send)).toHaveLength(2));
+    expect(noteIds(ROUTES.send)[1]).not.toBe(noteIds(ROUTES.send)[0]);
+  });
+
+  it('[web-692] a box emptied by hand after a lost message takes its line along', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await task('running');
+    const { user } = openTask();
+    await type(user, 'carry on');
+    loseAnswerAndReload(ROUTES.send);
+    await press(user, 'Send');
+    await reloadFails();
+    expect(errorLine()).toHaveTextContent(`${LOST} ${REPEATS}`);
+
+    await user.clear(await replyBox());
+
+    expect(errorLine()?.textContent ?? '').not.toContain(REPEATS);
+  });
+
+  it('[web-692] a message that shows up under the line of another command leaves that line', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await task('needs-me');
+    const { user } = openTask();
+    await type(user, 'carry on');
+    loseAnswerAndReload(ROUTES.reply);
+    await press(user, 'Comment');
+    await reloadFails();
+
+    world.failCommand = doneClientTaskRoute.path;
+    world.failReads = false;
+    await press(user, 'Mark done');
+
+    await emptied();
+    expect(errorLine()).toHaveTextContent(
+      'Nothing was changed. It is running: wait until it reports back.',
+    );
+  });
+
+  it('[web-693] a message with no answer is given up, keeps its text and is tried again with its id', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await task('needs-me');
+    const { user } = openTask();
+    await type(user, 'carry on');
+    world.answerFates.set(ROUTES.reply.path, 'never-answers');
+    world.failReads = true;
+    await press(user, 'Send & continue');
+    await waitFor(() => expect(world.commandsTo(ROUTES.reply)).toHaveLength(1));
+    expect(await panelButton('Send & continue')).toBeDisabled();
+
+    await advance(CREATE_TIMEOUT_MS);
+    await reloadFails();
+
+    expect(errorLine()).toHaveTextContent(
+      `The server took too long to answer. The message may have been sent. ${REPEATS}`,
+    );
+    expect(await replyBox()).toHaveValue('carry on');
+    expect(await panelButton('Send & continue')).toBeEnabled();
+    await user.click(await screen.findByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(noteIds(ROUTES.reply)).toHaveLength(2));
+    expect(noteIds(ROUTES.reply)[1]).toBe(noteIds(ROUTES.reply)[0]);
+  });
+
+  it.each([
+    ['Send', ROUTES.send],
+    ['Comment', ROUTES.reply],
+    ['Stop & send', ROUTES.stop],
+  ] as const)(
+    '[web-693] %s on a server without message ids sends none and says to check first',
+    async (button, route) => {
+      world.features = [];
+      await task('running');
+      const { user } = openTask();
+      await type(user, 'carry on');
+      world.neverArrives.add(route.path);
+      await press(user, button);
+      await failed();
+
+      expect(errorLine()).toHaveTextContent(
+        `${LOST} Check the conversation before sending it again.`,
+      );
+      expect(world.commandsTo(route)[0]).not.toHaveProperty('noteId');
+    },
+  );
 });

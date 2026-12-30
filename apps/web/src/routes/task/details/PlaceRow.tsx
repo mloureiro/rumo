@@ -1,7 +1,7 @@
 import type { WireTranscriptRun } from '@rumo/contract';
 import { useState, type ReactNode } from 'react';
 
-import type { OfflineMachine } from '../../../components/machines/index.js';
+import { stoppedSentence, type OfflineMachine } from '../../../components/machines/index.js';
 import { homePath, RunsOn, type RunsOnValue } from '../../../components/runs-on/index.js';
 import { Desktop, Shuffle, Warning, WifiSlash } from '../../../components/icons.js';
 import { ConfirmDialog, useSilentReason, type SaveMarks } from '../../../components/index.js';
@@ -102,9 +102,11 @@ export function PlaceRow(props: {
             {offline === null ? null : (
               <p className="rumo-details-under" data-tone="offline">
                 <WifiSlash size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />{' '}
-                {offline.lastSeenAt === null
-                  ? 'offline, never seen'
-                  : `offline, last seen ${agoText(offline.lastSeenAt, now)}`}
+                {offline.stopped !== null && task.machine !== null
+                  ? stoppedSentence(task.machine, offline.stopped)
+                  : offline.lastSeenAt === null
+                    ? 'offline, never seen'
+                    : `offline, last seen ${agoText(offline.lastSeenAt, now)}`}
               </p>
             )}
           </>

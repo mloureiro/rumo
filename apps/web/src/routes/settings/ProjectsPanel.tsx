@@ -47,12 +47,14 @@ function useFolderStates(): ReadonlyMap<string, FolderState> {
   const states = new Map<string, FolderState>();
   if (!declared.settled || declared.failed) return states;
   const online = new Map(presence.machines?.map((entry) => [entry.machine.name, entry.online]));
+  const stopped = new Map(presence.machines?.map((entry) => [entry.machine.name, entry.stopped]));
   for (const projectId of new Set(declared.directories.map((folder) => folder.projectId))) {
     const folders = declared.directories.filter((folder) => folder.projectId === projectId);
     const machines = [...new Set(folders.map((folder) => folder.machine))];
     states.set(projectId, {
       unreadable: folders.filter((folder) => folder.path === UNREADABLE_DIRECTORY).length,
       offlineOn: machines.every((name) => online.get(name) === false) ? machines.join(', ') : null,
+      awayWord: machines.every((name) => stopped.get(name)) ? 'stopped' : 'offline',
     });
   }
   return states;

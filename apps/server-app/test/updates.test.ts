@@ -181,7 +181,7 @@ describe('an update of the server with the real binaries', { timeout: 420_000 },
     expect(journal()?.result?.tasks).toEqual([{ id: second, state: 'back' }]);
   });
 
-  it('[server-app-216] a newer browser client is put in place while a task runs, and no request, task or API process is lost', async () => {
+  it('[server-app-220] a newer browser client is put in place while a task runs, and no request, task or API process is lost', async () => {
     let source: WebSource | undefined;
     const env: Record<string, string> = {
       RUMO_KEYCHAIN_PROMPTS: 'off',

@@ -7,10 +7,17 @@ import { DATA_HEADERS } from '@rumo/contract';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { runCli } from '../src/cli.js';
-import { createHoldGate } from '../src/modules/control/index.js';
+import { fixedClock } from '../src/clock.js';
+import {
+  createHoldGate,
+  startControlSocket,
+  type ControlTarget,
+} from '../src/modules/control/index.js';
 import type { Env } from '../src/modules/index.js';
+import { createWorkerReport } from '../src/modules/machine/index.js';
 import { startServer, type Started } from '../src/start.js';
 import { CONTRACT_HEADERS, JSON_HEADERS } from './helpers.js';
+import { call, issue, listen, OWNER, startBoard } from './machine-support.js';
 import { newSigner } from './signing.js';
 
 const PAIR_CODE_SHAPE = /^[A-Z0-9]{4}-[A-Z0-9]{4}$/;
@@ -50,6 +57,7 @@ const control = (
   socketPath: string,
   command: string,
   method = 'POST',
+  body?: string,
 ): Promise<{ status: number; body: Record<string, unknown> }> =>
   new Promise((resolve, reject) => {
     const call = request({ socketPath, path: `/${command}`, method }, (response) => {
@@ -63,7 +71,7 @@ const control = (
       );
     });
     call.on('error', reject);
-    call.end();
+    call.end(body);
   });
 
 const captured = async (
@@ -197,6 +205,141 @@ describe('control channel', () => {
     expect(drained).toBe(true);
     gate.release();
     expect(gate.isHeld()).toBe(false);
+  });
+
+  const stop = { reason: 'keychain', since: '2026-12-29T12:48:02.000Z' } as const;
+  const report = (socket: string, body: unknown) =>
+    control(socket, 'worker', 'POST', typeof body === 'string' ? body : JSON.stringify(body));
+
+  it('[api-177] the control socket takes a worker report that the list then shows, and no network route takes one', async () => {
+    const { socket, started } = await boot({ REQUEST_SIGNATURE: 'off' });
+    const headers = { ...JSON_HEADERS, ...CONTRACT_HEADERS };
+    const issued = await fetch(`${started.url}/api/client/machines/issue`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ name: 'mac' }),
+    });
+    expect(issued.status).toBe(200);
+    const body = { owner: 'owner', machine: 'mac', stopped: stop };
+
+    const posted = await fetch(`${started.url}/worker`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(body),
+    });
+    expect(posted.status).toBe(404);
+    expect(await report(socket, body)).toEqual({ status: 200, body: { ok: true } });
+
+    const listed = await fetch(`${started.url}/api/client/machines/list?withStoppedWorkers=true`, {
+      headers,
+    });
+    expect(await listed.json()).toMatchObject({ stoppedWorkers: [{ name: 'mac', ...stop }] });
+  });
+
+  it('[api-177] refuses a report over 4 KB or of another shape, takes one while held, and lets the other commands take any body', async () => {
+    const { socket } = await boot();
+    const good = { owner: 'owner', machine: 'mac', stopped: stop };
+    for (const body of [
+      JSON.stringify(good) + ' '.repeat(4096),
+      { ...good, stopped: { ...stop, reason: 'asleep' } },
+      { ...good, stopped: { ...stop, detail: 'exit 1' } },
+      { owner: 'owner', machine: 'mac' },
+      'not json',
+      '',
+    ])
+      expect((await report(socket, body)).status).toBe(400);
+    expect((await report(socket, { ...good, stopped: null })).status).toBe(200);
+
+    const large = 'x'.repeat(100_000);
+    expect((await control(socket, 'status', 'POST', large)).status).toBe(200);
+    expect((await control(socket, 'hold', 'POST', 'not json')).status).toBe(200);
+    expect(await report(socket, good)).toEqual({ status: 200, body: { ok: true } });
+    expect((await control(socket, 'resume', 'POST', JSON.stringify(good))).status).toBe(200);
+  });
+
+  const watched = async () => {
+    const clock = fixedClock(new Date('2026-12-29T13:00:00.000Z'));
+    const workerReport = createWorkerReport(clock);
+    const board = await startBoard({ workerReport });
+    const dir = mkdtempSync(join(tmpdir(), 'ab-ctl-'));
+    const socket = join(dir, 'c.sock');
+    const channel = await startControlSocket(socket, {
+      events: board.events,
+      workerReport,
+    } as ControlTarget);
+    const close = async () => {
+      await channel.close();
+      await board.close();
+      rmSync(dir, { recursive: true, force: true });
+    };
+    const after = (seconds: number) => clock.set(new Date(clock.now().getTime() + seconds * 1000));
+    return { board, socket, after, close };
+  };
+
+  it('[api-178] only a report that changes what the board shows announces a change', async () => {
+    const { board, socket, after, close } = await watched();
+    const heard = await listen(board);
+    const announced = async (stopped: unknown) => {
+      const before = heard.length;
+      expect((await report(socket, { owner: OWNER, machine: 'mac', stopped })).status).toBe(200);
+      return heard.slice(before).map((message) => message.kind);
+    };
+    try {
+      expect(await announced(null)).toEqual([]);
+      expect(await announced(stop)).toEqual(['change']);
+      after(60);
+      expect(await announced(stop)).toEqual([]);
+      expect(await announced({ ...stop, reason: 'crash' })).toEqual(['change']);
+      expect(
+        await announced({ ...stop, reason: 'crash', since: '2026-12-29T13:00:00.000Z' }),
+      ).toEqual(['change']);
+      after(150);
+      expect(await announced({ ...stop, reason: 'crash' })).toEqual(['change']);
+      expect(await announced(null)).toEqual(['change']);
+      expect(await announced(null)).toEqual([]);
+    } finally {
+      await close();
+    }
+  });
+
+  it('[api-179] machines/list names a stopped worker only when asked, for 150 s, to its owner, and never a revoked one', async () => {
+    const { board, socket, after, close } = await watched();
+    const list = async (withStoppedWorkers: boolean) =>
+      (
+        await call(board, 'client.machines.list', {
+          ...(withStoppedWorkers ? { withStoppedWorkers: 'true' } : {}),
+        } as never)
+      ).body;
+    const stoppedOf = async (owner: string) => {
+      await report(socket, { owner, machine: 'mac', stopped: stop });
+      return (await list(true)).stoppedWorkers;
+    };
+    try {
+      await issue(board, 'mac');
+      expect(await stoppedOf(OWNER)).toEqual([{ name: 'mac', ...stop }]);
+      expect(await list(false)).not.toHaveProperty('stoppedWorkers');
+      after(149);
+      expect((await list(true)).stoppedWorkers).toHaveLength(1);
+      after(1);
+      expect((await list(true)).stoppedWorkers).toEqual([]);
+      expect(await stoppedOf('someone-else')).toEqual([]);
+      await call(board, 'client.machines.revoke', { name: 'mac' });
+      expect(await stoppedOf(OWNER)).toEqual([]);
+    } finally {
+      await close();
+    }
+  });
+
+  it('[api-180] advertises stopped-workers only with a control socket', async () => {
+    const features = async (env: Env) => {
+      const { started } = await boot(env);
+      const version = (await (await fetch(`${started.url}/api/version`)).json()) as {
+        features: string[];
+      };
+      return version.features;
+    };
+    expect(await features({})).toContain('stopped-workers');
+    expect(await features({ CONTROL_SOCKET: undefined })).not.toContain('stopped-workers');
   });
 
   it('[api-120] pair-code answers an XXXX-XXXX code that pairs a key and works once', async () => {

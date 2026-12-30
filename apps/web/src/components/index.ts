@@ -27,6 +27,7 @@ export { ServersButton } from './ServersButton.js';
 export { GateHeadProvider } from './gate-head.js';
 export { settingsBlocked, useShellState } from './shell-state.js';
 export { ConnectionBanners } from './ConnectionBanners.js';
+export { StoppedWorkerNotice } from './StoppedWorkerNotice.js';
 export { useNotificationPermission } from './notification-permission.js';
 export type { Permission } from './notification-permission.js';
 export { NeedsMeNotifier } from './NeedsMeNotifier.js';
@@ -40,6 +41,8 @@ export { DismissButton } from './DismissButton.js';
 export { FormFailure } from './FormFailure.js';
 export {
   createFailureSentence,
+  messageFailureSentence,
+  NOTHING_CHANGED,
   failureKindOf,
   failureSentence,
   OUTCOME_UNKNOWN,

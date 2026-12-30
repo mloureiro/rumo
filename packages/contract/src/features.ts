@@ -35,7 +35,9 @@ export const FEATURE_LABELS = {
   'apply-polish': 'applying a polished prompt',
   'run-directory': 'the directory of each run',
   'schedule-project': 'moving a schedule to another project',
+  'stopped-workers': 'stopped workers',
   'server-update': 'server updates',
+  'message-note-id': 'messages that can be sent again',
 } as const;
 
 export type Feature = keyof typeof FEATURE_LABELS;

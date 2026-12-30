@@ -28,6 +28,10 @@ the dialog or reloading the page, gets the first task. When that try made the ta
 dialog says so and keeps the text. Create task ends on the server's answer, without waiting for the board, and gives up
 after 20 seconds with a line that says the task may exist.
 
+A message is written once, however many times it is sent. Sending it again after a lost answer, also after closing the
+box or reloading the page, adds no second note. When the conversation shows that it arrived, the box empties. A message
+gives up after 20 seconds, and its line says that it may have been sent.
+
 Fork works the same way: its draft keeps one id until the fork is made. New epic, New project and the two forms of the
 set-up guide send one id for as long as they are open, so a second click after a lost answer makes nothing twice. These
 creates also give up after 20 seconds, and none of them waits for the board to reload.

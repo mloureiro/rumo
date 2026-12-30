@@ -33,10 +33,11 @@ export function carryQuery(href: string, search: string): { pathname: string; se
 export interface MachineOption {
   readonly name: string;
   readonly online: boolean | null;
+  readonly stopped?: boolean;
 }
 
 export function machineOptions(
-  machines: readonly { readonly name: string; readonly online: boolean | null }[],
+  machines: readonly MachineOption[],
   schedules: readonly ScheduleView[],
   feeds: readonly MachineFeeds[],
   chosen: string | null,
@@ -44,6 +45,7 @@ export function machineOptions(
   const known = new Map<string, boolean | null>(
     machines.map((machine) => [machine.name, machine.online]),
   );
+  const stopped = new Set(machines.filter((machine) => machine.stopped).map(({ name }) => name));
   const others = [
     ...schedules.flatMap((schedule) => schedule.wire.machine ?? []),
     ...feeds.map((machine) => machine.name),
@@ -51,7 +53,7 @@ export function machineOptions(
   ];
   for (const name of others) if (!known.has(name)) known.set(name, null);
   return [...known]
-    .map(([name, online]) => ({ name, online }))
+    .map(([name, online]) => ({ name, online, ...(stopped.has(name) ? { stopped: true } : {}) }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 

@@ -107,12 +107,13 @@ connected worker (`## 023: Connect worker… window`).
    `Worker: Stopped — waiting for Keychain access`, the menu-bar icon is the attention icon and its tooltip is the
    row's text. macOS asks once whether Rumo Server may send notifications; allow it. A notification reads
    `The worker is stopped` and `macOS is asking for access to the Keychain. Choose Always Allow and the worker starts.`
-3. Choose Always Allow in the Keychain dialog. The worker starts, the row reads `Worker: Running`, the icon returns to the
+3. While the worker is stopped, open the board: the line at the top and Settings › Machines say Stopped.
+4. Choose Always Allow in the Keychain dialog. The worker starts, the row reads `Worker: Running`, the icon returns to the
    plain mark and the notification leaves the Notification Center.
-4. Repeat steps 1 and 2, then choose Deny. A new notification replaces the old one and says that macOS refused access
+5. Repeat steps 1 and 2, then choose Deny. A new notification replaces the old one and says that macOS refused access
    and to choose Restart worker. Only one notification of the app is in the Notification Center.
-5. Quit the app and open it again. The notification of the earlier run is gone before a new one is shown.
-6. In System Settings › Notifications turn Rumo Server off and repeat steps 1 and 2. No notification appears, the row
+6. Quit the app and open it again. The notification of the earlier run is gone before a new one is shown.
+7. In System Settings › Notifications turn Rumo Server off and repeat steps 1 and 2. No notification appears, the row
    and the icon still say the worker is stopped, and `<root>/logs/app.log` has one line `notification not shown`.
 
 Expected: one notification per stop, gone once the worker is up.

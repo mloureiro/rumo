@@ -5,11 +5,12 @@ import { useDraftStore } from './use-draft.js';
 export interface CreateAttempt {
   readonly id: string;
   readonly edited: boolean;
+  readonly content?: string;
 }
 
 export interface CreateAttempts {
   current(): CreateAttempt | null;
-  begin(): CreateAttempt;
+  begin(content?: string): CreateAttempt;
   edit(): void;
   end(): void;
 }
@@ -17,8 +18,14 @@ export interface CreateAttempts {
 const parseAttempt = (raw: string | null): CreateAttempt | null => {
   if (raw === null) return null;
   try {
-    const { id, edited } = JSON.parse(raw) as { id?: unknown; edited?: unknown };
-    return typeof id === 'string' ? { id, edited: edited === true } : null;
+    const { id, edited, content } = JSON.parse(raw) as {
+      id?: unknown;
+      edited?: unknown;
+      content?: unknown;
+    };
+    return typeof id === 'string'
+      ? { id, edited: edited === true, ...(typeof content === 'string' ? { content } : {}) }
+      : null;
   } catch {
     return null;
   }
@@ -39,7 +46,14 @@ export function useCreateAttempt(name: string): CreateAttempts {
   };
   return {
     current,
-    begin: () => keep(current() ?? { id: crypto.randomUUID(), edited: false }),
+    begin: (content = '') => {
+      const prior = current();
+      return keep(
+        prior !== null && (prior.content ?? '') === content
+          ? prior
+          : { id: crypto.randomUUID(), edited: false, content },
+      );
+    },
     edit: () => {
       const attempt = current();
       if (attempt !== null) keep({ ...attempt, edited: true });

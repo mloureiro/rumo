@@ -186,7 +186,7 @@ describe('[api-108] static files', () => {
   });
 });
 
-describe('[api-172] a root that is a link', () => {
+describe('[api-181] a root that is a link', () => {
   let slot = '';
   let link = '';
 

@@ -24,6 +24,7 @@ import {
   stopWatchClientTaskRoute,
   takeBackClientTaskRoute,
   wakeNowClientTaskRoute,
+  type AnyRoute,
   type Effort,
   type Priority,
   type RouteRequest,
@@ -38,13 +39,16 @@ import {
   failureKindOf,
   failureSentence,
   loadFailed,
+  messageFailureSentence,
+  NOTHING_CHANGED,
   parseLinkRules,
   useFailure,
   useLoadError,
+  WHEN_RUNNING,
   type LinkRule,
   type OwnReasons,
 } from '../../components/index.js';
-import type { FailureKind } from '../../components/request-failure.js';
+import { OUTCOME_UNKNOWN, type FailureKind } from '../../components/request-failure.js';
 import { useKeys } from '../../keys/index.js';
 import { ApiError } from '../../session/index.js';
 import { featuresOf, useServers } from '../../servers/index.js';
@@ -124,6 +128,7 @@ export type WaitsOutcome = 'saved' | 'refused' | 'failed';
 export interface ActionFailure {
   readonly sentence: string;
   readonly retriable: boolean;
+  readonly unsure: boolean;
 }
 
 export interface TaskActions {
@@ -150,9 +155,9 @@ export interface TaskActions {
   setIcon(icon: string | null): Promise<boolean>;
   removePr(prId: string): Promise<string | null>;
   stopWatch(watchId: string): Promise<string | null>;
-  reply(text: string, resume: boolean): Promise<boolean>;
-  send(text: string): Promise<boolean>;
-  stop(text?: string): Promise<boolean>;
+  reply(text: string, resume: boolean, noteId?: string): Promise<boolean>;
+  send(text: string, noteId?: string): Promise<boolean>;
+  stop(text?: string, noteId?: string): Promise<boolean>;
   takeBack(): Promise<boolean>;
   done(): Promise<boolean>;
   rerun(): Promise<boolean>;
@@ -184,7 +189,10 @@ export async function attemptCommand(
   if (!done) actions.offerRetry(() => void attemptCommand(actions, call));
 }
 
-const NOTHING_CHANGED = 'Nothing was changed.';
+const unlessRunning =
+  (lead: string) =>
+  (error: unknown): string =>
+    failureSentence(lead, error, WHEN_RUNNING);
 const UNANSWERED: readonly FailureKind[] = ['connection', 'unavailable'];
 const LOAD_FAILED = 'Could not load the task.';
 const LOAD_UNREADABLE: OwnReasons = { unreadable: LOAD_FAILED };
@@ -376,11 +384,12 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
         queryKey: boardKey(data.serverId, data.keys.keyId),
       }),
   });
-  const panelFailure = useFailure<boolean>();
+  const panelFailure = useFailure<Pick<ActionFailure, 'retriable' | 'unsure'>>();
   const [again, setAgain] = useState<(() => void) | null>(null);
   const command = (
     call: (client: ServerClient) => Promise<unknown>,
-    lead = NOTHING_CHANGED,
+    describe = (error: unknown): string => failureSentence(NOTHING_CHANGED, error),
+    carriesMessage = false,
   ): Promise<boolean> => {
     panelFailure.clear();
     setAgain(null);
@@ -392,14 +401,32 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
       .then(
         () => true,
         (error: unknown) => {
-          panelFailure.report(
-            failureSentence(lead, error),
-            !UNANSWERED.includes(failureKindOf(error)),
-          );
+          const kind = failureKindOf(error);
+          panelFailure.report(describe(error), {
+            retriable: !UNANSWERED.includes(kind),
+            unsure: carriesMessage && OUTCOME_UNKNOWN.includes(kind),
+          });
           return false;
         },
       );
   };
+  const repeatable = data.features.includes('message-note-id');
+  const noted = (noteId: string | undefined) =>
+    repeatable && noteId !== undefined ? { noteId } : {};
+  const message = <R extends AnyRoute>(
+    route: R,
+    request: () => Promise<RouteRequest<R>>,
+  ): Promise<boolean> =>
+    command(
+      async (client) => {
+        const body = await request();
+        return withDeadline(CREATE_TIMEOUT_MS, undefined, (signal) =>
+          callRoute(client, route, body, { signal }),
+        );
+      },
+      (error) => messageFailureSentence(error, repeatable),
+      true,
+    );
   const apply = (call: (client: ServerClient) => Promise<unknown>): Promise<boolean> =>
     setting.mutateAsync(call).then(
       () => true,
@@ -425,7 +452,8 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
         ? null
         : {
             sentence: panelFailure.failure.sentence,
-            retriable: panelFailure.failure.key && again !== null,
+            retriable: panelFailure.failure.key.retriable && again !== null,
+            unsure: panelFailure.failure.key.unsure,
           },
     busy: panel.isPending,
     offerRetry: (retry) => {
@@ -488,33 +516,43 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
       send('The watch could not be stopped.', (client) =>
         callRoute(client, stopWatchClientTaskRoute, { id, watchId }),
       ),
-    reply: (text, resume) =>
-      command(async (client) =>
-        callRoute(client, replyClientTaskRoute, {
-          id,
-          message: await sealNote(keys, id, 'comment', text),
-          resume,
-        }),
-      ),
-    send: (text) =>
-      command(async (client) =>
-        callRoute(client, sendClientTaskRoute, {
-          id,
-          message: await sealNote(keys, id, 'comment', text),
-        }),
-      ),
-    stop: (text) =>
-      command(async (client) =>
-        callRoute(client, stopClientTaskRoute, {
-          id,
-          ...(text === undefined ? {} : { message: await sealNote(keys, id, 'comment', text) }),
-        }),
-      ),
+    reply: (text, resume, noteId) =>
+      message(replyClientTaskRoute, async () => ({
+        id,
+        message: await sealNote(keys, id, 'comment', text),
+        resume,
+        ...noted(noteId),
+      })),
+    send: (text, noteId) =>
+      message(sendClientTaskRoute, async () => ({
+        id,
+        message: await sealNote(keys, id, 'comment', text),
+        ...noted(noteId),
+      })),
+    stop: (text, noteId) =>
+      text === undefined
+        ? command((client) => callRoute(client, stopClientTaskRoute, { id }))
+        : message(stopClientTaskRoute, async () => ({
+            id,
+            message: await sealNote(keys, id, 'comment', text),
+            ...noted(noteId),
+          })),
     takeBack: () => command((client) => callRoute(client, takeBackClientTaskRoute, { id })),
-    done: () => command((client) => callRoute(client, doneClientTaskRoute, { id })),
-    rerun: () => command((client) => callRoute(client, rerunClientTaskRoute, { id })),
+    done: () =>
+      command(
+        (client) => callRoute(client, doneClientTaskRoute, { id }),
+        unlessRunning(NOTHING_CHANGED),
+      ),
+    rerun: () =>
+      command(
+        (client) => callRoute(client, rerunClientTaskRoute, { id }),
+        unlessRunning(NOTHING_CHANGED),
+      ),
     setClosed: (closed) =>
-      command((client) => callRoute(client, setClosedClientTaskRoute, { id, closed })),
+      command(
+        (client) => callRoute(client, setClosedClientTaskRoute, { id, closed }),
+        unlessRunning(NOTHING_CHANGED),
+      ),
     move: (status, startText) =>
       command(async (client) => {
         const shape = taskOf().promptShape;
@@ -527,19 +565,22 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
           status,
           ...(startInput === undefined ? {} : { startInput }),
         });
-      }),
+      }, unlessRunning('The task could not be moved.')),
     startAnyway: (startText) =>
-      command(async (client) => {
-        const shape = taskOf().promptShape;
-        const startInput =
-          startText === undefined || shape === null
-            ? undefined
-            : await sealPromptAsUser(keys, id, shape, startText);
-        return callRoute(client, startAnywayClientTaskRoute, {
-          id,
-          ...(startInput === undefined ? {} : { startInput }),
-        });
-      }, 'The task could not be started.'),
+      command(
+        async (client) => {
+          const shape = taskOf().promptShape;
+          const startInput =
+            startText === undefined || shape === null
+              ? undefined
+              : await sealPromptAsUser(keys, id, shape, startText);
+          return callRoute(client, startAnywayClientTaskRoute, {
+            id,
+            ...(startInput === undefined ? {} : { startInput }),
+          });
+        },
+        (error) => failureSentence('The task could not be started.', error),
+      ),
     openFollowUp: async (followUpId) => {
       try {
         const followUp = await decryptTask(

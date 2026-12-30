@@ -5,6 +5,8 @@ import { codeHash, FLOW_TTL_MS, newFlowId, newPairingCode } from '../../auth/ind
 import type { Clock } from '../../clock.js';
 import type { Load } from '../access-log/load.js';
 import type { HoldableDatabase } from '../database/index.js';
+import { announceChange, type EventBus } from '../events/index.js';
+import { workerReportSchema, type WorkerReport } from '../machine/index.js';
 import type { ApiConfig } from '../registry.js';
 import type { OpenStreams } from '../../streams.js';
 import type { HoldGate } from './hold-gate.js';
@@ -16,6 +18,8 @@ export interface ControlTarget {
   database: HoldableDatabase;
   streams: OpenStreams;
   load: Load;
+  events: EventBus;
+  workerReport: WorkerReport;
 }
 
 export interface ControlSocket {
@@ -71,11 +75,38 @@ const status = (target: ControlTarget): Answer =>
     requests: target.load.read(),
   });
 
-const COMMANDS: Record<string, (target: ControlTarget) => Promise<Answer> | Answer> = {
+const REPORT_BYTES = 4096;
+
+const readReport = async (request: IncomingMessage): Promise<unknown> => {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of request as AsyncIterable<Buffer>) {
+    size += chunk.length;
+    if (size <= REPORT_BYTES) chunks.push(chunk);
+  }
+  if (size > REPORT_BYTES) return undefined;
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  } catch {
+    return undefined;
+  }
+};
+
+const worker = async (target: ControlTarget, request: IncomingMessage): Promise<Answer> => {
+  const report = workerReportSchema.safeParse(await readReport(request));
+  if (!report.success) return refuse(400, 'not a worker report');
+  if (target.workerReport.take(report.data)) await announceChange(target.events, report.data.owner);
+  return answer(200, { ok: true });
+};
+
+type Command = (target: ControlTarget, request: IncomingMessage) => Promise<Answer> | Answer;
+
+const COMMANDS: Record<string, Command> = {
   '/pair-code': pairCode,
   '/hold': hold,
   '/resume': resume,
   '/status': status,
+  '/worker': worker,
 };
 
 const send = (response: ServerResponse, result: Answer): void => {
@@ -92,13 +123,13 @@ const handle = async (
   request: IncomingMessage,
   response: ServerResponse,
 ): Promise<void> => {
-  request.resume();
   const path = (request.url ?? '').split('?')[0] ?? '';
   const command = COMMANDS[path];
+  if (command !== worker || request.method !== 'POST') request.resume();
   if (command === undefined) return send(response, refuse(404, 'unknown command'));
   if (request.method !== 'POST') return send(response, refuse(405, 'use POST'));
   try {
-    send(response, await command(target));
+    send(response, await command(target, request));
   } catch (error) {
     send(response, refuse(500, error instanceof Error ? error.message : String(error)));
   }

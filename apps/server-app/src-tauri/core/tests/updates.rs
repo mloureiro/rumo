@@ -252,7 +252,7 @@ fn server_app_128_only_a_version_newer_than_the_installed_one_is_offered() {
 }
 
 #[test]
-fn server_app_211_the_newest_browser_client_this_server_can_serve_wins_over_a_newer_one() {
+fn server_app_215_the_newest_browser_client_this_server_can_serve_wins_over_a_newer_one() {
     let listed = |marks: &[(&str, Option<bool>)]| -> Vec<Release> {
         marks
             .iter()
@@ -279,7 +279,7 @@ fn server_app_211_the_newest_browser_client_this_server_can_serve_wins_over_a_ne
 }
 
 #[test]
-fn server_app_215_an_app_whose_bundle_was_swapped_under_it_is_told_apart() {
+fn server_app_219_an_app_whose_bundle_was_swapped_under_it_is_told_apart() {
     let bed = Bed::new();
     let app = bed.dir.path().join("Rumo Server.app");
     let executable = app.join("Contents/MacOS/rumo-server");
