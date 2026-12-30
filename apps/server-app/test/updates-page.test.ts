@@ -86,6 +86,46 @@ describe('the Updates page on a server that updates itself', { timeout: 420_000 
     expect(await page.evaluate(() => Reflect.get(window, 'openedOnce'))).toBe(true);
   });
 
+  it('[server-app-231] turned on in the page, a release that appears is installed and shown with nothing pressed', async () => {
+    const { app, source } = await startUpdatableApp({
+      released: false,
+      updatedBefore: true,
+      deskTimings: 'first=1000,every=2000,spread=0,gap=0,poll=200,hold=1000,look=500,tick=100',
+    });
+    apps.push(app);
+    sources.push(source);
+    keepResumedSessionsRunning(app.toolDir);
+    await app.enrol();
+    const directory = join(app.scratch, 'work');
+    mkdirSync(directory, { recursive: true });
+    expect(app.board(['dirs', 'add', directory]).code).toBe(0);
+    const made = app.board(
+      ['schedule', '--json', '--title', 'Count the boxes', '--auto-done', '#stub: sleep 90'],
+      { cwd: directory },
+    );
+    expect(made.code, made.stderr).toBe(0);
+    await until(() => agentsOf(app.scratch).length > 0, 'the stub claude process', 90);
+
+    browser = await chromium.launch();
+    const page: Page = await browser.newPage();
+    page.setDefaultTimeout(180_000);
+    const heading = (name: string) => page.getByRole('heading', { name, exact: true });
+    const toggle = page.getByRole('switch', { name: 'Update by itself' });
+
+    await page.goto(`${app.url}/settings/updates`);
+    await page.getByLabel(/passphrase/i).fill(keySetup.passphrase);
+    await page.getByRole('button', { name: 'Unlock', exact: true }).click();
+    await page.evaluate(() => Reflect.set(window, 'openedOnce', true));
+    await toggle.click();
+    await page.getByRole('switch', { name: 'Update by itself', checked: true }).waitFor();
+
+    source.publish('0.0.1');
+    await heading('Version 0.0.1 waits for 1 task').waitFor();
+    await heading('Updated from 0.0.0 to 0.0.1').waitFor();
+    expect(await toggle.isChecked()).toBe(true);
+    expect(await page.evaluate(() => Reflect.get(window, 'openedOnce'))).toBe(true);
+  });
+
   it('[server-app-221] an open tab says the updated browser client is ready, Reload brings it, and the running task is untouched', async () => {
     let source: WebSource | undefined;
     const env: Record<string, string> = {

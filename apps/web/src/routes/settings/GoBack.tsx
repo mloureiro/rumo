@@ -1,16 +1,20 @@
 import { Button } from '@mantine/core';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 
 import { ArrowCounterClockwise } from '../../components/icons.js';
+import { useTitleWhenGone } from './use-title-when-gone.js';
 
 export function GoBack(props: {
   readonly to: string;
   readonly label?: string;
   readonly busy: boolean;
+  readonly headingRef: RefObject<HTMLHeadingElement | null>;
   readonly onClick: () => void;
 }): ReactNode {
+  const button = useTitleWhenGone(props.headingRef);
   return (
     <Button
+      ref={button}
       variant="default"
       className="rumo-button-accent"
       leftSection={

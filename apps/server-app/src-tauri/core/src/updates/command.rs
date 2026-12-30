@@ -1,9 +1,9 @@
-use std::io::Write;
+use std::io::{self, Write};
 use std::path::Path;
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::updates::socket;
 
@@ -18,6 +18,7 @@ pub enum UpdateCommand {
     WhenIdle,
     Cancel,
     Back,
+    Auto(bool),
 }
 
 fn text<'a>(value: &'a Value, key: &str) -> &'a str {
@@ -146,6 +147,12 @@ pub fn describe(state: &Value) -> Vec<String> {
             });
         }
     }
+    if let Some(auto) = state["auto"].as_bool() {
+        lines.push(format!(
+            "updates by itself: {}",
+            if auto { "on" } else { "off" }
+        ));
+    }
     if let Some(message) = state["blocked"]["message"].as_str() {
         lines.push(format!("blocked: {message}"));
     }
@@ -158,7 +165,11 @@ struct Session<'a> {
 
 impl Session<'_> {
     fn ask(&self, command: &str, when: Option<&str>) -> Result<Value, String> {
-        let mut answer = socket::ask(self.socket, command, when)
+        Self::answered(socket::ask(self.socket, command, when))
+    }
+
+    fn answered(answer: io::Result<Value>) -> Result<Value, String> {
+        let mut answer = answer
             .map_err(|error| format!("Rumo Server does not answer, is it running? ({error})"))?;
         if answer["ok"] == true {
             Ok(answer["state"].take())
@@ -194,6 +205,10 @@ impl Session<'_> {
             }
             UpdateCommand::Cancel => self.ask("cancel", None),
             UpdateCommand::Back => self.ask("back", None),
+            UpdateCommand::Auto(on) => Self::answered(socket::send(
+                self.socket,
+                &json!({ "command": "auto", "on": on }),
+            )),
         }
     }
 }

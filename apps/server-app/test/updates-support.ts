@@ -126,18 +126,30 @@ export interface UpdatableApp {
   readonly env: Record<string, string>;
 }
 
-export async function startUpdatableApp(): Promise<UpdatableApp> {
+export interface UpdatableOptions {
+  readonly deskTimings?: string;
+  readonly released?: boolean;
+  // The journal of an install that an update already went through on.
+  readonly updatedBefore?: boolean;
+}
+
+export async function startUpdatableApp(options: UpdatableOptions = {}): Promise<UpdatableApp> {
   let installed = '';
   let source: Source | undefined;
   const env: Record<string, string> = {
     RUMO_KEYCHAIN_PROMPTS: 'off',
-    RUMO_DESK_TIMINGS: 'gap=0,poll=200,hold=1000,look=500,wait=20000,nudge=15000,tick=100',
+    RUMO_DESK_TIMINGS:
+      options.deskTimings ?? 'gap=0,poll=200,hold=1000,look=500,wait=20000,nudge=15000,tick=100',
     RUMO_UPDATE_TIMINGS: 'lock=60000,report=90000,start=60000,stop=60000,relaunch=90000,poll=200',
   };
   const app = await startApp({
     env,
     program: () => join(installed, 'Contents/MacOS/rumo-server'),
-    prepare: async ({ scratch }) => {
+    prepare: async ({ root, scratch }) => {
+      if (options.updatedBefore === true) {
+        mkdirSync(join(root, 'updates'), { recursive: true });
+        writeFileSync(join(root, 'updates/state.json'), JSON.stringify({ v: 1, installed: OLD }));
+      }
       source = await releaseSource(scratch);
       installed = makeApp(join(scratch, 'apps/Rumo Server Copy.app'), OLD);
       const opener = join(scratch, 'open.sh');
@@ -156,7 +168,7 @@ export RUMO_APP_VERSION
       chmodSync(opener, 0o755);
       env['RUMO_OPEN_PROGRAM'] = opener;
       env['RUMO_RELEASES_URL'] = source.url;
-      source.publish('0.0.1');
+      if (options.released !== false) source.publish('0.0.1');
     },
   });
   return { app, source: source as Source, installed, env };

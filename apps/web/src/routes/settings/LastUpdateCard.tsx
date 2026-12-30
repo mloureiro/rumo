@@ -1,5 +1,5 @@
 import type { UiUpdateState } from '@rumo/contract';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 
 import { Notice } from '../../components/index.js';
 import { useNow } from '../../time/clock.js';
@@ -10,6 +10,7 @@ import {
   sentence,
   stopsAll,
   fullSentence,
+  goBackLabel,
   goBackTarget,
   isWeb,
   whenText,
@@ -24,6 +25,7 @@ export function LastUpdateCard(props: {
   readonly state: UiUpdateState;
   readonly titleOf: TitleOf;
   readonly busy: boolean;
+  readonly headingRef: RefObject<HTMLHeadingElement | null>;
   readonly onBack: () => void;
 }): ReactNode {
   const { state, titleOf } = props;
@@ -62,8 +64,9 @@ export function LastUpdateCard(props: {
         <div className="rumo-update-actions">
           <GoBack
             to={target.to}
-            {...(isWeb(result) && target.part === 'server' ? { label: `server ${target.to}` } : {})}
+            label={goBackLabel(result, target)}
             busy={props.busy}
+            headingRef={props.headingRef}
             onClick={props.onBack}
           />
         </div>

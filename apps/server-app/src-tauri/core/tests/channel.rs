@@ -99,6 +99,8 @@ fn server_app_159_the_socket_is_the_users_alone_and_takes_only_the_listed_reques
         ),
         (r#"{"command":"cancel"}"#, Request::Cancel),
         (r#"{"command":"back"}"#, Request::Back),
+        (r#"{"command":"auto","on":true}"#, Request::Auto(true)),
+        (r#"{"command":"auto","on":false}"#, Request::Auto(false)),
     ] {
         let answer = bed.send(format!("{line}\n").as_bytes()).unwrap();
         assert_eq!(answer["ok"], true, "{line}");
@@ -112,6 +114,8 @@ fn server_app_159_the_socket_is_the_users_alone_and_takes_only_the_listed_reques
         r#"{"command":"start","when":"later"}"#,
         r#"{"command":"start","when":"now","version":"9.9.9"}"#,
         r#"{"command":"auto"}"#,
+        r#"{"command":"auto","on":"yes"}"#,
+        r#"{"command":"status","on":true}"#,
     ] {
         let answer = bed.send(format!("{line}\n").as_bytes()).unwrap();
         assert_eq!(answer["error"]["code"], "invalid", "{line}");
@@ -204,9 +208,15 @@ fn server_app_164_the_terminal_commands_check_before_they_start_and_say_why_they
         ("when-idle", UpdateCommand::WhenIdle),
         ("cancel", UpdateCommand::Cancel),
         ("back", UpdateCommand::Back),
+        ("auto on", UpdateCommand::Auto(true)),
+        ("auto off", UpdateCommand::Auto(false)),
     ] {
         assert_eq!(
-            parse(["update".into(), args.into()]),
+            parse(
+                std::iter::once("update")
+                    .chain(args.split(' '))
+                    .map(Into::into)
+            ),
             Invocation::Update(command)
         );
     }
@@ -226,6 +236,8 @@ fn server_app_164_the_terminal_commands_check_before_they_start_and_say_why_they
         bed.asked(),
         [Request::Status, Request::Check, Request::Start(When::Idle)]
     );
+    let (code, _, _) = run_command(&bed.socket(), UpdateCommand::Auto(true));
+    assert_eq!((code, bed.asked().last()), (0, Some(&Request::Auto(true))));
     drop(server);
 
     let _server = bed.serve(

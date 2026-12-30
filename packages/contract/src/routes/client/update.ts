@@ -58,7 +58,13 @@ export const backClientUpdateRoute = clientCommand('update/back', {
 export const autoClientUpdateRoute = clientCommand('update/auto', {
   request: z.object({ on: z.boolean() }).strict(),
   response: uiUpdateState,
-  errors: ['forbidden', 'update-auto-unavailable'],
+  errors: [
+    'forbidden',
+    'conflict',
+    'update-job-running',
+    'update-failed',
+    'update-auto-unavailable',
+  ],
   ...update,
 });
 

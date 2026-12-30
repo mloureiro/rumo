@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.23.0
+
+The server app can update by itself. `auto` in the update state is now a boolean, and stays null from a server app that has no such switch; a client of an earlier version reads the boolean as null. `update/auto` turns it on and off, and may now also answer `conflict`, `update-job-running` or `update-failed`; it answers `update-auto-unavailable` when the server app does not know the request. The state takes an optional `heldWeb`, the browser client versions the owner went back from. A job with `by: auto` is one the switch queued. `blocked` may carry the codes `disk`, `needs-keychain`, `first-by-hand`, `tried` and `cancelled`, all with `stops: auto`. No route, request or feature changes, and the contract level stays 1.
+
 ## 1.22.0
 
 The update state says what is needed to update the browser client by itself. `installedWeb` is the version the server serves. `latest.web` is a newer one, and `latest.webWithServer` is true when this server cannot serve it, so it comes with a server update. `canGoBackWeb` is the version `update/back` returns the browser client to; when it is set, `back` does that and leaves the server as it is. `running` lists the ids of the tasks that run on the server's own computer. All of them are optional, because an older server app sends none. A job or a result of `kind: web` is the browser client's. No route, request or feature changes, and the contract level stays 1.

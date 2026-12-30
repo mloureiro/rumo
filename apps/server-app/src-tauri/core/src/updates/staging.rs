@@ -9,6 +9,7 @@ use std::time::Duration;
 use serde::Deserialize;
 
 use crate::cli_run::{Output, run_cancellable};
+use crate::keychain_protocol::VERSION;
 use crate::paths::{IDENTIFIER, PRODUCT_NAME};
 use crate::updates::archive;
 use crate::updates::releases::{Fetched, version_numbers};
@@ -16,13 +17,24 @@ use crate::updates::releases::{Fetched, version_numbers};
 const PARTIAL_SUFFIX: &str = ".partial";
 const TOOL_LIMIT: Duration = Duration::from_secs(5 * 60);
 
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Manifest {
     pub commit: String,
     pub contract: u64,
     pub contract_version: String,
     pub schema_version: Option<String>,
+    #[serde(default)]
+    pub needs_keychain: bool,
+    #[serde(default)]
+    pub keychain_helper: Option<u32>,
+}
+
+impl Manifest {
+    // A newer helper is a program macOS does not know yet, so it asks once for each item.
+    pub fn asks_for_the_keychain(&self) -> bool {
+        self.needs_keychain || self.keychain_helper.is_some_and(|helper| helper > VERSION)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

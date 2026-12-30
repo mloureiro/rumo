@@ -6,7 +6,7 @@ use std::time::Duration;
 use crate::cli_run::{SHORT, reason_of, run_cancellable};
 use crate::keychain_helper::Unasked;
 use crate::updates::releases::{NewerWeb, Part, Releases, Trust, newer_web, newest_after};
-use crate::updates::staging;
+use crate::updates::staging::{self, Staged};
 use crate::worker_paths::fallback_tail;
 use crate::worker_setup::WorkerSetup;
 
@@ -33,19 +33,14 @@ impl Tools {
         Ok(newest_after(&releases, installed).map(|release| release.version.clone()))
     }
 
-    pub fn stage(
-        &self,
-        version: &str,
-        into: &Path,
-        cancel: &AtomicBool,
-    ) -> Result<PathBuf, String> {
+    pub fn stage(&self, version: &str, into: &Path, cancel: &AtomicBool) -> Result<Staged, String> {
         let fetched = self.releases.fetch(
             Part::ServerApp,
             version,
             &self.downloads.join(version),
             cancel,
         )?;
-        staging::stage(&fetched, into, cancel).map(|staged| staged.app)
+        staging::stage(&fetched, into, cancel)
     }
 
     pub fn newer_web(

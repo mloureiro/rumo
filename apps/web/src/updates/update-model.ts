@@ -155,7 +155,8 @@ export const whenText = (iso: string, now: number): string => {
   return `${dayText(at)} at ${time}`;
 };
 
-export const sentence = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+export const sentence = (text: string): string =>
+  text.startsWith('macOS') ? text : text.charAt(0).toUpperCase() + text.slice(1);
 
 export const fullSentence = (text: string): string =>
   /[.!?]$/.test(text) ? sentence(text) : `${sentence(text)}.`;
@@ -186,12 +187,126 @@ const TRUST: Readonly<Record<UiUpdateState['trust'], string>> = {
   unknown: 'This page does not know how downloads are checked.',
 };
 
-export function footnote(state: UiUpdateState, now: number): string {
-  const card = firstCard(state).kind;
-  // These two first cards have no line that says when the server was last looked at.
-  const checked =
-    card === 'queued' || card === 'failed' ? `${fullSentence(checkedText(state, now))} ` : '';
-  return `${checked}${TRUST[state.trust]}`;
+export const trustText = (state: UiUpdateState): string => TRUST[state.trust];
+
+// The label of the button that does this update by hand, as the card shows it now.
+export function byHandLabel(state: UiUpdateState, tasksRun: boolean): string {
+  const card = firstCard(state);
+  if (card.kind === 'failed') return 'Try again';
+  return card.kind === 'ready' && card.part === 'server' && !tasksRun ? 'Update' : 'Update now';
+}
+
+export interface SwitchReason {
+  readonly text: string;
+  readonly muted: boolean;
+}
+
+export const APP_MANAGEMENT_ABOVE_TEXT =
+  'It does not update by itself until you have done what the card above says.';
+export const triedAgainText = (version: string): string =>
+  `Version ${version} is tried again after the next check.`;
+export const heldText = (version: string): string =>
+  `Version ${version} is not tried again by itself. A newer version installs by itself.`;
+
+const APP_MANAGEMENT = 'app-management';
+
+const warning = (text: string): SwitchReason => ({ text, muted: false });
+const quiet = (text: string): SwitchReason => ({ text, muted: true });
+
+function blockedReason(
+  state: UiUpdateState,
+  blocked: NonNullable<UiUpdateState['blocked']>,
+  button: string,
+): SwitchReason {
+  const version = state.latest.server;
+  const own = fullSentence(blocked.message);
+  const byHand = version === null ? 'When the next version is ready, update once by hand' : null;
+  switch (blocked.code) {
+    case 'keychain':
+      return warning(
+        `macOS would ask for permission to read the worker's keys. ${byHand === null ? `Press ${button} once` : byHand} while you are at the Mac, and choose Always Allow.`,
+      );
+    case APP_MANAGEMENT:
+      return warning(
+        `macOS does not let Rumo Server replace itself yet. On the Mac, open System Settings, Privacy & Security, App Management, and turn on Rumo Server. ${byHand === null ? `Then press ${button} once` : byHand}: turning it on is not enough.`,
+      );
+    case 'first-by-hand':
+      return warning(
+        `The first update needs you at the Mac, because macOS may ask for permission. ${byHand === null ? `Press ${button} once while you are there` : byHand}. After that it updates by itself.`,
+      );
+    case 'disk':
+      return warning(`${own} Free some space on the Mac. It then installs after the next check.`);
+    case 'needs-keychain':
+      return warning(
+        version === null
+          ? own
+          : `Version ${version} needs you at the Mac: macOS asks for permission to read the worker's keys. Press ${button} while you are there, and choose Always Allow.`,
+      );
+    case 'tried':
+      return quiet(
+        version === null
+          ? own
+          : `The update to ${version} did not work, so it is not tried again by itself. A newer version installs by itself.`,
+      );
+    case 'cancelled':
+      return quiet(
+        version === null
+          ? own
+          : `You cancelled the update to ${version}. A newer version installs by itself.`,
+      );
+    default:
+      return warning(own);
+  }
+}
+
+function afterFailure(state: UiUpdateState): SwitchReason | null {
+  const card = firstCard(state);
+  if (card.kind !== 'failed' || isWeb(card.result) || card.result.back) return null;
+  const { to } = card.result;
+  if (state.latest.server !== to) return null;
+  return quiet(state.held.includes(to) ? heldText(to) : triedAgainText(to));
+}
+
+// Why the switch does not do the update on offer, and what to do about it.
+export function switchReason(state: UiUpdateState, button: string): SwitchReason | null {
+  const { blocked, job } = state;
+  // A reason that stops every update is said once, in the first card.
+  if (stopsAll(state) || (job !== null && !canStillCancel(job))) return null;
+  const card = firstCard(state);
+  if (card.kind === 'failed' && card.result.code === APP_MANAGEMENT)
+    return warning(APP_MANAGEMENT_ABOVE_TEXT);
+  if (blocked !== null) return blockedReason(state, blocked, button);
+  return job === null ? afterFailure(state) : null;
+}
+
+export function cannotInstall(
+  state: UiUpdateState,
+): { readonly version: string; readonly code: string } | null {
+  const { auto, job, blocked } = state;
+  const version = state.latest.server;
+  if (auto !== true || version === null || job !== null || blocked === null) return null;
+  // The failure notice tells of a try, and a cancel was his own choice.
+  if (blocked.code === 'tried' || blocked.code === 'cancelled') return null;
+  const failed = failedResult(state);
+  // Closing the notice of that failure must not open this one.
+  if (failed !== null && !isWeb(failed) && failed.to === version) return null;
+  return { version, code: blocked.code };
+}
+
+export function wentBackText(state: UiUpdateState): string | null {
+  const card = firstCard(state);
+  if (card.kind !== 'ready') return null;
+  const held = card.part === 'web' ? (state.heldWeb ?? []) : state.held;
+  if (!held.includes(card.to)) return null;
+  return state.auto === true
+    ? 'You went back from this version, so it does not install by itself.'
+    : 'You went back from this version.';
+}
+
+// A button under the title of one part names the other part when it goes that one back.
+export function goBackLabel(result: UiUpdateResult, target: BackTarget): string {
+  if (isWeb(result) === (target.part === 'web')) return target.to;
+  return target.part === 'web' ? `browser client ${target.to}` : `server ${target.to}`;
 }
 
 export function resultSummary(tasks: readonly UiUpdateTask[]): string {

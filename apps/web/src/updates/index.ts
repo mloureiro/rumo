@@ -11,7 +11,11 @@ export {
   fullSentence,
   stopsAll,
   comesWithServer,
-  footnote,
+  trustText,
+  byHandLabel,
+  switchReason,
+  wentBackText,
+  goBackLabel,
   goBackTarget,
   installedWebOf,
   isWeb,
@@ -19,7 +23,7 @@ export {
   updateSteps,
   whenText,
 } from './update-model.js';
-export type { BackTarget, FirstCard, Step } from './update-model.js';
+export type { BackTarget, FirstCard, Step, SwitchReason } from './update-model.js';
 export { actionFailure, useHeldUpdate, useUpdate, useUpdateAction } from './update-query.js';
 export type { UpdateAction } from './update-query.js';
 export { useNewPage } from './page-version.js';

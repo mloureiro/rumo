@@ -1,6 +1,6 @@
 import type { UiUpdateState } from '@rumo/contract';
 import { Button } from '@mantine/core';
-import { useLayoutEffect, useRef, type ReactNode, type Ref, type RefObject } from 'react';
+import type { ReactNode, RefObject } from 'react';
 
 import { ArrowsClockwise, Clock, DownloadSimple } from '../../components/icons.js';
 import { Notice } from '../../components/index.js';
@@ -10,7 +10,9 @@ import {
   canStillCancel,
   checkedText,
   comesWithServer,
+  goBackLabel,
   goBackTarget,
+  wentBackText,
   installedWebOf,
   isWeb,
   firstCard,
@@ -28,6 +30,7 @@ import {
 import { GoBack } from './GoBack.js';
 import { UpdateSteps } from './UpdateSteps.js';
 import { UpdateTaskRows, verdictRows, type TaskRow } from './UpdateTaskRows.js';
+import { useTitleWhenGone } from './use-title-when-gone.js';
 
 export const NOT_BACK_TEXT =
   'The server has not come back yet. Look at Rumo Server in the menu bar of the Mac.';
@@ -38,6 +41,8 @@ export const APP_SILENT_TEXT =
 export const NO_RESTART_TEXT = 'Nothing restarts and no task stops.';
 export const WEB_CHANGE_TEXT = `${NO_RESTART_TEXT} An open page changes when you reload it.`;
 export const WEB_READY_TEXT = `The browser client is Rumo as you open it in a browser. ${WEB_CHANGE_TEXT}`;
+export const cancelSkipsText = (version: string): string =>
+  `Cancel skips ${version}. A newer version still installs by itself.`;
 export const WITH_SERVER_TEXT = 'A new browser client comes with the next server update.';
 export const FOLDER_STEP =
   'On the Mac, quit Rumo Server, move it to a folder your user can change, such as Applications in your home folder, and open it again.';
@@ -83,33 +88,36 @@ function heading(card: FirstCard): string {
   }
 }
 
-function underline(card: FirstCard, state: UiUpdateState, now: number): string {
+function standing(
+  card: Exclude<FirstCard, { kind: 'working' }>,
+  state: UiUpdateState,
+  now: number,
+): string {
   const have = `You have ${state.installed}`;
   switch (card.kind) {
     case 'latest': {
       const web = installedWebOf(state);
-      const versions =
-        web === state.installed
-          ? `Version ${state.installed}`
-          : `Server ${state.installed} · Browser client ${web}`;
-      return `${versions} · ${checkedText(state, now)}`;
+      return web === state.installed
+        ? `Version ${state.installed}`
+        : `Server ${state.installed} · Browser client ${web}`;
     }
     case 'ready':
-      return card.part === 'web'
-        ? `You have ${installedWebOf(state)} · ${checkedText(state, now)}`
-        : `${have} · ${checkedText(state, now)}`;
+      return card.part === 'web' ? `You have ${installedWebOf(state)}` : have;
     case 'queued': {
       const at = parseTime(card.job.queuedAt);
       return at === null ? have : `${have} · Waiting since ${whenText(card.job.queuedAt, now)}`;
     }
-    case 'working':
-      if (isWeb(card.job)) return NO_RESTART_TEXT;
-      return canStillCancel(card.job)
-        ? 'The server restarts. This page stays open and shows the result.'
-        : 'The server is restarting. This page stays open and shows the result.';
     case 'failed':
       return `You have ${isWeb(card.result) ? installedWebOf(state) : state.installed} · ${sentence(whenText(card.result.endedAt, now))}`;
   }
+}
+
+function underline(card: FirstCard, state: UiUpdateState, now: number): string {
+  if (card.kind !== 'working') return `${standing(card, state, now)} · ${checkedText(state, now)}`;
+  if (isWeb(card.job)) return NO_RESTART_TEXT;
+  return canStillCancel(card.job)
+    ? 'The server restarts. This page stays open and shows the result.'
+    : 'The server is restarting. This page stays open and shows the result.';
 }
 
 function Act(props: {
@@ -117,13 +125,14 @@ function Act(props: {
   readonly busy: UpdateAction | null;
   readonly icon?: ReactNode;
   readonly plain?: boolean;
-  readonly ref?: Ref<HTMLButtonElement>;
+  readonly headingRef: RefObject<HTMLHeadingElement | null>;
   readonly onClick: () => void;
   readonly children: ReactNode;
 }): ReactNode {
+  const button = useTitleWhenGone(props.headingRef);
   return (
     <Button
-      ref={props.ref}
+      ref={button}
       {...(props.plain === true
         ? { variant: 'subtle', color: 'var(--rumo-text)' }
         : { variant: 'default', className: 'rumo-button-accent' })}
@@ -138,36 +147,42 @@ function Act(props: {
   );
 }
 
-// The job can leave the steps that can be cancelled while the focus is on the button.
-function CancelUpdate(props: {
-  readonly busy: UpdateAction | null;
-  readonly headingRef: RefObject<HTMLHeadingElement | null>;
-  readonly onClick: () => void;
-}): ReactNode {
-  const button = useRef<HTMLButtonElement>(null);
-  const { headingRef } = props;
-  useLayoutEffect(() => {
-    const own = button.current;
-    return () => {
-      if (document.activeElement === own) headingRef.current?.focus();
-    };
-  }, [headingRef]);
+function CheckNow(props: UpdateCardProps): ReactNode {
+  const button = useTitleWhenGone(props.headingRef);
+  const { state, busy } = props;
   return (
-    <Act ref={button} action="cancel" busy={props.busy} plain onClick={props.onClick}>
-      Cancel update
-    </Act>
+    <Button
+      ref={button}
+      variant="subtle"
+      color="var(--rumo-text)"
+      leftSection={<ArrowsClockwise size={ICON} weight="bold" aria-hidden="true" />}
+      aria-disabled={busy === 'check' || state.checking || undefined}
+      onClick={() => {
+        if (busy === null && !state.checking) props.onAction('check');
+      }}
+    >
+      Check now
+    </Button>
   );
 }
 
 const download = <DownloadSimple size={ICON} weight="bold" aria-hidden="true" />;
 
 function Actions({ card, ...props }: UpdateCardProps & { readonly card: FirstCard }): ReactNode {
-  const { state, busy, running, onAction, onNow } = props;
+  const { state, busy, running, headingRef, onAction, onNow } = props;
   const tasksRun = running.length > 0;
   let row: ReactNode = null;
+  let note: string | null = null;
   if (card.kind === 'ready' && card.part === 'web') {
     row = (
-      <Act key="idle" action="idle" busy={busy} icon={download} onClick={() => onAction('idle')}>
+      <Act
+        key="idle"
+        action="idle"
+        busy={busy}
+        headingRef={headingRef}
+        icon={download}
+        onClick={() => onAction('idle')}
+      >
         Update browser client
       </Act>
     );
@@ -175,13 +190,21 @@ function Actions({ card, ...props }: UpdateCardProps & { readonly card: FirstCar
   if (card.kind === 'ready' && card.part === 'server' && !stopsAll(state)) {
     row = tasksRun ? (
       <>
-        <Act key="now" action="now" busy={busy} icon={download} onClick={onNow}>
+        <Act
+          key="now"
+          action="now"
+          busy={busy}
+          headingRef={headingRef}
+          icon={download}
+          onClick={onNow}
+        >
           Update now
         </Act>
         <Act
           key="idle"
           action="idle"
           busy={busy}
+          headingRef={headingRef}
           icon={<Clock size={ICON} weight="bold" aria-hidden="true" />}
           onClick={() => onAction('idle')}
         >
@@ -189,23 +212,43 @@ function Actions({ card, ...props }: UpdateCardProps & { readonly card: FirstCar
         </Act>
       </>
     ) : (
-      <Act key="idle" action="idle" busy={busy} icon={download} onClick={() => onAction('idle')}>
+      <Act
+        key="idle"
+        action="idle"
+        busy={busy}
+        headingRef={headingRef}
+        icon={download}
+        onClick={() => onAction('idle')}
+      >
         Update
       </Act>
     );
   }
   if (card.kind === 'queued' || (card.kind === 'working' && canStillCancel(card.job))) {
     if (card.kind === 'working' && card.job.when === 'now' && !isWeb(card.job)) return null;
+    if (state.auto === true && !isWeb(card.job) && !card.job.back)
+      note = cancelSkipsText(card.job.to);
     row = (
       <>
-        <CancelUpdate
+        <Act
           key="cancel"
+          action="cancel"
           busy={busy}
-          headingRef={props.headingRef}
+          plain
+          headingRef={headingRef}
           onClick={() => onAction('cancel')}
-        />
+        >
+          Cancel update
+        </Act>
         {card.kind === 'queued' && !stopsAll(state) ? (
-          <Act key="now" action="now" busy={busy} icon={download} onClick={onNow}>
+          <Act
+            key="now"
+            action="now"
+            busy={busy}
+            headingRef={headingRef}
+            icon={download}
+            onClick={onNow}
+          >
             Update now
           </Act>
         ) : null}
@@ -221,13 +264,20 @@ function Actions({ card, ...props }: UpdateCardProps & { readonly card: FirstCar
       row = (
         <>
           {back === null ? null : (
-            <GoBack to={back.to} busy={busy === 'back'} onClick={props.onBack} />
+            <GoBack
+              to={back.to}
+              label={goBackLabel(card.result, back)}
+              busy={busy === 'back'}
+              headingRef={headingRef}
+              onClick={props.onBack}
+            />
           )}
           {again ? (
             <Act
               key="idle"
               action="idle"
               busy={busy}
+              headingRef={headingRef}
               icon={<ArrowsClockwise size={ICON} weight="bold" aria-hidden="true" />}
               onClick={() => onAction('idle')}
             >
@@ -238,7 +288,13 @@ function Actions({ card, ...props }: UpdateCardProps & { readonly card: FirstCar
       );
     }
   }
-  return row === null ? null : <div className="rumo-update-actions">{row}</div>;
+  if (row === null) return null;
+  return (
+    <>
+      {note === null ? null : <p className="rumo-update-text rumo-settings-muted">{note}</p>}
+      <div className="rumo-update-actions">{row}</div>
+    </>
+  );
 }
 
 function Body({ card, ...props }: UpdateCardProps & { readonly card: FirstCard }): ReactNode {
@@ -319,9 +375,10 @@ function Body({ card, ...props }: UpdateCardProps & { readonly card: FirstCard }
 }
 
 export function UpdateCard(props: UpdateCardProps): ReactNode {
-  const { state, busy } = props;
+  const { state } = props;
   const now = useNow();
   const card = firstCard(state);
+  const wentBack = wentBackText(state);
   const webOnly =
     (card.kind === 'ready' && card.part === 'web') || (card.kind === 'working' && isWeb(card.job));
   return (
@@ -335,19 +392,7 @@ export function UpdateCard(props: UpdateCardProps): ReactNode {
           </div>
           <p className="rumo-update-line">{underline(card, state, now)}</p>
         </div>
-        {state.job === null ? (
-          <Button
-            variant="subtle"
-            color="var(--rumo-text)"
-            leftSection={<ArrowsClockwise size={ICON} weight="bold" aria-hidden="true" />}
-            aria-disabled={busy === 'check' || state.checking || undefined}
-            onClick={() => {
-              if (busy === null && !state.checking) props.onAction('check');
-            }}
-          >
-            Check now
-          </Button>
-        ) : null}
+        {state.job === null ? <CheckNow {...props} /> : null}
       </div>
       {stopsAll(state) && !webOnly ? (
         <Notice tone="warn">
@@ -355,6 +400,7 @@ export function UpdateCard(props: UpdateCardProps): ReactNode {
           {state.blocked?.code === 'folder' ? ` ${FOLDER_STEP}` : ''}
         </Notice>
       ) : null}
+      {wentBack === null ? null : <p className="rumo-update-text">{wentBack}</p>}
       <Body {...props} card={card} />
       {comesWithServer(state) && card.kind !== 'working' ? (
         <p className="rumo-update-text">{WITH_SERVER_TEXT}</p>

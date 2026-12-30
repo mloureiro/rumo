@@ -381,6 +381,7 @@ The running app does the work. These commands ask it, through `<root>/run/app.so
 | `update cancel`    | Drops a queued update. Refused once the app is being stopped                     |
 | `update back`      | Goes back to the version that was replaced, when both use the same data format   |
 |                    | After an update of the browser client alone, it returns that and nothing else    |
+| `update auto on`   | Turns on updating by itself. `update auto off` turns it off                      |
 
 A queued update is kept across restarts, and takes the newest version there is when it starts.
 
@@ -389,6 +390,36 @@ told `continua` once. That needs the worker's machine to act as you (Settings, M
 task as `missing`, and you continue it yourself.
 A task counts as `back` only when this Mac has a process for it.
 `update status` prints under the tasks why each `missing` one did not come back.
+
+## Updates: by itself
+
+Off until you turn it on. The switch is kept in `<root>/updates/preferences.json`, not in `settings.json`.
+
+It replaces the server app only after one update by hand went through on this install: do that one at the Mac, because
+nobody knows yet whether macOS asks or refuses at the first replacement. The browser client is updated by itself before
+that.
+
+With it on, each check (at start, then every 6 hours, and when you ask) does this:
+
+- A newer browser client that this server can serve is applied at once. No task stops.
+- A newer server app is queued for when no task is running, then installed. It never pauses a running task. A newer
+  version that appears while it waits takes its place.
+- Turning it off cancels what it queued. What you asked for yourself stays, and asking for what it queued makes it yours.
+
+It does not start, and `update status` says why, when:
+
+| Code             | Why                                                                  | What to do                                   |
+| ---------------- | -------------------------------------------------------------------- | -------------------------------------------- |
+| `keychain`       | macOS would ask for permission to read the worker's keys             | `update now` at the Mac, choose Always Allow |
+| `needs-keychain` | The new version brings a newer Keychain helper, which macOS asks for | The same                                     |
+| `app-management` | macOS did not let the app be replaced                                | Allow it (below), then `update now` once     |
+| `first-by-hand`  | No update by hand has gone through on this install yet               | `update now` once, at the Mac                |
+| `disk`           | Not enough free space for the new app and the copy of the data       | Free space                                   |
+| `tried`          | The same version already stopped the server and was not installed    | `update now`, or wait for a newer version    |
+| `cancelled`      | You cancelled that version                                           | The same                                     |
+
+It never tries by itself a version you went back from. A download that fails is tried again at the next check. Turning it
+off and on again forgets `tried` and `cancelled`.
 
 ## Updates: the browser client alone
 
@@ -400,7 +431,9 @@ server is listed as coming with a server update.
 `update back` returns the browser client to the version it replaced, when that was the last thing updated. Use it if the
 new page is broken: a restart of the server does not lose it.
 
-A tab that was open before keeps finding the files of the version it loaded, until the next update after that one.
+A tab that was open before keeps finding the files of the version it loaded, for 7 days and up to 200 MB of earlier
+files. Right after a server update the app serves only its own copy; the earlier files come back with the next update of
+the browser client.
 The client app and the Android app carry their own copy, which this does not change.
 
 ## Updates: what is on disk
@@ -419,6 +452,7 @@ The updater (`rumo-updater`) replaces the app while the app is not running. It l
 | `<root>/run/app.sock`                     | Where the running app answers the `update` commands                       |
 | `<root>/web/current`                      | The link the API serves: the app's own browser client, or a newer one     |
 | `<root>/web/releases/<version>/`          | A downloaded browser client, the one in use and the one it replaced       |
+| `<root>/web/releases/<version>.carried`   | Which of its files are kept only for open tabs, and since when            |
 | `<backups>/pre-update-<version>-<stamp>/` | The data as it was before the update, the newest two                      |
 | `<data>.rumo-update-replaced/`            | What a version that failed had written, until the next good update        |
 | `/Applications/.rumo-server-update/`      | The downloaded app, beside the installed one, until it is swapped in      |

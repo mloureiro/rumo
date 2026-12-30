@@ -74,8 +74,9 @@ export const uiUpdateState = z.object({
   checking: z.boolean(),
   job: uiUpdateJob.nullable(),
   result: uiUpdateResult.nullable(),
-  auto: z.null().catch(null),
+  auto: z.boolean().nullable().catch(null),
   held: z.array(z.string()),
+  heldWeb: z.array(z.string()).optional(),
   trust: z.enum(['signature', 'checksum', 'unknown']).catch('unknown'),
   blocked: z
     .object({

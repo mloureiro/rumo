@@ -30,6 +30,7 @@ use crate::status::{RowState, Status};
 use crate::updates::desk::{Desk as UpdateDesk, Folders, Place, Surroundings};
 use crate::updates::host::{self, Tools};
 use crate::updates::releases::{NewerWeb, Releases, Trust};
+use crate::updates::staging::Staged;
 use crate::updates::{apply, bundle, socket, started};
 use crate::versions::Versions;
 use crate::worker::{NOT_CONNECTED, Worker};
@@ -120,7 +121,7 @@ impl Surroundings for AppSurroundings {
         self.tools.newest(installed, cancel)
     }
 
-    fn stage(&self, version: &str, into: &Path, cancel: &AtomicBool) -> Result<PathBuf, String> {
+    fn stage(&self, version: &str, into: &Path, cancel: &AtomicBool) -> Result<Staged, String> {
         self.tools.stage(version, into, cancel)
     }
 
