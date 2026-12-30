@@ -669,9 +669,12 @@ export async function runWorker(
   }, deps.tickMs ?? WORKER_TICK_MS);
   ticker.unref();
 
+  let agentExited = false;
+  const titling = new AbortController();
   const processRef = deps.signals ?? process;
   const onPause = (): void => {
-    if (ending !== null) return;
+    titling.abort();
+    if (agentExited || ending !== null) return;
     ending = { kind: 'shutdown' };
     const deadline = files.shutdownDeadline(task)?.getTime() ?? clock() + 5_000;
     log('PAUSING the machine is shutting down');
@@ -690,10 +693,12 @@ export async function runWorker(
     task: opened,
     cwd,
     write: deps.titleWriter ?? smallModelTitleWriter(ctx.rt.exec),
+    signal: titling.signal,
     log,
   });
 
   const code = await exited;
+  agentExited = true;
   channel.killGroup();
   await Promise.race([
     reading,
@@ -703,9 +708,7 @@ export async function runWorker(
   ]);
   clearInterval(beat);
   clearInterval(ticker);
-  processRef.off(PAUSE_SIGNAL, onPause);
   if (transcribe) await transcript.flush();
-  await autoTitled;
   await replies;
   await acks;
 
@@ -773,6 +776,7 @@ export async function runWorker(
 
   let outcome = 0;
   let finished = false;
+  let paused = false;
   try {
     const after: WireTask | null = await s.query(getTaskRoute, { id: task }).catch(() => null);
     const taken =
@@ -783,6 +787,7 @@ export async function runWorker(
     if (taken || reported) {
       finished = after?.status === 'done' || after?.closed === true;
     } else if (why?.kind === 'shutdown') {
+      paused = true;
       await report('pause', SHUTDOWN_PAUSE_REPORT);
     } else if (why?.kind === 'stop') {
       await report('stopped', 'Stopped by you.');
@@ -790,6 +795,7 @@ export async function runWorker(
       why?.kind === 'lane-pause' ||
       (why === null && pauseRequested && spawnError === null)
     ) {
+      paused = true;
       await report('pause', lanePauseReport(s.machine, lane));
     } else if (why?.kind === 'limit') {
       await report('fail', why.message);
@@ -833,6 +839,9 @@ export async function runWorker(
     log(`WARN reporting the end failed: ${describe(error)}`);
     outcome = 1;
   } finally {
+    if (paused) titling.abort();
+    await autoTitled;
+    processRef.off(PAUSE_SIGNAL, onPause);
     stopAwake();
     if (finished) {
       for (const line of await locks.release(task).catch(() => [])) log(line);

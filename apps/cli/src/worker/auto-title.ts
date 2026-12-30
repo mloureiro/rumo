@@ -129,10 +129,11 @@ export type TitleWriter = (request: {
   readonly instruction: string;
   readonly prompt: string;
   readonly cwd: string;
+  readonly signal?: AbortSignal;
 }) => Promise<TitleAnswer>;
 
 export function smallModelTitleWriter(exec: Runtime['exec']): TitleWriter {
-  return async ({ instruction, prompt, cwd }) => {
+  return async ({ instruction, prompt, cwd, signal }) => {
     let result: { code: number; stdout: string };
     try {
       result = await exec('claude', titleArguments(), {
@@ -140,6 +141,7 @@ export function smallModelTitleWriter(exec: Runtime['exec']): TitleWriter {
         cwd,
         timeoutMs: TITLE_TIMEOUT_MS,
         maxBytes: TITLE_MAX_BYTES,
+        ...(signal === undefined ? {} : { signal }),
       });
     } catch (error) {
       return { problem: error instanceof Error ? (error.message.split('\n')[0] ?? '') : 'failed' };
@@ -156,6 +158,7 @@ export interface AutoTitleDeps {
   readonly task: OpenTask;
   readonly cwd: string;
   readonly write: TitleWriter;
+  readonly signal?: AbortSignal;
   readonly log: (line: string) => void;
 }
 
@@ -191,6 +194,7 @@ export async function autoTitle(deps: AutoTitleDeps): Promise<void> {
       instruction: rule.title,
       prompt: task.input,
       cwd: deps.cwd,
+      ...(deps.signal === undefined ? {} : { signal: deps.signal }),
     });
     if ('problem' in written) {
       log(`title not written: ${written.problem}`);
