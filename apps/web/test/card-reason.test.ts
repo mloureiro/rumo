@@ -240,7 +240,7 @@ describe('a stopped worker', () => {
     ['credentials', 'its credentials command fails'],
     ['crash', 'it exits when it starts'],
     ['setup', 'it could not be set up'],
-  ] as const)('[web-690] the full text of a card says why for %s', async (reason, why) => {
+  ] as const)('[web-694] the full text of a card says why for %s', async (reason, why) => {
     const context = { now: FROZEN_NOW, usageHoldUntil: null };
     const of = { ...stop, reason };
     const queued = await cardOf({ status: 'todo', machine: 'mac' });
@@ -271,7 +271,7 @@ describe('a stopped worker', () => {
     ['a queued task on a silent machine', 'todo', null, hours(3), true],
     ['a queued task on a machine that answers', 'todo', null, 0, false],
     ['a waiting task on a stopped machine', 'waiting', stop, 0, false],
-  ] as const)('[web-691] %s', (_name, status, stoppedBy, silence, shown) => {
+  ] as const)('[web-695] %s', (_name, status, stoppedBy, silence, shown) => {
     const seen = [{ name: 'mac', lastSeenAt: FROZEN_NOW - silence, stopped: stoppedBy }];
 
     expect(offlineMachine({ ...task, status }, seen, 270, FROZEN_NOW) !== null).toBe(shown);
@@ -283,7 +283,7 @@ describe('a stopped worker', () => {
     ['active at the moment of the stop is halted', minutes(5), stop.since, true],
     ['with no activity time is halted', null, stop.since, true],
     ['on a machine with no stop time is halted', minutes(1), null, true],
-  ] as const)('[web-691] a running task %s', (_name, ago, since, halted) => {
+  ] as const)('[web-695] a running task %s', (_name, ago, since, halted) => {
     const seen = [{ name: 'mac', lastSeenAt: FROZEN_NOW, stopped: { ...stop, since } }];
     const lastActiveAt = ago === null ? null : isoAt(-ago);
 

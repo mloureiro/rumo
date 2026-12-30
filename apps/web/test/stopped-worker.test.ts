@@ -34,7 +34,7 @@ const openBoard = () => {
 const card = () => screen.getByRole('link', { name: 'Busy' }).closest('article');
 
 describe('a stopped worker in the shell', () => {
-  it('[web-694] is named in a notice that leaves when the state ends', async () => {
+  it('[web-698] is named in a notice that leaves when the state ends', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     world.features = ['stopped-workers'];
     openBoard();
@@ -51,7 +51,7 @@ describe('a stopped worker in the shell', () => {
     expect(card()).toHaveTextContent('Active 10 min ago');
   });
 
-  it('[web-694] is never asked about where the server does not report stops', async () => {
+  it('[web-698] is never asked about where the server does not report stops', async () => {
     openBoard();
 
     await waitFor(() => expect(card()).toHaveTextContent('Active 10 min ago'));

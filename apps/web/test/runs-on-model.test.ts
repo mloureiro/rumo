@@ -332,7 +332,7 @@ describe('machines that are away', () => {
     expect(consequence([away], [['away', ready('/a')]], null)).toBeNull();
   });
 
-  it('[web-691] a stopped machine seen just now is neither online nor connected', () => {
+  it('[web-695] a stopped machine seen just now is neither online nor connected', () => {
     const stopped = { ...here, stopped: { reason: 'crash', since: NOW } as const };
 
     expect(groupsOf([stopped], new Map([['here', ready('/b')]]), 270, NOW)[0]?.online).toBe(false);

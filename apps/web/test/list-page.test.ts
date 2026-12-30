@@ -343,7 +343,7 @@ describe('the machine on a row', () => {
   it.each([
     { name: 'with no activity since the stop', ago: 10, halted: true },
     { name: 'active after the stop', ago: 1, halted: false },
-  ])('[web-691] a running task on a stopped machine, $name', async ({ ago, halted }) => {
+  ])('[web-695] a running task on a stopped machine, $name', async ({ ago, halted }) => {
     world.features = ['stopped-workers'];
     world.machines = [{ name: 'mini', clientStatus: 'current', lastSeenAt: isoAt(0) }];
     world.stoppedWorkers = [{ name: 'mini', reason: 'crash', since: isoAt(-minutes(5)) }];
@@ -371,7 +371,7 @@ describe('the machine on a row', () => {
     expect(screen.queryByRole('list', { name: 'Running now' }) === null).toBe(halted);
   });
 
-  it('[web-690] names the mark of a stopped machine stopped, not offline', async () => {
+  it('[web-694] names the mark of a stopped machine stopped, not offline', async () => {
     world.features = ['stopped-workers'];
     world.machines = [{ name: 'mini', clientStatus: 'current', lastSeenAt: isoAt(0) }];
     world.stoppedWorkers = [{ name: 'mini', reason: 'crash', since: isoAt(0) }];

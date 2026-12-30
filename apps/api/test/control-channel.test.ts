@@ -211,7 +211,7 @@ describe('control channel', () => {
   const report = (socket: string, body: unknown) =>
     control(socket, 'worker', 'POST', typeof body === 'string' ? body : JSON.stringify(body));
 
-  it('[api-172] the control socket takes a worker report that the list then shows, and no network route takes one', async () => {
+  it('[api-177] the control socket takes a worker report that the list then shows, and no network route takes one', async () => {
     const { socket, started } = await boot({ REQUEST_SIGNATURE: 'off' });
     const headers = { ...JSON_HEADERS, ...CONTRACT_HEADERS };
     const issued = await fetch(`${started.url}/api/client/machines/issue`, {
@@ -236,7 +236,7 @@ describe('control channel', () => {
     expect(await listed.json()).toMatchObject({ stoppedWorkers: [{ name: 'mac', ...stop }] });
   });
 
-  it('[api-172] refuses a report over 4 KB or of another shape, takes one while held, and lets the other commands take any body', async () => {
+  it('[api-177] refuses a report over 4 KB or of another shape, takes one while held, and lets the other commands take any body', async () => {
     const { socket } = await boot();
     const good = { owner: 'owner', machine: 'mac', stopped: stop };
     for (const body of [
@@ -276,7 +276,7 @@ describe('control channel', () => {
     return { board, socket, after, close };
   };
 
-  it('[api-173] only a report that changes what the board shows announces a change', async () => {
+  it('[api-178] only a report that changes what the board shows announces a change', async () => {
     const { board, socket, after, close } = await watched();
     const heard = await listen(board);
     const announced = async (stopped: unknown) => {
@@ -302,7 +302,7 @@ describe('control channel', () => {
     }
   });
 
-  it('[api-174] machines/list names a stopped worker only when asked, for 150 s, to its owner, and never a revoked one', async () => {
+  it('[api-179] machines/list names a stopped worker only when asked, for 150 s, to its owner, and never a revoked one', async () => {
     const { board, socket, after, close } = await watched();
     const list = async (withStoppedWorkers: boolean) =>
       (
@@ -330,7 +330,7 @@ describe('control channel', () => {
     }
   });
 
-  it('[api-175] advertises stopped-workers only with a control socket', async () => {
+  it('[api-180] advertises stopped-workers only with a control socket', async () => {
     const features = async (env: Env) => {
       const { started } = await boot(env);
       const version = (await (await fetch(`${started.url}/api/version`)).json()) as {

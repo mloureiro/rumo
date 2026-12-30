@@ -409,7 +409,7 @@ describe('Automation schedules', () => {
     expect(index.getByText('laptop offline')).toBeInTheDocument();
   });
 
-  it('[web-691] a row says stopped for a stopped machine that was seen just now', async () => {
+  it('[web-695] a row says stopped for a stopped machine that was seen just now', async () => {
     world.features = [...world.features, 'stopped-workers'];
     world.stoppedWorkers = [{ name: 'mac-mini', reason: 'crash', since: isoAt(0) }];
     render('/automation');

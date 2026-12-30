@@ -111,7 +111,7 @@ describe('the machine page status', () => {
     expect(screen.queryByText(/has not checked in/)).not.toBeInTheDocument();
   });
 
-  it('[web-693] a machine whose worker is stopped shows Stopped, since when, and one notice', async () => {
+  it('[web-697] a machine whose worker is stopped shows Stopped, since when, and one notice', async () => {
     world.features = [...world.features, 'stopped-workers'];
     world.stoppedWorkers = [{ name: 'laptop', reason: 'crash', since: isoAt(-minutes(360)) }];
     render('/settings/machines/laptop');

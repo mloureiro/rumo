@@ -1765,7 +1765,7 @@ describe('runs tab', () => {
     },
     { name: 'silent', stopped: false, minutesSilent: 10, sign: /offline, last seen/, live: true },
   ])(
-    '[web-692] the runs of a running task on a $name machine show live marks: $live',
+    '[web-696] the runs of a running task on a $name machine show live marks: $live',
     async ({ stopped, minutesSilent, sign, live }) => {
       world.features = [...world.features, 'machine-presence', 'stopped-workers'];
       world.onlineWithinSeconds = 60;
@@ -1795,7 +1795,7 @@ describe('runs tab', () => {
     },
   );
 
-  it('[web-692] a run still active after its machine stopped is polled and keeps its live marks', async () => {
+  it('[web-696] a run still active after its machine stopped is polled and keeps its live marks', async () => {
     world.features = [...world.features, 'stopped-workers'];
     world.machines = [{ name: 'mac', clientStatus: 'current', lastSeenAt: isoAt(0) }];
     world.stoppedWorkers = [{ name: 'mac', reason: 'crash', since: isoAt(-minutes(5)) }];

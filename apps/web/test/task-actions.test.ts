@@ -1366,7 +1366,7 @@ describe('action panel groups', () => {
       },
     );
 
-    it('[web-692] a running task on a stopped machine says so, with no activity time', async () => {
+    it('[web-696] a running task on a stopped machine says so, with no activity time', async () => {
       stopLaptop();
       world.machines = [{ name: 'laptop', clientStatus: 'current', lastSeenAt: isoAt(0) }];
       await seedPinned({ lastActiveAt: isoAt(-minutes(3)) });
