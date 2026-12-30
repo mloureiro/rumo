@@ -1,11 +1,11 @@
-import { Button, Group, Stack, Text, TextInput } from '@mantine/core';
+import { Button, Stack, TextInput } from '@mantine/core';
 import { machineName } from '@rumo/contract';
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 
-import { ArrowsClockwise, Plus } from '../components/icons.js';
+import { DialogBody, DialogFoot } from '../components/DialogFrame.js';
+import { Key, Plus } from '../components/icons.js';
 import {
   Notice,
-  SheetBar,
   SilentReason,
   failureSentence,
   useFailure,
@@ -21,7 +21,7 @@ import './machines.css';
 export type IssueRequest =
   { readonly kind: 'add' } | { readonly kind: 'reissue'; readonly name: string };
 
-export type IssueLayout = 'dialog' | 'sheet' | 'inline';
+export type IssueLayout = 'dialog' | 'inline';
 
 export const NAME_HELP =
   "Letters, digits, dots, dashes and underscores, up to 64. Use the name in the machine's config.";
@@ -40,44 +40,37 @@ const REISSUE_LEAD = 'The token could not be reissued.';
 const reissueExplanation = (name: string): string =>
   `A new token replaces the one ${name} uses now. The old token stops working and the machine must be set up again with the new one.`;
 
-function Footer(props: {
-  readonly inline: boolean;
-  readonly sheet: boolean;
-  readonly children: ReactNode;
-}): ReactNode {
-  if (props.inline) return <div className="rumo-issue-actions">{props.children}</div>;
-  return (
-    <Group justify="flex-end" className={props.sheet ? 'rumo-sheet-footer' : 'rumo-form-footer'}>
-      {props.children}
-    </Group>
+function Fields(props: { readonly inline: boolean; readonly children: ReactNode }): ReactNode {
+  return props.inline ? (
+    <div className="rumo-issue-fields">{props.children}</div>
+  ) : (
+    <DialogBody>{props.children}</DialogBody>
+  );
+}
+
+function Footer(props: { readonly inline: boolean; readonly children: ReactNode }): ReactNode {
+  return props.inline ? (
+    <div className="rumo-issue-actions">{props.children}</div>
+  ) : (
+    <DialogFoot>{props.children}</DialogFoot>
   );
 }
 
 export function ShownToken(props: {
   readonly shown: IssuedToken;
   readonly layout: IssueLayout;
-  readonly adding: boolean;
   readonly onClose: () => void;
 }): ReactNode {
-  const { shown, layout } = props;
-  const sheet = layout === 'sheet';
-  return (
-    <div className={sheet ? 'rumo-sheet-form' : undefined}>
-      {sheet ? (
-        <SheetBar
-          title={props.adding ? `${shown.name} is added` : `New token for ${shown.name}`}
-          onClose={props.onClose}
-        />
-      ) : null}
-      <Stack className={sheet ? 'rumo-sheet-fields' : undefined}>
-        <TokenFields issued={shown} />
-      </Stack>
-      {layout === 'inline' ? null : (
-        <div className={sheet ? 'rumo-sheet-footer' : 'rumo-token-footer'}>
-          <TokenActions issued={shown} onDone={props.onClose} />
-        </div>
-      )}
-    </div>
+  const fields = <TokenFields issued={props.shown} />;
+  return props.layout === 'inline' ? (
+    <Stack>{fields}</Stack>
+  ) : (
+    <>
+      <DialogBody>{fields}</DialogBody>
+      <DialogFoot>
+        <TokenActions issued={props.shown} onDone={props.onClose} />
+      </DialogFoot>
+    </>
   );
 }
 
@@ -88,9 +81,9 @@ export function IssueMachineForm(props: {
   readonly shown: IssuedToken | null;
   readonly onShown: (shown: IssuedToken) => void;
   readonly layout: IssueLayout;
+  readonly notes?: ReactNode;
 }): ReactNode {
   const { request, issue, onClose, shown, onShown, layout } = props;
-  const sheet = layout === 'sheet';
   const inline = layout === 'inline';
   const { active, clientOf } = useServers();
   const { state, dataKey } = useKeys();
@@ -131,22 +124,15 @@ export function IssueMachineForm(props: {
   };
 
   if (shown !== null) {
-    return (
-      <ShownToken shown={shown} layout={layout} adding={request.kind === 'add'} onClose={onClose} />
-    );
+    return <ShownToken shown={shown} layout={layout} onClose={onClose} />;
   }
 
   const reissue = request.kind === 'reissue';
   return (
-    <form onSubmit={submit} className={sheet ? 'rumo-sheet-form' : undefined}>
-      {sheet ? <SheetBar title="Add machine" onClose={onClose} /> : null}
-      <Stack className={sheet ? 'rumo-sheet-fields' : inline ? 'rumo-issue-fields' : undefined}>
+    <form onSubmit={submit} className={inline ? undefined : 'rumo-dialog-form'}>
+      <Fields inline={inline}>
         {reissue ? (
-          inline ? (
-            <p>{reissueExplanation(request.name)}</p>
-          ) : (
-            <Text>{reissueExplanation(request.name)}</Text>
-          )
+          <p>{reissueExplanation(request.name)}</p>
         ) : (
           <TextInput
             label="Name"
@@ -160,6 +146,7 @@ export function IssueMachineForm(props: {
             data-autofocus
           />
         )}
+        {props.notes}
         {remembered === null ? (
           <PassphraseField
             label="Passphrase"
@@ -174,9 +161,9 @@ export function IssueMachineForm(props: {
         ) : null}
         {error === null ? null : <Notice tone="danger">{error}</Notice>}
         <SilentReason id={silentId} reason={silent} />
-      </Stack>
-      <Footer inline={inline} sheet={sheet}>
-        {sheet || (inline && !reissue) ? null : (
+      </Fields>
+      <Footer inline={inline}>
+        {inline && !reissue ? null : (
           <Button variant="subtle" color="var(--rumo-text)" onClick={onClose}>
             Cancel
           </Button>
@@ -188,7 +175,7 @@ export function IssueMachineForm(props: {
           aria-describedby={silent === null ? undefined : silentId}
           leftSection={
             reissue ? (
-              <ArrowsClockwise size={ICON} weight="bold" aria-hidden="true" />
+              <Key size={ICON} weight="bold" aria-hidden="true" />
             ) : (
               <Plus size={ICON} weight="bold" aria-hidden="true" />
             )

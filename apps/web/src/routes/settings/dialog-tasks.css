@@ -1,0 +1,7 @@
+.rumo-dialog-tasks {
+  display: grid;
+  gap: var(--rumo-space-1);
+  margin: var(--rumo-space-1) 0 0;
+  padding: 0;
+  list-style: none;
+}

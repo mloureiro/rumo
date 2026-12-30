@@ -221,11 +221,10 @@ describe('a blocked proposal on the List', () => {
       'href',
       '/tasks/b1',
     );
-    const buttons = within(dialog)
-      .getAllByRole('button')
-      .map((button) => button.textContent)
-      .filter((text) => text !== '');
-    expect(buttons).toEqual(['Cancel', 'Start anyway', 'Start']);
+    const [start, anyway, cancel] = within(dialog).getAllByRole('button').toReversed();
+    expect(cancel).toHaveAccessibleName('Cancel');
+    expect(anyway).toHaveAccessibleName('Start anyway');
+    expect(start).toHaveAccessibleName('Start');
   });
 
   it('[web-145] several blockers read as a count with each name as a link below', async () => {
