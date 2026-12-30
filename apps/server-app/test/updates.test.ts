@@ -12,6 +12,7 @@ import {
 } from './real.js';
 import { binary, environment, readIfPresent, until } from './support.js';
 import {
+  diesAfterGoodReport,
   disposeApps,
   OLD,
   startUpdatableApp,
@@ -279,6 +280,100 @@ describe('an update of the server with the real binaries', { timeout: 420_000 },
     await new Promise((resolve) => setTimeout(resolve, took));
     expect(journal()?.job).toBeNull();
     expect(versionOnDisk()).toBe('0.0.2');
+  });
+
+  it('[server-app-250] a release that starts and dies goes back by itself, a newer one then waits for the owner, and his update ends the wait', async () => {
+    const { app, source, installed, env } = await startUpdatableApp({
+      released: false,
+      updatedBefore: true,
+      deskTimings: 'first=1000,every=2000,spread=0,gap=0,poll=200,hold=1000,look=500,tick=100',
+      updateTimings:
+        'lock=60000,report=60000,steady=10000,start=60000,stop=60000,relaunch=90000,poll=200',
+    });
+    apps.push(app);
+    sources.push(source);
+    const update = (...args: string[]): Promise<string> =>
+      new Promise((resolve) => {
+        execFile(
+          binary as string,
+          ['update', ...args],
+          { encoding: 'utf8', env: environment(app.root, env), timeout: 60_000 },
+          (error, stdout, stderr) => resolve(error === null ? stdout : `refused: ${stderr}`),
+        );
+      });
+    const journal = (): Journal | undefined => {
+      const text = readIfPresent(join(app.root, 'updates/state.json'));
+      return text === undefined ? undefined : (JSON.parse(text) as Journal);
+    };
+    const log = (): string =>
+      [join(app.root, 'logs/updater.log'), join(app.scratch, 'headless.log')]
+        .map((file) => (readIfPresent(file) ?? '').slice(-3000))
+        .join('\n');
+    const versionOnDisk = (): string =>
+      execFileSync(
+        '/usr/bin/plutil',
+        [
+          '-extract',
+          'CFBundleShortVersionString',
+          'raw',
+          '-o',
+          '-',
+          join(installed, 'Contents/Info.plist'),
+        ],
+        { encoding: 'utf8' },
+      ).trim();
+    const endedAt = async (version: string): Promise<Journal['result']> => {
+      await until(
+        () => journal()?.job === null && journal()?.result?.to === version,
+        `the update to ${version}`,
+        240,
+      ).catch((error: unknown) => {
+        throw new Error(`${String(error)}\n${JSON.stringify(journal())}\n${log()}`);
+      });
+      return journal()?.result ?? null;
+    };
+
+    expect(await update('auto', 'on')).toContain('updates by itself: on');
+    source.publish('0.0.1', diesAfterGoodReport(app.root));
+
+    const failed = await endedAt('0.0.1');
+    expect(failed?.outcome, `${failed?.reason}\n${log()}`).toBe('went-back');
+    expect(failed?.reason).toBe('version 0.0.1 started but did not stay up');
+    expect(versionOnDisk()).toBe(OLD);
+    await until(
+      () =>
+        fetch(`${app.url}/healthz`).then(
+          (answer) => answer.ok,
+          () => false,
+        ),
+      'the old version answering',
+      90,
+    );
+    expect(await update('status')).toContain(`installed: ${OLD}`);
+
+    source.publish('0.0.2');
+    await until(async () => (await update('status')).includes('newer version: 0.0.2'), '0.0.2', 60);
+    const listed = source.listed();
+    await until(() => source.listed() >= listed + 3, 'three more checks', 60);
+    expect(journal()?.job).toBeNull();
+    expect(journal()?.result?.to).toBe('0.0.1');
+    expect(versionOnDisk()).toBe(OLD);
+    expect(await update('status')).toContain(
+      'blocked: version 0.0.1 did not work, so no newer version is installed by itself. Update once by hand, or turn this off and on again',
+    );
+
+    expect(await update('now'), log()).toContain('update to 0.0.2');
+    const updated = await endedAt('0.0.2');
+    expect(updated?.outcome, `${updated?.reason}\n${log()}`).toBe('updated');
+    expect(versionOnDisk()).toBe('0.0.2');
+    await until(
+      async () => (await update('status')).includes('installed: 0.0.2'),
+      'the new version answering',
+      90,
+    );
+    const after = await update('status');
+    expect(after).toContain('updates by itself: on');
+    expect(after).not.toContain('blocked:');
   });
 
   it('[server-app-220] a newer browser client is put in place while a task runs, and no request, task or API process is lost', async () => {

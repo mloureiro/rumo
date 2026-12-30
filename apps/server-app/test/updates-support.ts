@@ -8,6 +8,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  renameSync,
   statSync,
   writeFileSync,
 } from 'node:fs';
@@ -34,7 +35,10 @@ function infoPlist(version: string): string {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict>${body}</dict></plist>\n`;
 }
 
-export function makeApp(app: string, version: string): string {
+// A change of the bundle from before it is signed.
+export type Change = (contents: string) => void;
+
+export function makeApp(app: string, version: string, change?: Change): string {
   const contents = join(app, 'Contents');
   mkdirSync(join(contents, 'MacOS'), { recursive: true });
   cpSync(RESOURCES_DIR, join(contents, 'Resources/resources'), {
@@ -44,24 +48,56 @@ export function makeApp(app: string, version: string): string {
   });
   cpSync(binary as string, join(contents, 'MacOS/rumo-server'));
   writeFileSync(join(contents, 'Info.plist'), infoPlist(version));
+  change?.(contents);
   execFileSync('/usr/bin/codesign', ['--force', '--deep', '--sign', '-', app], { stdio: 'ignore' });
   return app;
 }
 
+// The app of this release reports good to the updater and is killed four seconds later.
+export function diesAfterGoodReport(root: string): Change {
+  return (contents) => {
+    const api = join(contents, 'Resources/resources/api/rumo-api');
+    renameSync(api, `${api}.real`);
+    // Its own name stays in the process list, where the updater looks for a left API.
+    writeFileSync(
+      api,
+      `#!/bin/bash
+app=$PPID
+report='${join(root, 'updates/started.json')}'
+(
+  while kill -0 "$app"; do
+    if grep -q "\\"pid\\": $app," "$report" && grep -q '"api": true' "$report"; then
+      sleep 4
+      kill -9 "$app"
+      break
+    fi
+    sleep 0.2
+  done
+) </dev/null >/dev/null 2>&1 &
+exec -a "$0" "$0.real" "$@"
+`,
+    );
+    chmodSync(api, 0o755);
+  };
+}
+
 export interface Source {
   url: string;
-  publish(version: string): void;
+  publish(version: string, change?: Change): void;
+  // How often the releases were listed, which every check does once.
+  listed(): number;
   close(): void;
 }
 
 export async function releaseSource(scratch: string): Promise<Source> {
   const releases = new Map<string, string>();
   let base = '';
+  let listed = 0;
   const sha = (content: Buffer | string): string =>
     createHash('sha256').update(content).digest('hex');
-  const publish = (version: string): void => {
+  const publish = (version: string, change?: Change): void => {
     const folder = join(scratch, 'release', version);
-    const app = makeApp(join(folder, 'app/Rumo Server.app'), version);
+    const app = makeApp(join(folder, 'app/Rumo Server.app'), version, change);
     const archive = join(folder, 'rumo-server-app.zip');
     execFileSync('/usr/bin/ditto', [
       '-c',
@@ -91,6 +127,7 @@ export async function releaseSource(scratch: string): Promise<Source> {
   const server: Server = createServer((request, response) => {
     const [, first = '', name = ''] = (request.url ?? '').split('?')[0]?.split('/') ?? [];
     if (first === 'releases') {
+      listed += 1;
       response.setHeader('content-type', 'application/json');
       response.end(
         JSON.stringify(
@@ -116,7 +153,12 @@ export async function releaseSource(scratch: string): Promise<Source> {
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const address = server.address();
   base = `http://127.0.0.1:${typeof address === 'object' && address !== null ? address.port : 0}`;
-  return { url: `${base}/releases`, publish, close: () => server.close() };
+  return {
+    url: `${base}/releases`,
+    publish,
+    listed: () => listed,
+    close: () => server.close(),
+  };
 }
 
 export interface UpdatableApp {
@@ -131,6 +173,7 @@ export interface UpdatableOptions {
   readonly released?: boolean;
   // The journal of an install that an update already went through on.
   readonly updatedBefore?: boolean;
+  readonly updateTimings?: string;
 }
 
 export async function startUpdatableApp(options: UpdatableOptions = {}): Promise<UpdatableApp> {
@@ -141,6 +184,7 @@ export async function startUpdatableApp(options: UpdatableOptions = {}): Promise
     RUMO_DESK_TIMINGS:
       options.deskTimings ?? 'gap=0,poll=200,hold=1000,look=500,wait=20000,nudge=15000,tick=100',
     RUMO_UPDATE_TIMINGS:
+      options.updateTimings ??
       'lock=60000,report=90000,steady=2000,start=60000,stop=60000,relaunch=90000,poll=200',
   };
   const app = await startApp({
