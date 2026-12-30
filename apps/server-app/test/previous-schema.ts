@@ -1,5 +1,7 @@
 import { spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -55,6 +57,11 @@ export function olderApiBuild(target: string): void {
   if (kept.has(last.tag)) throw new Error('the last migration was not removed');
 }
 
+interface Pglite {
+  query(statement: string, parameters: unknown[]): Promise<unknown>;
+  close(): Promise<void>;
+}
+
 export async function writePreviousSchemaFolder(
   scratch: string,
   dataDir: string,
@@ -62,6 +69,40 @@ export async function writePreviousSchemaFolder(
   keySetup: { keyId: string; slots: unknown[] },
   machine: string,
 ): Promise<void> {
+  await createPreviousSchema(scratch, dataDir, port);
+  await insertRows(dataDir, keySetup, machine);
+}
+
+// The older build is today's code with one migration less, so its own writes name columns that
+// schema does not have yet. These inserts name only the columns the rows need.
+async function insertRows(
+  dataDir: string,
+  keySetup: { keyId: string; slots: unknown[] },
+  machine: string,
+): Promise<void> {
+  const fromApi = createRequire(join(here, '../../api/package.json'));
+  const { PGlite } = fromApi('@electric-sql/pglite') as {
+    PGlite: { create(folder: string): Promise<Pglite> };
+  };
+  const database = await PGlite.create(dataDir);
+  try {
+    await database.query('insert into app_user (username, key_id, key_slots) values ($1, $2, $3)', [
+      USER_NAME,
+      keySetup.keyId,
+      JSON.stringify(keySetup.slots),
+    ]);
+    await database.query('insert into project (owner, is_default) values ($1, true)', [USER_NAME]);
+    await database.query('insert into machine (owner, id, token_hash) values ($1, $2, $3)', [
+      USER_NAME,
+      machine,
+      randomBytes(32).toString('hex'),
+    ]);
+  } finally {
+    await database.close();
+  }
+}
+
+async function createPreviousSchema(scratch: string, dataDir: string, port: number): Promise<void> {
   const build = join(scratch, 'older-api');
   olderApiBuild(build);
   const child = spawn(process.execPath, [join(build, 'main.js')], {
@@ -90,18 +131,6 @@ export async function writePreviousSchemaFolder(
   });
   try {
     await listening;
-    for (const [path, body] of [
-      ['/api/client/keys/setup', { keyId: keySetup.keyId, slots: keySetup.slots }],
-      ['/api/client/machines/issue', { name: machine }],
-    ] as const) {
-      const response = await fetch(`http://127.0.0.1:${port}${path}`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-board-contract': '1' },
-        body: JSON.stringify(body),
-      });
-      if (!response.ok)
-        throw new Error(`${path} answered ${response.status}: ${await response.text()}`);
-    }
   } finally {
     child.kill('SIGTERM');
     await closed;
