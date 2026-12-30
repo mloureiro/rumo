@@ -930,10 +930,14 @@ export async function startApiStub(options: FakeBoardOptions = {}): Promise<ApiS
     stop: (body) => {
       const task = gate(body.id as string);
       if (isRepeat(task.id, body.noteId, isUserComment)) return task;
-      if (task.status !== 'running') throw new Refusal(409, 'conflict', 'the task is not running');
+      const queuedResume = task.status === 'todo' && task.next === 'resume' && !task.closed;
+      if (task.status !== 'running' && task.status !== 'waiting' && !queuedResume)
+        throw new Refusal(409, 'conflict', 'the task cannot be stopped');
       if (body.message !== undefined)
         userNote(task.id, 'comment', body.message as { body: string }, idOf(body.noteId));
-      const updated = { ...task, status: 'backlog' as const };
+      const resumes = body.message !== undefined && task.status !== 'running';
+      const status: WireTask['status'] = resumes ? 'todo' : queuedResume ? 'needs-me' : 'backlog';
+      const updated = { ...task, status };
       tasks.set(task.id, updated);
       return updated;
     },
