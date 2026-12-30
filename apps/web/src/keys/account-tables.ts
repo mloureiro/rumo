@@ -41,7 +41,7 @@ const ROW_KEY_FEATURE: RowKeyFeatures = {
   passkey: {},
   machine: {},
   project: {},
-  epic: {},
+  epic: { rootTaskId: 'epic-root' },
   directory: { lastUsedAt: 'project-directories' },
   legacy_dirs: {},
   task: { epicId: 'epics', proposalSeenAt: 'proposal-seen', startsFollowUps: 'follow-up-start' },

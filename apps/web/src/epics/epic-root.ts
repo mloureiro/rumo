@@ -8,9 +8,12 @@ interface Member {
 
 export function rootOf<Card extends Member>(
   cards: readonly Card[],
-  epicId: string,
+  epic: { readonly id: string; readonly rootTaskId: string | null },
   allLoaded = false,
 ): Card | null {
+  const epicId = epic.id;
+  if (epic.rootTaskId !== null)
+    return cards.find(({ task }) => task.id === epic.rootTaskId && task.epicId === epicId) ?? null;
   const loaded = new Map(cards.map((card) => [card.task.id, card]));
   const roots: Card[] = [];
   for (const card of loaded.values()) {

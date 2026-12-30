@@ -37,6 +37,7 @@ export interface EpicRow {
   name: string;
   icon: string | null;
   closed: boolean;
+  rootTaskId?: string;
 }
 
 export class ProjectsWorld extends PagesWorld {
@@ -52,8 +53,10 @@ export class ProjectsWorld extends PagesWorld {
     this.rows = rows.map((row) => ({ ...row, archived: false }));
   }
 
-  private async epicList(): Promise<Response> {
+  private async epicList(withRoot: boolean): Promise<Response> {
     this.epicLists += 1;
+    if (withRoot && !this.features.includes('epic-root'))
+      return json(400, { error: { code: 'bad-request', message: 'Unrecognized key' } });
     const keys = await OWNER_KEYS;
     if (this.epicListDelayMs > 0) {
       await new Promise((resolve) => setTimeout(resolve, this.epicListDelayMs));
@@ -71,6 +74,7 @@ export class ProjectsWorld extends PagesWorld {
           closedAt: row.closed ? isoAt(-hours(1)) : null,
           createdAt: isoAt(-hours(100 - position)),
           updatedAt: isoAt(-hours(100 - position)),
+          ...(withRoot ? { rootTaskId: row.rootTaskId ?? null } : {}),
         })),
       ),
     });
@@ -144,7 +148,10 @@ export class ProjectsWorld extends PagesWorld {
         ),
       });
     }
-    if (method === 'GET' && path === listClientEpicsRoute.path) return this.epicList();
+    if (method === 'GET' && path === listClientEpicsRoute.path) {
+      const query = new URL(this.current.pathWithQuery, 'http://localhost').searchParams;
+      return this.epicList(query.get('withRoot') === 'true');
+    }
     if (method === 'POST' && path === createClientTaskRoute.path) {
       this.writes.push({ path, body: body ?? {} });
       return json(200, { task: null });

@@ -266,7 +266,7 @@ describe('Settings › Updates, the browser client', () => {
       ['Check now'],
       true,
     ],
-  ])('[web-703] when %s offers that and no more', async (_name, over, title, expected, later) => {
+  ])('[web-704] when %s offers that and no more', async (_name, over, title, expected, later) => {
     world.update = updateState(over);
     render();
     const first = await card(title);
@@ -274,7 +274,7 @@ describe('Settings › Updates, the browser client', () => {
     expect(first.queryByText(LATER) !== null).toBe(later);
   });
 
-  it('[web-703] updates it with no question, even on a server that cannot replace itself', async () => {
+  it('[web-704] updates it with no question, even on a server that cannot replace itself', async () => {
     await running('task-a', 'Import the suppliers');
     world.update = updateState({
       ...onlyWeb,
@@ -293,7 +293,7 @@ describe('Settings › Updates, the browser client', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('[web-704] shows its own steps, and no restart, also when the server is silent', async () => {
+  it('[web-705] shows its own steps, and no restart, also when the server is silent', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     world.update = updateState({
       installedWeb: '0.0.1',
@@ -318,7 +318,7 @@ describe('Settings › Updates, the browser client', () => {
   it.each([
     ['takes it to the title when it was there', true],
     ['leaves it alone when it was elsewhere', false],
-  ])('[web-706] when Cancel update goes away by itself, %s', async (_name, onCancel) => {
+  ])('[web-707] when Cancel update goes away by itself, %s', async (_name, onCancel) => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const job = updateJob({ kind: 'web', when: 'now', step: 'downloading', to: '0.0.4' });
     world.update = updateState({ installedWeb: '0.0.1', job });
@@ -339,7 +339,7 @@ describe('Settings › Updates, the browser client', () => {
     expect(document.activeElement).toBe(onCancel ? title : elsewhere);
   });
 
-  it('[web-705] says what was updated and goes it back with nothing restarting', async () => {
+  it('[web-706] says what was updated and goes it back with nothing restarting', async () => {
     world.update = updateState({
       installedWeb: '0.0.4',
       result: updateResult({ kind: 'web', from: '0.0.1', to: '0.0.4' }),
@@ -370,7 +370,7 @@ describe('Settings › Updates, the browser client', () => {
     expect(world.asked).toEqual(['back {}']);
   });
 
-  it('[web-705] shows one that failed, though the server has the same number', async () => {
+  it('[web-706] shows one that failed, though the server has the same number', async () => {
     world.update = updateState({
       installed: '0.0.4',
       installedWeb: '0.0.1',

@@ -35,6 +35,7 @@ export const accountExportQuery = z
     snapshot: accountSnapshotId.optional(),
     withFollowUpStart: queryBoolean.optional(),
     withRunDirectory: queryBoolean.optional(),
+    withEpicRoot: queryBoolean.optional(),
   })
   .strict();
 

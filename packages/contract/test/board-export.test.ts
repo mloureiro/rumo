@@ -300,6 +300,14 @@ describe('BoardExport', () => {
     expect(run(set(rows.transcript_run, { directoryId: '/work/repo' })).success).toBe(false);
   });
 
+  it('[contract-036] an epic row carries its root task and still parses without the key', () => {
+    const epic = (row: unknown) => boardExportRecord.safeParse({ owner, table: 'epic', row });
+    expect(epic(rows.epic).success).toBe(true);
+    for (const rootTaskId of [null, 'task-1'])
+      expect(epic(set(rows.epic, { rootTaskId })).success).toBe(true);
+    expect(epic(set(rows.epic, { rootTaskId: '' })).success).toBe(false);
+  });
+
   it('[contract-013] the header names its format version and its source', () => {
     expect(boardExportHeader.safeParse({ ...header, version: 2 }).success).toBe(false);
     expect(boardExportHeader.safeParse({ ...header, format: 'other' }).success).toBe(false);

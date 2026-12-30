@@ -63,6 +63,8 @@ export const withFollowUpStart = (features: readonly string[]): { withFollowUpSt
 
 export const RUN_DIRECTORY_FEATURE = 'run-directory';
 
+export const EPIC_ROOT_FEATURE = 'epic-root';
+
 export const listRequest = (
   features: readonly string[],
 ): {

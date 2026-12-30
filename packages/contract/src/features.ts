@@ -38,6 +38,7 @@ export const FEATURE_LABELS = {
   'stopped-workers': 'stopped workers',
   'server-update': 'server updates',
   'message-note-id': 'messages that can be sent again',
+  'epic-root': 'the root task of an epic',
 } as const;
 
 export type Feature = keyof typeof FEATURE_LABELS;

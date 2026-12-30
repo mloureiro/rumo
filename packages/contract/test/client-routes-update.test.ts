@@ -85,7 +85,7 @@ describe('client routes: updates', () => {
     expect(uiUpdateState.parse(state)).toEqual(state);
   });
 
-  it('[contract-036] carries what a browser client update needs, and reads a state without it', () => {
+  it('[contract-037] carries what a browser client update needs, and reads a state without it', () => {
     const web = {
       ...state,
       installedWeb: '0.0.4',

@@ -66,6 +66,7 @@ export const PLAIN_COLUMNS: Readonly<Record<string, Readonly<Record<string, stri
     owner: OWNER,
     id: ID,
     project_id: ID,
+    root_task_id: ID,
     closed_at: TIME,
     created_at: TIME,
     updated_at: TIME,

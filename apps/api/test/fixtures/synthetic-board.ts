@@ -199,6 +199,7 @@ export const syntheticRecords = (options: SyntheticOptions): BoardExportRecord[]
       projectId: PROJECT_DEFAULT,
       name: envelope('epic-name'),
       icon: envelope('epic-icon'),
+      rootTaskId: 't-parent',
       closedAt: LATER,
       createdAt: AT,
       updatedAt: LATER,
