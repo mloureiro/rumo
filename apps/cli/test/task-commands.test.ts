@@ -982,6 +982,15 @@ describe('a note of the agent run again', () => {
     expect(readdirSync(attemptsDir(cli))).toEqual([]);
   });
 
+  it('[cli-135] a connection that drops after the headers is a try with no answer', async () => {
+    const { stub, cli } = await commented();
+    stub.cutAnswerOnce('add-note');
+    expect(await cli.run('comment', 'taskAAAA', 'done')).toBe(1);
+    expect(cli.stderr()).toContain(WRITTEN_ONCE);
+    expect(await cli.run('comment', 'taskAAAA', 'done')).toBe(0);
+    expect(stub.notes.get('taskAAAA')).toHaveLength(1);
+  });
+
   it('[cli-135] a polished prompt whose answer is lost is one note when the same command runs again', async () => {
     const { stub, cli } = await rig({ env: { RUMO_TASK: 'runTask1' } });
     await stub.addTask({ id: 'runTask1', status: 'running' });

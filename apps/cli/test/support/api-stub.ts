@@ -105,6 +105,7 @@ export interface ApiStub {
   refuse(command: string, status: 400 | 409): void;
   failOnce(command: string): void;
   loseAnswerOnce(command: string): void;
+  cutAnswerOnce(command: string): void;
   holdCommand(command: string): () => void;
   holdTask(id: string): void;
   refuseClaimsWithoutDirectory(): void;
@@ -170,6 +171,7 @@ export async function startApiStub(options: FakeBoardOptions = {}): Promise<ApiS
   const forbidden = new Set<string>();
   const failingOnce = new Set<string>();
   const losingOnce = new Set<string>();
+  const cuttingOnce = new Set<string>();
   const refused = new Map<string, 400 | 409>();
   const gates = new Map<string, Promise<void>>();
   const runs = new Map<string, StubRun[]>();
@@ -1127,6 +1129,7 @@ export async function startApiStub(options: FakeBoardOptions = {}): Promise<ApiS
       try {
         const result = await handler(parsed.data as Record<string, unknown>);
         if (losingOnce.delete(commandOf(route))) return { drop: true };
+        if (cuttingOnce.delete(commandOf(route))) return { cut: true };
         return { body: route.response.parse(result) };
       } catch (error) {
         if (error instanceof Refusal) {
@@ -1182,6 +1185,9 @@ export async function startApiStub(options: FakeBoardOptions = {}): Promise<ApiS
     },
     loseAnswerOnce: (command) => {
       losingOnce.add(command);
+    },
+    cutAnswerOnce: (command) => {
+      cuttingOnce.add(command);
     },
     holdCommand: (command) => {
       let release = (): void => undefined;
