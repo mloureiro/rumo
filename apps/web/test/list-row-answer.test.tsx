@@ -824,6 +824,25 @@ describe('the notice for a task answered from its row', () => {
     expect(router.state.location.pathname).toBe('/tasks/t1');
   });
 
+  it('[web-609] opens the next question, with its title focused and the notice kept', async () => {
+    await world.seed({
+      id: 't5',
+      title: 'Pick a size',
+      status: 'needs-me',
+      overrides: { openQuestion: true },
+    });
+    await world.seedNotes('t5', [
+      { id: 'q5', author: 'agent', kind: 'question', body: 'Asked', questions: QUESTIONS },
+    ]);
+    const { user } = openList();
+
+    await submitBlue(user);
+
+    await waitFor(() => expect(notice()).toHaveTextContent('Pick a colour moved to Todo.'));
+    expect(panels()).toEqual([panelOf('Pick a size')]);
+    expect(titleLink('Pick a size')).toHaveFocus();
+  });
+
   it('[web-609] says resuming for a task that resumes at the top of Todo', async () => {
     Object.assign(
       world.tasks.find((task) => task.id === 't1')!,

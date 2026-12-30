@@ -172,7 +172,7 @@ export async function decryptCard(
     title: title ?? UNREADABLE_TITLE,
     icon: icon === null || icon === '' ? null : icon,
     labels: parseLabels(labels),
-    note,
+    note: note === null ? null : note.replaceAll('`', ''),
     watches: countWatches(watches),
     context,
     blockers: [],

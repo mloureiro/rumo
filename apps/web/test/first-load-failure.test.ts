@@ -23,7 +23,7 @@ import { openTwoServers } from './two-servers.js';
 
 const ID = 't1';
 const CLOSED = `${listClientTasksRoute.path}?closed`;
-const BOARD_WORDS = 'The tasks could not be loaded. Retrying.';
+const BOARD_WORDS = 'The tasks could not be loaded.';
 const TASK_WORDS = 'Could not load the task. The server could not finish the request.';
 
 type Mode = 'fail' | 'hold' | 'ok';
@@ -109,8 +109,9 @@ describe('a first load of the tasks that failed', () => {
       modes.set(listClientTasksRoute.path, 'fail');
       open(path);
       const notice = await failFirstLoad(BOARD_WORDS);
-      const todo = screen.getByRole('region', { name: 'Todo' });
-      expect(todo.querySelector('.rumo-empty-box')).toBeNull();
+      expect(within(notice).getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+      expect(notice).toHaveTextContent('The server could not finish the request.');
+      expect(document.querySelector('.rumo-empty-box')).toBeNull();
       expect(screen.queryByText(/Showing the last cards/)).toBeNull();
 
       await retryInFlight(listClientTasksRoute.path);
@@ -131,6 +132,19 @@ describe('a first load of the tasks that failed', () => {
     },
   );
 
+  it('[web-618] the board shows no column until Try again brings the tasks', async () => {
+    modes.set(listClientTasksRoute.path, 'fail');
+    const { user } = open('/');
+    const notice = await failFirstLoad(BOARD_WORDS);
+    expect(screen.queryByRole('region', { name: /^(Todo|Running|Done|Needs me)/ })).toBeNull();
+
+    modes.delete(listClientTasksRoute.path);
+    await user.click(within(notice).getByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByRole('region', { name: 'Todo 1' })).toBeInTheDocument();
+    expect(screen.queryByText(BOARD_WORDS)).toBeNull();
+  });
+
   it('[web-481] does not say on the List that nothing needs you', async () => {
     modes.set(listClientTasksRoute.path, 'fail');
     open('/list?status=needs-me');
@@ -147,7 +161,7 @@ describe('a first load of the tasks that failed', () => {
     });
 
     expect(
-      await screen.findByText('The tasks of Server B could not be loaded. Retrying.'),
+      await screen.findByText('The tasks of Server B could not be loaded.'),
     ).toBeInTheDocument();
     expect(await screen.findByText('On A')).toBeInTheDocument();
     expect(screen.queryByText(/Showing the last cards/)).toBeNull();
@@ -168,7 +182,7 @@ describe('a first load of the tasks that failed', () => {
     });
 
     expect(
-      await screen.findByText('The tasks of Server B could not be loaded. Retrying.'),
+      await screen.findByText('The tasks of Server B could not be loaded.'),
     ).toBeInTheDocument();
     expect(document.querySelector('.rumo-loading[data-shape="board"]')).not.toBeNull();
     expect(screen.getAllByText('Loading…')).toHaveLength(1);

@@ -9,5 +9,6 @@ export { EpicLine } from './EpicLine.js';
 export { rootOf } from './epic-root.js';
 export { NewEpicDialog } from './NewEpicDialog.js';
 export { NEW_EPIC_LABEL, newEpicAction } from './new-epic-action.js';
+export { useClosedEpicId } from './use-closed-epic.js';
 export { useEpics } from './use-epics.js';
 export type { EpicActions, EpicsData, NewEpic } from './use-epics.js';
