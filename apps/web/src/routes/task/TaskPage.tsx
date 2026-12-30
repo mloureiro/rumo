@@ -154,15 +154,25 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
     data.projects.find((project) => project.id === view.task.projectId)?.name ?? null;
   const offline = offlineMachine(
     view.task,
-    (presence.machines ?? []).map(({ machine, lastSeenAt }) => ({
+    (presence.machines ?? []).map(({ machine, lastSeenAt, stopped }) => ({
       name: machine.name,
       lastSeenAt,
+      stopped,
     })),
     presence.onlineWithinSeconds,
     now,
   );
   const placed = presence.machines?.find(({ machine }) => machine.name === view.task.machine);
-  const away = placed?.online === false ? { lastSeenAt: placed.lastSeenAt } : null;
+  const away =
+    placed?.online === false
+      ? {
+          lastSeenAt: placed.lastSeenAt,
+          stopped: placed.stopped ?? null,
+          running: view.task.status === 'running',
+          overPause: placed.stopped !== undefined,
+        }
+      : null;
+  const halted = offline?.running === true;
   const attempt = (call: () => Promise<boolean>): Promise<void> => attemptCommand(actions, call);
   const startAnyway = (text?: string): Promise<void> => {
     restoreFocus.current = true;
@@ -212,6 +222,7 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
       compact={compact}
       projectName={projectName}
       offline={away}
+      halted={halted}
       runs={runs.data}
       params={params}
       now={now}
@@ -242,6 +253,7 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
           marks={marks}
           busy={actions.busy}
           now={now}
+          halted={halted}
           tabs={tabs}
           menu={{
             onMarkDone: menuRun('markDone', actions.done),
@@ -341,7 +353,7 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
               <RunsTab
                 data={data}
                 taskId={id}
-                live={live}
+                live={live && !halted}
                 runs={runs}
                 chosen={params.get(RUN_PARAM)}
                 named={compact}

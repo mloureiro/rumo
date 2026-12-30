@@ -1,4 +1,9 @@
 import type { OfflineMachine } from '../../components/machines/index.js';
+import {
+  awayWord,
+  stoppedNotRunningSentence,
+  stoppedWaitsSentence,
+} from '../../components/machines/worker-stop.js';
 import type { BoardCard } from '../../tasks/card-model.js';
 import { failureOf } from '../../tasks/failure.js';
 import { agoText, inText, parseTime } from '../../time/format.js';
@@ -31,6 +36,7 @@ export type ReasonIcon =
   | 'slot'
   | 'clock'
   | 'offline'
+  | 'stopped'
   | 'dot';
 
 export interface CardReason {
@@ -51,6 +57,12 @@ export interface ReasonContext {
 export const UNREADABLE_QUESTION = 'The question cannot be read';
 
 export const offlineSentence = (machine: string, offline: OfflineMachine, now: number): string => {
+  const { stopped } = offline;
+  if (stopped !== null) {
+    return offline.running
+      ? stoppedNotRunningSentence(machine, stopped)
+      : stoppedWaitsSentence(machine, stopped);
+  }
   const seen = offline.lastSeenAt === null ? 'never' : agoText(offline.lastSeenAt, now);
   return `${machine} is offline, last seen ${seen}. This task waits for it.`;
 };
@@ -77,7 +89,7 @@ function needsMeReason(card: BoardCard): CardReason | null {
   return note === null ? null : reason('preview', 'text', null, note);
 }
 
-function runningReason(card: BoardCard, now: number): CardReason {
+function livenessReason(card: BoardCard, now: number): CardReason {
   const { task } = card;
   const on = task.machine === null ? '' : ` · ${task.machine}`;
   if (task.stopRequested === true) return reason('stopping', 'muted', 'dot', `Stopping${on}`);
@@ -106,11 +118,12 @@ function offlineReason(card: QueuedCard, context: ReasonContext): CardReason | n
   const { machine } = card.task;
   const { now, offline } = context;
   if (offline === null || machine === null) return null;
+  const word = awayWord(offline.stopped);
   return reason(
     'offline',
     'warning',
-    'offline',
-    `${machine} is offline`,
+    word,
+    `${machine} is ${word}`,
     offlineSentence(machine, offline, now),
   );
 }
@@ -126,7 +139,10 @@ export function queuedReason(card: QueuedCard, context: ReasonContext): CardReas
     };
   }
   const queued = task.status === 'todo';
-  if (queued && task.paused) return reason('paused', 'muted', 'pause', 'Paused');
+  if (queued && task.paused) {
+    const away = context.offline?.overPause === true ? offlineReason(card, context) : null;
+    return away ?? reason('paused', 'muted', 'pause', 'Paused');
+  }
   const holdEnds = usageHoldUntil === null ? null : inText(usageHoldUntil, now);
   if (queued && holdEnds !== null) {
     return reason('usage-hold', 'warning', 'usage-hold', `Usage hold, ends ${holdEnds}`);
@@ -150,7 +166,9 @@ export function reasonOf(card: BoardCard, context: ReasonContext): CardReason | 
   const { status, closed } = card.task;
   if (closed) return null;
   if (status === 'needs-me') return needsMeReason(card);
-  if (status === 'running') return runningReason(card, context.now);
+  if (status === 'running') {
+    return offlineReason(card, context) ?? livenessReason(card, context.now);
+  }
   if (status === 'waiting') return waitingReason(card, context.now);
   if (status === 'todo' || status === 'backlog') return queuedReason(card, context);
   return null;

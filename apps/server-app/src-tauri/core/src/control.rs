@@ -33,6 +33,13 @@ pub enum ApiState {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Reported {
+    Taken,
+    // An API from before this command.
+    Unsupported,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Load {
     pub per_minute: u64,
     pub last_answer_ms: Option<u64>,
@@ -75,6 +82,15 @@ pub struct ControlClient {
 struct Reply {
     status: u16,
     body: Value,
+}
+
+impl Reply {
+    fn error(&self) -> ControlError {
+        ControlError::new(self.body.get("error").and_then(Value::as_str).map_or_else(
+            || format!("the API answered {}", self.status),
+            str::to_string,
+        ))
+    }
 }
 
 impl ControlClient {
@@ -121,19 +137,24 @@ impl ControlClient {
             .ok_or_else(|| ControlError::new("the API sent no pairing code"))
     }
 
+    pub fn report_worker(&self, report: &str) -> Result<Reported, ControlError> {
+        let reply = self.exchange("worker", report, self.timeouts.command)?;
+        match reply.status {
+            200 => Ok(Reported::Taken),
+            404 => Ok(Reported::Unsupported),
+            _ => Err(reply.error()),
+        }
+    }
+
     fn command(&self, name: &str, limit: Duration) -> Result<Reply, ControlError> {
-        let reply = self.exchange(name, limit)?;
+        let reply = self.exchange(name, "{}", limit)?;
         if reply.status == 200 {
             return Ok(reply);
         }
-        let reason = reply.body.get("error").and_then(Value::as_str).map_or_else(
-            || format!("the API answered {}", reply.status),
-            str::to_string,
-        );
-        Err(ControlError::new(reason))
+        Err(reply.error())
     }
 
-    fn exchange(&self, name: &str, limit: Duration) -> Result<Reply, ControlError> {
+    fn exchange(&self, name: &str, body: &str, limit: Duration) -> Result<Reply, ControlError> {
         let started = Instant::now();
         let unreachable = |error: std::io::Error| {
             ControlError::new(format!(
@@ -154,8 +175,9 @@ impl ControlClient {
         };
         let mut stream = UnixStream::connect(&self.socket).map_err(unreachable)?;
         let _ = stream.set_write_timeout(Some(remaining()?));
+        let length = body.len();
         let request = format!(
-            "POST /{name} HTTP/1.1\r\nHost: api\r\nContent-Type: application/json\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{{}}"
+            "POST /{name} HTTP/1.1\r\nHost: api\r\nContent-Type: application/json\r\nContent-Length: {length}\r\nConnection: close\r\n\r\n{body}"
         );
         stream
             .write_all(request.as_bytes())

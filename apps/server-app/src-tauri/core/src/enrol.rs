@@ -94,6 +94,15 @@ fn deleting<'s>(
     Box::new(move || store.delete(service, account).map_err(text_of))
 }
 
+pub fn machine_in(config: &Path) -> Option<String> {
+    let text = fs::read_to_string(config).ok()?;
+    let line = text
+        .lines()
+        .find_map(|line| line.strip_prefix("machine:"))?;
+    let name = line.trim().trim_matches(['"', '\'']);
+    (!name.is_empty()).then(|| name.to_string())
+}
+
 pub fn set_machine(config: &Path, machine: &str) -> Result<(), String> {
     let text = fs::read_to_string(config).unwrap_or_default();
     let line = format!("machine: {machine}");

@@ -119,6 +119,10 @@ a.rumo-table-name:hover {
   color: var(--rumo-success);
 }
 
+.rumo-presence[data-word='Stopped'] > svg {
+  color: var(--rumo-warning);
+}
+
 .rumo-presence[data-word='Never seen'] {
   color: var(--rumo-text-muted);
 }

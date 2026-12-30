@@ -164,7 +164,15 @@
 }
 
 .rumo-list-head-end {
+  display: contents;
+}
+
+.rumo-list-head-end > .mantine-Button-root {
   margin-inline-start: auto;
+}
+
+.rumo-list-head-end > .rumo-silent-reason {
+  flex: 1 0 100%;
 }
 
 .rumo-list-rows {

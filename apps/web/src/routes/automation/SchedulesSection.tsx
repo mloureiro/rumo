@@ -19,7 +19,7 @@ import {
   StatusBadge,
   useNewTask,
 } from '../../components/index.js';
-import type { PresentMachine } from '../../components/machines/index.js';
+import { awayWord, type PresentMachine } from '../../components/machines/index.js';
 import { directoryOf, useRunsOnData } from '../../components/runs-on/index.js';
 import { projectPageHref, type ProjectEntry } from '../../projects/index.js';
 import { notOffered } from '../../servers/index.js';
@@ -189,7 +189,7 @@ function GroupHead(props: {
           <Desktop size={ICON} weight="bold" aria-hidden="true" />
         )}
         <strong>Pinned to {machine}</strong>
-        {info?.online === false ? <span data-offline="">offline</span> : null}
+        {info?.online === false ? <span data-offline="">{awayWord(info.stopped)}</span> : null}
       </div>
     );
   }
