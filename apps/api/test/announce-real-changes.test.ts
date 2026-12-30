@@ -305,3 +305,25 @@ describe('[api-164] [api-165] [api-166] announcements of a repeated create', () 
     expect(await heardFrom(command)).toEqual([]);
   });
 });
+
+describe('announcements of a feed request', () => {
+  it('[api-092] a new request wakes the machines and a repeat or a refusal announces nothing', async () => {
+    const { name } = await enrolled();
+    const id = 'bbbbbbbbbbbbbbbb';
+    const request = (action: 'pause' | 'resume') => () =>
+      ok(call(board, 'client.feeds.request', { machine: name, action, id }));
+
+    expect(await heardFrom(request('pause'))).toEqual(['change', 'tasks']);
+    expect(await heardFrom(request('pause'))).toEqual([]);
+    expect(await heardFrom(request('resume'))).toEqual(['change', 'tasks']);
+
+    let status: number | undefined;
+    const unknown = { machine: uniqueName('gone'), action: 'run' as const, id };
+    expect(
+      await heardFrom(async () => {
+        status = (await call(board, 'client.feeds.request', unknown)).status;
+      }),
+    ).toEqual([]);
+    expect(status).toBe(404);
+  });
+});
