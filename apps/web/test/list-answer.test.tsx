@@ -119,6 +119,9 @@ const seedQuestion = async (of: TaskWorld = world, id = ID) => {
   ]);
 };
 
+const asking = (element: HTMLElement): (string | null)[] =>
+  [...element.querySelectorAll('.rumo-task-who, .rumo-list-ask')].map((line) => line.textContent);
+
 const answerSent = async (of: TaskWorld, id: string) => {
   const [command] = of.commandsTo(answerClientTaskRoute);
   const message = command?.message as { body: string };
@@ -296,6 +299,19 @@ describe('what the answer panel shows', () => {
     expect(found).toHaveAttribute('tabindex', '-1');
     expect(within(found).getByRole('region', { name: 'Task actions' })).toHaveClass(
       'rumo-composer',
+    );
+  });
+
+  it('[web-604] says who asked and when over the lead of the question', async () => {
+    await seedQuestion();
+    mount();
+    const found = await panel();
+
+    await waitFor(() =>
+      expect(asking(found)).toEqual([
+        'Agent · Question · 30 min ago· Number keys pick an option',
+        'Asked',
+      ]),
     );
   });
 

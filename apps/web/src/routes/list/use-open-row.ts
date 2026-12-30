@@ -2,7 +2,7 @@ import { useCallback, useId, useLayoutEffect, useRef, useState, type RefObject }
 
 import { usePressGuard } from '../../components/index.js';
 import { cardUid, type BoardCard } from '../../tasks/card-model.js';
-import { focusAfterLeaving } from './use-list-writes.js';
+import { focusAfterLeaving, rowWith } from './use-list-writes.js';
 
 interface OpenRow {
   readonly uid: string;
@@ -76,15 +76,31 @@ export function useOpenRow(input: {
       }
     : null;
 
+  const asks = (card: BoardCard): boolean => card.task.openQuestion;
+  const nextQuestion =
+    open !== null && at < 0 && reporting && shown && open.released && asks(open.card)
+      ? (needsMe.slice(open.index).find(asks) ?? needsMe.find(asks) ?? null)
+      : null;
+
   // A server that stops reporting takes its rows along, and the row stays open for its return.
   useLayoutEffect(() => {
     if (open === null || at >= 0 || !reporting) return;
-    if (!departed) setOpen(null);
+    if (nextQuestion !== null) {
+      setOpen({
+        uid: cardUid(nextQuestion),
+        card: nextQuestion,
+        index: needsMe.indexOf(nextQuestion),
+        scope,
+        released: false,
+        held: false,
+        picked: false,
+      });
+    } else if (!departed) setOpen(null);
     else if (!open.held)
       setOpen(
         open.picked || inUse(document.getElementById(panelId)) ? { ...open, held: true } : null,
       );
-  }, [open, at, reporting, departed, panelId]);
+  }, [open, at, reporting, departed, panelId, nextQuestion, needsMe, scope]);
 
   const [left, setLeft] = useState(0);
   const drawn = useRef<OpenRow | null>(null);
@@ -97,7 +113,11 @@ export function useOpenRow(input: {
     setLeft((count) => count + 1);
     const active = document.activeElement;
     if (active !== null && active !== document.body) return;
-    const next = focusAfterLeaving('needs-me', before.index);
+    const opening =
+      nextQuestion === null
+        ? null
+        : rowWith(cardUid(nextQuestion))?.querySelector<HTMLElement>('.rumo-list-title a');
+    const next = opening ?? focusAfterLeaving('needs-me', before.index);
     next?.focus({ preventScroll: true });
     (next?.closest('.rumo-list-row') ?? next)?.scrollIntoView({ block: 'nearest' });
   });

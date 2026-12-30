@@ -1,4 +1,4 @@
-import { useMemo, useSyncExternalStore } from 'react';
+import { useMemo, useState, useSyncExternalStore } from 'react';
 
 import { deviceStore } from '../../storage/index.js';
 import type { BoardBox } from './boxes.js';
@@ -37,6 +37,16 @@ export const DEFAULT_COLUMN_STATES: ColumnStates = {
     done: 'slice',
     closed: 'full',
   },
+};
+
+const CLOSED_EPIC_COLUMN_STATES: ColumnStates = {
+  ...DEFAULT_COLUMN_STATES,
+  backlog: 'rail',
+  todo: 'rail',
+  running: 'rail',
+  needsMe: 'rail',
+  done: 'rail',
+  closed: 'full',
 };
 
 const WIDTH_KEY_OF: Readonly<Record<BoardBox, WidthKey>> = {
@@ -142,4 +152,16 @@ export function useColumnStates(): ColumnStateControls {
   const raw = useSyncExternalStore(subscribe, storedStates);
   const states = useMemo(() => parseColumnStates(raw), [raw]);
   return { states, set, restore };
+}
+
+export function useClosedEpicColumns(): ColumnStateControls {
+  const [states, setStates] = useState(CLOSED_EPIC_COLUMN_STATES);
+  return useMemo(
+    () => ({
+      states,
+      set: (key, next) => setStates((current) => withColumnState(current, key, next)),
+      restore: (key) => setStates((current) => restoredColumn(current, key)),
+    }),
+    [states],
+  );
 }

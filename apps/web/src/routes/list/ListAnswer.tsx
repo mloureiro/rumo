@@ -23,7 +23,7 @@ import { ErrorLine } from '../task/ErrorLine.js';
 import { PullRequestMark } from '../task/Attachments.js';
 import { showQuestionCard } from '../task/question-card.js';
 import { initialPicks, type Choice, type Question } from '../task/question-model.js';
-import { QuestionCards, UnreadableQuestion } from '../task/QuestionCards.js';
+import { QUESTION_HINT, QuestionCards, UnreadableQuestion } from '../task/QuestionCards.js';
 import {
   attemptCommand,
   useTaskActions,
@@ -35,6 +35,7 @@ import { runErrorOf, taskErrors } from '../task/task-errors.js';
 import type { TaskView } from '../task/task-model.js';
 import { TaskNotLoaded } from '../task/TaskNotLoaded.js';
 import { useAnswer } from '../task/use-answer.js';
+import { WhoLine } from '../task/WhoLine.js';
 import '../task/task.css';
 import type { ListKey } from './list-filter.js';
 import { GROUP_WORDS } from './list-words.js';
@@ -206,6 +207,8 @@ function Panel(props: ListAnswerProps & { readonly data: TaskData }): ReactNode 
       ({ note }) => note.author === 'agent' && note.kind === 'comment',
     );
     const asked = question?.questions?.map((entry) => entry.question) ?? [];
+    const said = loaded.thread.find(({ note }) => note.id === question?.noteId)?.body?.trim() ?? '';
+    const lead = said === '' || [...asked, asked.join(' ')].includes(said) ? null : said;
     const message =
       last === undefined ? null : (
         <ListMessage key={last.note.id} entry={last} now={now} asked={asked} />
@@ -246,7 +249,20 @@ function Panel(props: ListAnswerProps & { readonly data: TaskData }): ReactNode 
             onDismiss={() => void attemptCommand(actions, () => actions.dismiss(question.noteId))}
           />
         )}
-        {answer === null ? null : <QuestionCards answer={answer} />}
+        {question === null || answer === null ? null : (
+          <>
+            <WhoLine
+              author="Agent"
+              robot
+              kind="Question"
+              createdAt={question.askedAt}
+              now={now}
+              after={<span className="rumo-task-question-hint">· {QUESTION_HINT}</span>}
+            />
+            {lead === null ? null : <p className="rumo-list-ask">{lead}</p>}
+            <QuestionCards answer={answer} headed />
+          </>
+        )}
         <PinnedPanel
           label="Task actions"
           frame=".rumo-list-answer"
