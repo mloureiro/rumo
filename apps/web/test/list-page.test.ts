@@ -340,6 +340,26 @@ describe('a usage hold on a row', () => {
 });
 
 describe('the machine on a row', () => {
+  it('[web-690] names the mark of a stopped machine stopped, not offline', async () => {
+    world.features = ['stopped-workers'];
+    world.machines = [{ name: 'mini', clientStatus: 'current', lastSeenAt: isoAt(0) }];
+    world.stoppedWorkers = [{ name: 'mini', reason: 'crash', since: isoAt(0) }];
+    await world.seed({
+      id: 't1',
+      title: 'Export',
+      status: 'todo',
+      overrides: { machine: 'mini', directoryId: '4f8d9a50-0000-4000-8000-000000000001' },
+    });
+    openList('/list?status=todo');
+
+    await waitFor(async () =>
+      expect(
+        within(await rowOf('Export')).getByRole('img', { name: 'stopped' }),
+      ).toBeInTheDocument(),
+    );
+    expect(within(await rowOf('Export')).queryByRole('img', { name: 'offline' })).toBeNull();
+  });
+
   it('[web-474] names the machine and lane of a running task and marks a pinned machine that is offline', async () => {
     world.features = ['machine-presence'];
     world.onlineWithinSeconds = 60;

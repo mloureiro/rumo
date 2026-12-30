@@ -28,7 +28,9 @@ export const stoppedNotRunningSentence = (machine: string, stop: WorkerStop): st
 
 export const stoppedNoticeSentence = (machine: string, stop: WorkerStop): string =>
   `${stoppedSentence(machine, stop)} ${
-    stop.reason === 'keychain' ? 'Answer the dialog there.' : 'Rumo Server keeps trying.'
+    stop.reason === 'keychain'
+      ? 'Choose Always Allow in the dialog there. If no dialog is open, choose Restart worker in the Rumo Server menu-bar menu.'
+      : 'Rumo Server keeps trying.'
   }`;
 
 export const stoppedPageSentence = (machine: string, stop: WorkerStop): string =>

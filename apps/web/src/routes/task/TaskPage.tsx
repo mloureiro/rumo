@@ -169,6 +169,7 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
           overPause: placed.stopped !== undefined,
         }
       : null;
+  const halted = offline?.running === true;
   const attempt = (call: () => Promise<boolean>): Promise<void> => attemptCommand(actions, call);
   const startAnyway = (text?: string): Promise<void> => {
     restoreFocus.current = true;
@@ -218,6 +219,7 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
       compact={compact}
       projectName={projectName}
       offline={away}
+      halted={halted}
       runs={runs.data}
       params={params}
       now={now}
@@ -248,7 +250,7 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
           marks={marks}
           busy={actions.busy}
           now={now}
-          halted={offline?.running === true}
+          halted={halted}
           tabs={tabs}
           menu={{
             onMarkDone: menuRun('markDone', actions.done),
@@ -340,7 +342,7 @@ function TaskBody(props: { readonly id: string; readonly data: TaskData }): Reac
               <RunsTab
                 data={data}
                 taskId={id}
-                live={live}
+                live={live && !halted}
                 runs={runs}
                 chosen={params.get(RUN_PARAM)}
                 named={compact}

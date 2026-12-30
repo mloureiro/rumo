@@ -5,7 +5,7 @@ import { BoardWorld, frozenClock, isoAt, minutes } from './board-world.js';
 import { renderApp } from './render.js';
 
 const WHY = 'mac is stopped: it waits for Keychain access on that Mac.';
-const NOTICE = `${WHY} Answer the dialog there.`;
+const NOTICE = `${WHY} Choose Always Allow in the dialog there. If no dialog is open, choose Restart worker in the Rumo Server menu-bar menu.`;
 
 let world: BoardWorld;
 

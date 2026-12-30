@@ -1755,6 +1755,46 @@ describe('runs tab', () => {
     expect(await within(drawer).findByText('Older run answer')).toBeInTheDocument();
   });
 
+  it.each([
+    {
+      name: 'stopped',
+      stopped: true,
+      minutesSilent: 1,
+      sign: /This task is not running/,
+      live: false,
+    },
+    { name: 'silent', stopped: false, minutesSilent: 10, sign: /offline, last seen/, live: true },
+  ])(
+    '[web-692] the runs of a running task on a $name machine show live marks: $live',
+    async ({ stopped, minutesSilent, sign, live }) => {
+      world.features = [...world.features, 'machine-presence', 'stopped-workers'];
+      world.onlineWithinSeconds = 60;
+      world.machines = [
+        { name: 'mac', clientStatus: 'current', lastSeenAt: isoAt(-minutes(minutesSilent)) },
+      ];
+      if (stopped) world.stoppedWorkers = [{ name: 'mac', reason: 'crash', since: isoAt(0) }];
+      await world.seed({
+        id: ID,
+        title: 'Busy',
+        status: 'running',
+        overrides: { machine: 'mac' },
+      });
+      await world.seedRun(ID, 'run-live-00001', [
+        { seq: 0, kind: 'tool_use', data: { id: 'tu1', name: 'Grep', input: {} } },
+      ]);
+      openTask(ID, '?tab=runs');
+
+      const tab = await screen.findByRole('list', { name: 'Recorded runs' });
+      await screen.findByRole('button', { name: /Grep/ });
+      expect((await screen.findAllByText(sign)).length).toBeGreaterThan(0);
+      const link = screen.getByRole('link', { name: /Run 1/ });
+      expect(within(tab).queryByText('live') !== null).toBe(live);
+      expect(screen.queryByText('no result yet') !== null).toBe(live);
+      expect(/\blive\b/.test(link.textContent ?? '')).toBe(live);
+      expect(document.querySelector('.rumo-task-runs .rumo-live-dot') !== null).toBe(live);
+    },
+  );
+
   it('[web-059] matches a result to its tool call by order when the events carry no ids', async () => {
     await world.seed({ id: ID, title: 'Plain ids', status: 'needs-me' });
     await world.seedRun(ID, 'run-plain-0001', [

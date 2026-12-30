@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
 import { Desktop } from '../../components/icons.js';
-import { isPinned, type OfflineMachine } from '../../components/machines/index.js';
+import { awayWord, isPinned, type OfflineMachine } from '../../components/machines/index.js';
 import type { BoardCard } from '../../tasks/card-model.js';
 import { offlineSentence } from '../board/card-reason.js';
 import { CardReasonLine } from '../board/CardReason.js';
@@ -23,7 +23,7 @@ export function MachineMark(props: {
         reason={{
           kind: 'offline',
           tone: 'warning',
-          icon: 'offline',
+          icon: awayWord(offline.stopped),
           text: task.machine,
           title: sentence,
         }}
