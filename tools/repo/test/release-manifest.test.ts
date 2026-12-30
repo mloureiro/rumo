@@ -20,6 +20,8 @@ function checkout(built: object = BUILT): { root: string; out: string } {
   folders.push(root);
   write(root, 'apps/web/dist/version.json', JSON.stringify(built));
   write(root, 'apps/server-app/src-tauri/resources/api/schema-version', '0015_follow_up_start\n');
+  const helper = 'apps/server-app/src-tauri/core/src/keychain_protocol.rs';
+  write(root, helper, '// helper\npub const VERSION: u32 = 3;\n');
   write(root, 'release/rumo-web.zip', 'web bytes');
   write(root, 'release/rumo-server-app.zip', 'app bytes');
   return { root, out: path.join(root, 'release') };
@@ -36,12 +38,27 @@ describe('the files of a release', () => {
       writeReleaseManifest(root, part, '0.0.7', out);
 
       const manifest = readFileSync(path.join(out, 'release.json'), 'utf8');
-      expect(JSON.parse(manifest)).toEqual({ part, ...BUILT, schemaVersion });
+      expect(JSON.parse(manifest)).toEqual({
+        part,
+        ...BUILT,
+        schemaVersion,
+        ...(part === 'server-app' ? { keychainHelper: 3 } : {}),
+      });
       expect(readFileSync(path.join(out, 'SHA256SUMS'), 'utf8')).toBe(
         `${sha256(bytes)}  ${archive}\n${sha256(manifest)}  release.json\n`,
       );
     },
   );
+
+  it('[repo-018] reads the version of the Keychain helper from the real source', () => {
+    const { root, out } = checkout();
+    const relative = 'apps/server-app/src-tauri/core/src/keychain_protocol.rs';
+    const real = path.join(import.meta.dirname, '../../..', relative);
+    write(root, relative, readFileSync(real, 'utf8'));
+    expect(writeReleaseManifest(root, 'server-app', '0.0.7', out).keychainHelper).toBeGreaterThan(
+      0,
+    );
+  });
 
   it.each([
     ['another version', { ...BUILT, version: '0.0.6' }, /is 0\.0\.6, not 0\.0\.7/],
