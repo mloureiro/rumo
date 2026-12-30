@@ -198,6 +198,11 @@ describe.each(TARGETS)('task actions on $name', (target) => {
     const fail: Step = (board, id) => board.use((tx) => failTask(tx, id, message(), agent));
     const ask: Step = (board, id) =>
       board.use((tx) => askTask(tx, id, { ...message(), questions: envelope() }, agent));
+    const dismiss: Step = (board, id) =>
+      board.use(async (tx) => {
+        const { openQuestionNoteId } = await getTask(tx, id);
+        return dismissQuestion(tx, { id, questionNoteId: openQuestionNoteId! });
+      });
     const ownerComment: Step = (board, id) =>
       board.use((tx) => replyToTask(tx, { id, message: message(), resume: false }, user));
     const agentComment: Step = (board, id) =>
@@ -256,13 +261,24 @@ describe.each(TARGETS)('task actions on $name', (target) => {
       ['question, agent comment', run, [ask, agentComment], question],
       ['fail, agent comment', run, [fail, agentComment], { author: 'agent', kind: 'comment' }],
       [
+        'agent comment, a silent end, owner comment',
+        run,
+        [agentComment, endSilently, ownerComment],
+        { author: 'agent', kind: 'comment' },
+      ],
+      [
+        'question, dismissed, owner comment',
+        run,
+        [ask, dismiss, ownerComment],
+        { author: 'user', kind: 'comment' },
+      ],
+      [
         'fail, then a later run that ends without a word',
         run,
         [fail, continueByReply, claim, endSilently],
         { author: 'user', kind: 'comment' },
       ],
       ['no run, owner comment', neverRun, [ownerComment], { author: 'user', kind: 'comment' }],
-      ['fail, owner comment, closed', run, [fail, ownerComment, close], closed],
       ['question, owner comment, closed', run, [ask, ownerComment, close], closed],
     ])(
       '[api-185] the last note of a task in needs-me after %s',

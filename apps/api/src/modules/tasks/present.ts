@@ -163,6 +163,7 @@ const lastNotesOf = async (tx: ScopedDatabase, rows: readonly TaskRow[]) => {
         and(
           inArray(note.taskId, unaskedIds),
           ne(note.author, 'user'),
+          ne(note.kind, 'question'),
           or(
             ne(note.author, 'server'),
             and(...QUIET_EVENT_PATTERNS.map((pattern) => notLike(note.body, pattern))),
