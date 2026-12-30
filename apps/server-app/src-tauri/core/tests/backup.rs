@@ -220,7 +220,7 @@ fn server_app_035_a_missing_database_is_refused_before_the_api_is_held() {
 }
 
 #[test]
-fn server_app_036_the_five_newest_manual_backups_are_kept_and_pre_upgrade_ones_never_pruned() {
+fn server_app_036_the_five_newest_manual_backups_are_kept_and_no_other_kind_is_touched() {
     let bed = Bed::new();
     let manual: Vec<String> = (1..=7)
         .map(|day| format!("manual-2020010{day}T000000000Z"))
@@ -279,6 +279,35 @@ fn server_app_036_a_failed_prune_is_logged_and_does_not_fail_the_backup() {
         bed.log_text()
             .contains(&format!("backup {} could not be pruned", old[0]))
     );
+}
+
+#[test]
+fn server_app_248_the_two_pre_upgrade_copies_with_the_newest_stamps_stay() {
+    let bed = Bed::new();
+    let others = [
+        "manual-20100101T000000000Z",
+        "pre-update-0.0.1-20100101T000000000Z",
+        "pre-upgrade-schema-0-20100101T000000000Z.partial",
+    ];
+    fake_backups(&bed, &others);
+    fake_backups(
+        &bed,
+        &[
+            "pre-upgrade-schema-9-20180101T000000000Z",
+            "pre-upgrade-schema-1-20200101T000000000Z",
+            "pre-upgrade-schema-2-20190101T000000000Z",
+        ],
+    );
+
+    bed.backups().prune_pre_upgrade(&bed.log);
+
+    let mut left = others.to_vec();
+    left.extend([
+        "pre-upgrade-schema-1-20200101T000000000Z",
+        "pre-upgrade-schema-2-20190101T000000000Z",
+    ]);
+    left.sort();
+    assert_eq!(bed.names(), left);
 }
 
 #[test]

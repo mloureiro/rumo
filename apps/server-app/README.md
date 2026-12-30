@@ -189,8 +189,7 @@ waits for it: hold the API over its control channel (`<root>/run/api.sock`, `cor
 `manual-<stamp>`, resume the API and show the time as "Last backup" (`state.backup.lastBackup`, read from the newest
 complete `manual-*` folder name). While held, `/healthz` is not probed. The API is always resumed, also when the
 copy fails; if the resume itself fails the API is restarted. A `.partial` folder is never shown as Last backup and
-the next manual backup removes it. Only the 5 newest `manual-*` folders are kept; `pre-upgrade-*` folders are never
-pruned and a prune that fails is logged. `backupDir` defaults to `<root>/backups`; it must be absolute, free of `..`
+the next manual backup removes it. Only the 5 newest `manual-*` folders are kept, and a prune that fails is logged. `backupDir` defaults to `<root>/backups`; it must be absolute, free of `..`
 and outside the data folder, compared by real path and device/inode so symlinks are caught, and it is checked again
 right before each copy. Quit or a signal during a backup sets a cancel flag the copy reads between chunks and stops
 the processes at once.
@@ -202,7 +201,8 @@ read".
 The app records the version it last prepared the data folder for in `<root>/data-schema-version`. Before the API is
 started (every start, including restarts), a database that is present while the record is missing or different is
 copied to `<backupDir>/pre-upgrade-<bundled version>-<stamp>` and the record is written only after the copy is
-whole. With no database the version is just recorded. A failed copy, an unreadable or invalid bundled version or an
+whole. Only the 2 newest `pre-upgrade-*` folders are kept: the older ones are pruned after a new one is recorded, and a
+prune that fails is logged without stopping the start. With no database the version is just recorded. A failed copy, an unreadable or invalid bundled version or an
 unusable `backupDir` leaves the API row failed ("Blocked: <reason>", `supervision.blocked`) and the API is not
 started; Restart server (in the Maintenance submenu) runs the check again.
 

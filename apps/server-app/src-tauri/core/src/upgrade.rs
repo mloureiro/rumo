@@ -110,7 +110,9 @@ impl Upgrade {
                 self.log.info(&format!(
                     "pre-upgrade backup {name} made before schema {bundled}"
                 ));
-                record(&self.record_file, &bundled)
+                record(&self.record_file, &bundled)?;
+                self.backups.prune_pre_upgrade(&self.log);
+                Ok(())
             }
         }
     }
