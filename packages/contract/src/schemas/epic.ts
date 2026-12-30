@@ -12,6 +12,7 @@ export const wireEpic = z
     closedAt: isoTime.nullable(),
     createdAt: isoTime,
     updatedAt: isoTime,
+    rootTaskId: taskId.nullable().optional(),
   })
   .strict();
 

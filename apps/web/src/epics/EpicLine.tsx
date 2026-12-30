@@ -58,15 +58,15 @@ function ClosedNote(props: {
   );
 }
 
-function RootLink(props: { readonly epicId: string }): ReactNode {
+function RootLink(props: { readonly epic: EpicEntry }): ReactNode {
   const { tasks } = useTaskList();
   const open = tasks.data;
-  const ofOpen = open === undefined ? null : rootOf(open, props.epicId);
+  const ofOpen = open === undefined ? null : rootOf(open, props.epic);
   const closed = useClosedCards(open === undefined || ofOpen !== null ? 'never' : 'counted');
   if (open === undefined) return null;
   const root =
     ofOpen ??
-    (closed.cards === undefined ? null : rootOf([...closed.cards, ...open], props.epicId, true));
+    (closed.cards === undefined ? null : rootOf([...closed.cards, ...open], props.epic, true));
   if (root === null) return null;
   return (
     <p className="rumo-epic-root">
@@ -176,7 +176,7 @@ function Line(props: { readonly epic: EpicEntry; readonly actions: EpicActions }
           {epic.closed ? (
             <ClosedNote epicId={epic.id} closedAt={epic.closedAt} dated={!phone} />
           ) : null}
-          <RootLink epicId={epic.id} />
+          <RootLink epic={epic} />
           <EpicLineActions
             closed={epic.closed}
             phone={phone}

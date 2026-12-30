@@ -13,6 +13,7 @@ import {
 } from '../modules/epics/index.js';
 import { announceChange, announceTaskChange } from '../modules/events/index.js';
 import type { ScopedDatabase } from '../modules/database/index.js';
+import { isTrue } from './tasks.js';
 
 export const epicHandlers = (context: ServerContext): HandlerTable => {
   const { database, events } = context.services;
@@ -30,9 +31,11 @@ export const epicHandlers = (context: ServerContext): HandlerTable => {
   const membershipChange = change(announceTaskChange);
 
   return {
-    'client.epics.list': ({ principal }) =>
+    'client.epics.list': ({ input, principal }) =>
       database.withOwner(principal.owner, async (tx) => ({
-        epics: (await listEpics(tx)).map(toWireEpic),
+        epics: (await listEpics(tx)).map((row) =>
+          toWireEpic(row, { withRoot: isTrue(input.withRoot) }),
+        ),
       })),
 
     'client.epics.create': ({ input, principal }) => {

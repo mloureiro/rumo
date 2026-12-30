@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.21.0
+
+The `epic-root` feature marks a server that keeps the task an epic was made from. `epics/list` takes an optional `withRoot`, and with `withRoot=true` every epic carries `rootTaskId`: the id of that task while it is in the epic, or null when it left the epic, was deleted, or was never known, as for an epic made with no task or before the feature. `BoardExport` epic rows accept an optional `rootTaskId`, so an older export still imports; `account/export` puts it on an epic row only when the request sets `withEpicRoot=true`, because an older client parses its export strictly. A client sends either flag only when the server advertises the feature, because an older server refuses the unknown key. `epics/create` does not change. The contract level stays 1.
+
 ## 1.20.0
 
 The `stopped-workers` feature marks a server that is told when the worker on its own host is stopped. Only a server with a control socket advertises it. `machines/list` takes an optional `withStoppedWorkers`, and with `withStoppedWorkers=true` the answer carries `stoppedWorkers`, one `{ name, reason, since }` for each of the caller's machines whose worker is reported stopped, or an empty list. `reason` is `keychain`, `credentials`, `crash` or `setup`. A request without the flag gets the 1.19 shape, so an older client keeps parsing it, and a client sets the flag only when the server advertises the feature, because an older server refuses the unknown key. The contract level stays 1.

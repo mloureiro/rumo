@@ -23,6 +23,7 @@ export const createEpicFromTask = async (
     projectId: root.projectId,
     name: draft.name,
     icon: draft.icon,
+    rootTaskId: root.id,
   });
   if (!inserted) {
     // Read again: a create running at the same time commits its tree after the first read.

@@ -1,0 +1,1 @@
+ALTER TABLE "epic" ADD COLUMN "root_task_id" text;
