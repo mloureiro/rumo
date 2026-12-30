@@ -387,16 +387,25 @@ export async function runWorker(
     }
   };
 
+  const dropHandedEvents = (noteIds: readonly string[]): void => {
+    const carried = watches.events(task).filter((event) => noteIds.includes(event.id));
+    if (carried.length === 0) return;
+    watches.removeEvents(
+      task,
+      carried.map((event) => event.id),
+    );
+    log(`the prompt already has the watch events ${carried.map((event) => event.name).join(', ')}`);
+  };
+
   if (plan.kind === 'fork') channel.send(prompt as string);
   else {
     const promptUuid = randomUUID();
-    if (
-      channel.send(plan.prompt.text, promptUuid) &&
-      plan.prompt.noteIds.length > 0 &&
-      s.supports('run-inbox')
-    ) {
-      for (const id of plan.prompt.noteIds) handed.add(id);
-      awaiting.set(promptUuid, plan.prompt.noteIds);
+    if (channel.send(plan.prompt.text, promptUuid)) {
+      dropHandedEvents(plan.prompt.boardNoteIds);
+      if (plan.prompt.noteIds.length > 0 && s.supports('run-inbox')) {
+        for (const id of plan.prompt.noteIds) handed.add(id);
+        awaiting.set(promptUuid, plan.prompt.noteIds);
+      }
     }
   }
 

@@ -19,13 +19,31 @@ export function eventText(event: Pick<WatchEvent, 'name' | 'kind' | 'text'>): st
   return event.text === '' ? head : `${head}\n\n${event.text}`;
 }
 
-export async function wakeTask(s: Session, id: string, text: string): Promise<boolean> {
+const repeatKey = (s: Session, noteId: string | undefined): { noteId?: string } =>
+  noteId !== undefined && s.supports('message-note-id') ? { noteId } : {};
+
+export async function wakeTask(
+  s: Session,
+  id: string,
+  text: string,
+  noteId?: string,
+): Promise<boolean> {
   const note = await sealedNote(s.keys, id, 'system', 'event', text);
-  const answer = await s.command(wakeRoute, { id, body: note.body, preview: note.preview });
+  const answer = await s.command(wakeRoute, {
+    id,
+    body: note.body,
+    preview: note.preview,
+    ...repeatKey(s, noteId),
+  });
   return answer?.applied === true;
 }
 
-export async function noteTask(s: Session, id: string, text: string): Promise<void> {
+export async function noteTask(
+  s: Session,
+  id: string,
+  text: string,
+  noteId?: string,
+): Promise<void> {
   const note = await sealedNote(s.keys, id, 'system', 'comment', text);
   await s.command(addNoteRoute, {
     id,
@@ -33,5 +51,6 @@ export async function noteTask(s: Session, id: string, text: string): Promise<vo
     kind: 'comment',
     body: note.body,
     preview: note.preview,
+    ...repeatKey(s, noteId),
   });
 }

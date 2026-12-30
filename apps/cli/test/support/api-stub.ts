@@ -104,6 +104,8 @@ export interface ApiStub {
   forbid(command: string): void;
   refuse(command: string, status: 400 | 409): void;
   failOnce(command: string): void;
+  loseAnswerOnce(command: string): void;
+  cutAnswerOnce(command: string): void;
   holdCommand(command: string): () => void;
   holdTask(id: string): void;
   refuseClaimsWithoutDirectory(): void;
@@ -168,6 +170,8 @@ export async function startApiStub(options: FakeBoardOptions = {}): Promise<ApiS
   let runCounter = 0;
   const forbidden = new Set<string>();
   const failingOnce = new Set<string>();
+  const losingOnce = new Set<string>();
+  const cuttingOnce = new Set<string>();
   const refused = new Map<string, 400 | 409>();
   const gates = new Map<string, Promise<void>>();
   const runs = new Map<string, StubRun[]>();
@@ -272,6 +276,8 @@ export async function startApiStub(options: FakeBoardOptions = {}): Promise<ApiS
     return taskOf(id);
   };
 
+  const idOf = (id: unknown): Partial<WireNote> => (id === undefined ? {} : { id: id as string });
+
   const userNote = (
     taskId: string,
     kind: WireNote['kind'],
@@ -302,6 +308,27 @@ export async function startApiStub(options: FakeBoardOptions = {}): Promise<ApiS
     if (task === undefined) throw new Refusal(404, 'not-found', `no task ${id}`);
     return task;
   };
+
+  const isRepeat = (
+    taskId: string,
+    noteId: unknown,
+    same: (note: WireNote) => boolean,
+  ): boolean => {
+    if (noteId === undefined) return false;
+    for (const [id, list] of notes) {
+      const found = list.find((note) => note.id === noteId);
+      if (found === undefined) continue;
+      if (id === taskId && same(found)) return true;
+      throw new Refusal(409, 'conflict', 'that note id is already taken');
+    }
+    return false;
+  };
+
+  const isUserComment = (note: WireNote): boolean =>
+    note.author === 'user' && note.kind === 'comment';
+
+  const isSystemNote = (note: WireNote): boolean =>
+    note.author === 'system' && (note.kind === 'event' || note.kind === 'comment');
 
   const handlers: Record<string, (body: Record<string, unknown>) => Promise<unknown> | unknown> = {
     'list-tasks': (body) => ({
@@ -422,13 +449,20 @@ export async function startApiStub(options: FakeBoardOptions = {}): Promise<ApiS
     },
     'add-note': (body) => {
       taskOf(body.id as string);
+      const kind = (body.kind as WireNote['kind'] | undefined) ?? 'comment';
+      const author = (body.author as WireNote['author'] | undefined) ?? 'agent';
+      const same =
+        author === 'system'
+          ? isSystemNote
+          : (note: WireNote) => note.author === author && note.kind === kind;
+      if (isRepeat(body.id as string, body.noteId, same)) return {};
       noteSequence += 1;
       const wire = {
-        id: `n${noteSequence}`,
+        id: (body.noteId as string | undefined) ?? `n${noteSequence}`,
         preview: null,
         createdAt: new Date(Date.UTC(2026, 0, 1, 0, 0, noteSequence)).toISOString(),
-        kind: (body.kind as WireNote['kind'] | undefined) ?? 'comment',
-        author: (body.author as WireNote['author'] | undefined) ?? 'agent',
+        kind,
+        author,
         body: body.body as string,
         ...(body.suggestion === undefined ? {} : { suggestion: body.suggestion as string }),
       } as WireNote;
@@ -695,10 +729,11 @@ export async function startApiStub(options: FakeBoardOptions = {}): Promise<ApiS
     },
     wake: (body) => {
       const task = taskOf(body.id as string);
+      if (isRepeat(task.id, body.noteId, isSystemNote)) return { applied: true, task };
       if (task.status !== 'waiting') return { applied: false, task };
       noteSequence += 1;
       const wire = {
-        id: `n${noteSequence}`,
+        id: (body.noteId as string | undefined) ?? `n${noteSequence}`,
         preview: null,
         createdAt: new Date().toISOString(),
         kind: 'event',
@@ -878,22 +913,25 @@ export async function startApiStub(options: FakeBoardOptions = {}): Promise<ApiS
     },
     reply: (body) => {
       const task = gate(body.id as string);
-      userNote(task.id, 'comment', body.message as { body: string });
+      if (isRepeat(task.id, body.noteId, isUserComment)) return task;
+      userNote(task.id, 'comment', body.message as { body: string }, idOf(body.noteId));
       const updated = body.resume === true ? { ...task, status: 'todo' as const } : task;
       tasks.set(task.id, updated);
       return updated;
     },
     send: (body) => {
       const task = gate(body.id as string);
+      if (isRepeat(task.id, body.noteId, isUserComment)) return task;
       if (task.status !== 'running') throw new Refusal(409, 'conflict', 'the task is not running');
-      userNote(task.id, 'comment', body.message as { body: string });
+      userNote(task.id, 'comment', body.message as { body: string }, idOf(body.noteId));
       return task;
     },
     stop: (body) => {
       const task = gate(body.id as string);
+      if (isRepeat(task.id, body.noteId, isUserComment)) return task;
       if (task.status !== 'running') throw new Refusal(409, 'conflict', 'the task is not running');
       if (body.message !== undefined)
-        userNote(task.id, 'comment', body.message as { body: string });
+        userNote(task.id, 'comment', body.message as { body: string }, idOf(body.noteId));
       const updated = { ...task, status: 'backlog' as const };
       tasks.set(task.id, updated);
       return updated;
@@ -1090,6 +1128,8 @@ export async function startApiStub(options: FakeBoardOptions = {}): Promise<ApiS
       await gates.get(commandOf(route));
       try {
         const result = await handler(parsed.data as Record<string, unknown>);
+        if (losingOnce.delete(commandOf(route))) return { drop: true };
+        if (cuttingOnce.delete(commandOf(route))) return { cut: true };
         return { body: route.response.parse(result) };
       } catch (error) {
         if (error instanceof Refusal) {
@@ -1142,6 +1182,12 @@ export async function startApiStub(options: FakeBoardOptions = {}): Promise<ApiS
     },
     failOnce: (command) => {
       failingOnce.add(command);
+    },
+    loseAnswerOnce: (command) => {
+      losingOnce.add(command);
+    },
+    cutAnswerOnce: (command) => {
+      cuttingOnce.add(command);
     },
     holdCommand: (command) => {
       let release = (): void => undefined;

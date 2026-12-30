@@ -6,6 +6,7 @@ export const CONTINUE_PROMPT = 'Continue where you left off.';
 export interface Handed {
   readonly text: string;
   readonly noteIds: readonly string[];
+  readonly boardNoteIds: readonly string[];
   readonly unreadable: boolean;
 }
 
@@ -42,7 +43,7 @@ export function resumePrompt(taskId: string, notes: readonly OpenNote[]): Handed
   const words = since.filter((note) => isOwnerWords(note) && note.deliveredAt === null);
   const unreadable = words.some((note) => note.unreadable);
   if (board.length === 0 && words.length === 0) {
-    return { text: CONTINUE_PROMPT, noteIds: [], unreadable };
+    return { text: CONTINUE_PROMPT, noteIds: [], boardNoteIds: [], unreadable };
   }
   const boardText = board.map((note) => (note.text ?? '').trim());
   const owner = paragraphs(words);
@@ -56,6 +57,7 @@ export function resumePrompt(taskId: string, notes: readonly OpenNote[]): Handed
   return {
     text: parts.join('\n\n'),
     noteIds: words.map((note) => note.id),
+    boardNoteIds: board.map((note) => note.id),
     unreadable,
   };
 }
@@ -64,7 +66,9 @@ export function freshPrompt(taskId: string, input: string, notes: readonly OpenN
   const words = sinceAgent(notes).filter(isOwnerWords);
   const earlier = notes.some((note) => note.author === 'agent');
   const unreadable = words.some((note) => note.unreadable);
-  if (words.length === 0 && !earlier) return { text: input, noteIds: [], unreadable };
+  if (words.length === 0 && !earlier) {
+    return { text: input, noteIds: [], boardNoteIds: [], unreadable };
+  }
   const parts = [input];
   if (words.length > 0) {
     parts.push(`The user wrote on task ${taskId} since its last run:`, ...paragraphs(words));
@@ -72,5 +76,10 @@ export function freshPrompt(taskId: string, input: string, notes: readonly OpenN
   if (earlier) {
     parts.push(`Earlier notes are on the thread: run \`rumo show ${taskId}\` to read them.`);
   }
-  return { text: parts.join('\n\n'), noteIds: words.map((note) => note.id), unreadable };
+  return {
+    text: parts.join('\n\n'),
+    noteIds: words.map((note) => note.id),
+    boardNoteIds: [],
+    unreadable,
+  };
 }

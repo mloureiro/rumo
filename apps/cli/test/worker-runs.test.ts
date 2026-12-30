@@ -991,6 +991,57 @@ describe('watch events and worktrees of a run', () => {
     await done;
   });
 
+  async function woken(mode: 'fresh' | 'resume') {
+    const rigged = await setup('#hold wait');
+    const { stub, context } = rigged;
+    if (mode === 'resume') {
+      createSessionStore(context.dirs.state).record(TASK, SESSION);
+      stub.patch(TASK, { sessionId: SESSION, next: 'resume' });
+    }
+    await stub.addNote(TASK, { author: 'agent', kind: 'comment', text: 'waiting for CI' });
+    const note = await stub.addNote(TASK, {
+      author: 'system',
+      kind: 'event',
+      text: 'rumo: watch ci\n\nbuild green',
+    });
+    const store = new WatchStore(context.dirs.state);
+    store.writeEvent({
+      id: note.id,
+      task: TASK,
+      name: 'ci',
+      at: new Date().toISOString(),
+      kind: 'event',
+      text: 'build green',
+    });
+    return { ...rigged, store };
+  }
+
+  const handedEvents = (entries: () => Entry[]): number =>
+    entries().filter((entry) => String(entry.text).includes('build green')).length;
+
+  it('[cli-134] a resumed run hands an event its prompt carries once and removes the file', async () => {
+    const { context, entries, fast, store } = await woken('resume');
+    const done = runWorker(context, TASK, fast);
+    await until(() => entries().some((entry) => entry.kind === 'prompt'), 'the prompt');
+    await until(() => store.events(TASK).length === 0, 'the file to go');
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(handedEvents(entries)).toBe(1);
+    createRunRecords(context.dirs.run).requestPause(TASK, new Date());
+    await done;
+  });
+
+  it('[cli-134] a fresh run still gets an event from its file', async () => {
+    const { context, entries, fast, store } = await woken('fresh');
+    const done = runWorker(context, TASK, fast);
+    await until(
+      () => entries().some((entry) => entry.kind === 'later' && handedEvents(() => [entry]) === 1),
+      'the event',
+    );
+    await until(() => store.events(TASK).length === 0, 'the file to go');
+    createRunRecords(context.dirs.run).requestPause(TASK, new Date());
+    await done;
+  });
+
   it('[cli-081] locks the linked worktree the task runs in and unlocks it when the task is done', async () => {
     const calls: string[][] = [];
     const worktree = tmpDir();
