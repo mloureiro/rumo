@@ -182,11 +182,11 @@ describe('rumo internal release list --server-contract', () => {
     ['a manifest of another version', web('0.0.9', { version: '0.0.8' }), false],
     ['a manifest that is not JSON', web('0.0.9', '{'), false],
     ['no manifest', { tag: 'web-v0.0.9' }, false],
-  ])('[cli-131] marks a browser client release with %s', async (_, entry, compatible) => {
+  ])('[cli-139] marks a browser client release with %s', async (_, entry, compatible) => {
     expect(await listed([entry])).toEqual({ '0.0.9': compatible });
   });
 
-  it('[cli-131] reads from the newest down to the first it can serve, and none that is not newer', async () => {
+  it('[cli-139] reads from the newest down to the first it can serve, and none that is not newer', async () => {
     const newer = web('0.0.9', { contractVersion: '1.5.0' });
     const releases = [web('0.0.7'), web('0.0.8'), newer];
     expect(await listed(releases)).toEqual({ '0.0.9': false, '0.0.8': true, '0.0.7': 'not read' });
@@ -197,7 +197,7 @@ describe('rumo internal release list --server-contract', () => {
     });
   });
 
-  it('[cli-131] reads no more than five releases', async () => {
+  it('[cli-139] reads no more than five releases', async () => {
     const releases = ['1', '2', '3', '4', '5', '6'].map((patch) =>
       web(`0.0.${patch}`, { contract: 2 }),
     );

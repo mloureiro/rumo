@@ -105,7 +105,12 @@ export async function sendRequest(deps: HttpDeps, request: HttpRequest): Promise
   }
 
   refuseRedirect(response.status);
-  const text = await response.text();
+  let text: string;
+  try {
+    text = await response.text();
+  } catch (error) {
+    throw transportFailure(deps, error);
+  }
   const json = parseBody(text);
   if (!response.ok) throw apiError(response.status, json, text);
   return json;

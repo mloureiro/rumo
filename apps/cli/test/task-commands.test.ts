@@ -1,4 +1,12 @@
-import { mkdirSync, realpathSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 
 import { FEATURES } from '@rumo/contract';
@@ -8,6 +16,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_PROJECT, type ApiStub } from './support/api-stub.js';
 import { tmpDir, tmpFile } from './support/files.js';
 import { useRig } from './support/harness.js';
+import type { Cli } from './support/profile.js';
 
 const rig = useRig();
 
@@ -937,6 +946,148 @@ describe('rumo polish', () => {
     expect(await inRun.cli.run('polish', 'target01', '--title', 't', '--file', tmpFile(''))).toBe(
       2,
     );
+  });
+});
+
+const REPEATS = 'so this repeats that one and it is written once';
+const WRITTEN_ONCE =
+  'It may have been written. Run the same command again within 10 minutes: it is written once.';
+
+const noteIds = (stub: ApiStub, command: string): unknown[] =>
+  stub.bodies(command).map((body) => body.noteId);
+
+describe('a note of the agent run again', () => {
+  const attemptsDir = (cli: Cli): string => cli.test.path('state', 'note-attempts');
+
+  async function commented() {
+    const rigged = await rig();
+    await rigged.stub.addTask({ id: 'taskAAAA' });
+    await rigged.stub.addTask({ id: 'taskBBBB' });
+    return rigged;
+  }
+
+  it('[cli-135] a comment whose answer is lost is one note when the same command runs again', async () => {
+    const { stub, cli } = await commented();
+    stub.loseAnswerOnce('add-note');
+    expect(await cli.run('comment', 'taskAAAA', 'step 3 done')).toBe(1);
+    expect(cli.stderr()).toContain(WRITTEN_ONCE);
+    expect(cli.stderr()).not.toContain(REPEATS);
+    cli.reset();
+    expect(await cli.run('comment', 'taskAAAA', 'step 3 done')).toBe(0);
+    expect(cli.stderr()).toContain(REPEATS);
+    expect(stub.notes.get('taskAAAA')).toHaveLength(1);
+    const [first, again] = noteIds(stub, 'add-note');
+    expect(first).toEqual(expect.any(String));
+    expect(again).toBe(first);
+    expect(readdirSync(attemptsDir(cli))).toEqual([]);
+  });
+
+  it('[cli-135] a connection that drops after the headers is a try with no answer', async () => {
+    const { stub, cli } = await commented();
+    stub.cutAnswerOnce('add-note');
+    expect(await cli.run('comment', 'taskAAAA', 'done')).toBe(1);
+    expect(cli.stderr()).toContain(WRITTEN_ONCE);
+    expect(await cli.run('comment', 'taskAAAA', 'done')).toBe(0);
+    expect(stub.notes.get('taskAAAA')).toHaveLength(1);
+  });
+
+  it('[cli-135] a polished prompt whose answer is lost is one note when the same command runs again', async () => {
+    const { stub, cli } = await rig({ env: { RUMO_TASK: 'runTask1' } });
+    await stub.addTask({ id: 'runTask1', status: 'running' });
+    await stub.addTask({ id: 'target01', status: 'backlog' });
+    const args = ['polish', 'target01', '--title', 'Fix it', '--file', tmpFile('a plan')];
+    stub.loseAnswerOnce('add-note');
+    expect(await cli.run(...args)).toBe(1);
+    cli.reset();
+    expect(await cli.run(...args)).toBe(0);
+    expect(cli.stderr()).toContain(REPEATS);
+    expect(stub.notes.get('runTask1')).toHaveLength(1);
+    const [first, again] = noteIds(stub, 'add-note');
+    expect(first).toEqual(expect.any(String));
+    expect(again).toBe(first);
+  });
+
+  it('[cli-135] a try the server failed with a 500 is repeated with the same id', async () => {
+    const { stub, cli } = await commented();
+    stub.failOnce('add-note');
+    expect(await cli.run('comment', 'taskAAAA', 'done')).toBe(1);
+    expect(cli.stderr()).toContain(WRITTEN_ONCE);
+    expect(await cli.run('comment', 'taskAAAA', 'done')).toBe(0);
+    const [first, again] = noteIds(stub, 'add-note');
+    expect(again).toBe(first);
+  });
+
+  it('[cli-136] another text, another suggested reply or another task is another message', async () => {
+    const { stub, cli } = await commented();
+    stub.loseAnswerOnce('add-note');
+    expect(await cli.run('comment', 'taskAAAA', 'done')).toBe(1);
+    expect(await cli.run('comment', 'taskAAAA', 'done too')).toBe(0);
+    expect(await cli.run('comment', '--suggest', 'go', 'taskAAAA', 'done')).toBe(0);
+    expect(await cli.run('comment', 'taskBBBB', 'done')).toBe(0);
+    expect(new Set(noteIds(stub, 'add-note')).size).toBe(4);
+  });
+
+  it('[cli-136] a comment that got an answer is over', async () => {
+    const { stub, cli } = await commented();
+    expect(await cli.run('comment', 'taskAAAA', 'continue')).toBe(0);
+    expect(await cli.run('comment', 'taskAAAA', 'continue')).toBe(0);
+    expect(stub.notes.get('taskAAAA')).toHaveLength(2);
+    expect(cli.stderr()).not.toContain(REPEATS);
+  });
+
+  it('[cli-136] an answer does not end a newer try of the same message', async () => {
+    const { stub, cli } = await commented();
+    const release = stub.holdCommand('add-note');
+    const running = cli.run('comment', 'taskAAAA', 'done');
+    await expect.poll(() => stub.bodies('add-note').length).toBe(1);
+    const [name] = readdirSync(attemptsDir(cli));
+    const file = `${attemptsDir(cli)}/${name}`;
+    const newer = JSON.stringify({ id: 'newer', at: new Date().toISOString() });
+    writeFileSync(file, newer);
+    release();
+    expect(await running).toBe(0);
+    expect(readFileSync(file, 'utf8')).toBe(newer);
+  });
+
+  it('[cli-137] a server without message-note-id gets no note id and nothing is stored', async () => {
+    const features = FEATURES.filter((feature) => feature !== 'message-note-id');
+    const { stub, cli } = await rig({ board: { features } });
+    await stub.addTask({ id: 'taskAAAA' });
+    stub.loseAnswerOnce('add-note');
+    expect(await cli.run('comment', 'taskAAAA', 'done')).toBe(1);
+    expect(cli.stderr()).toContain(
+      'It may have been written. Look at the thread with "rumo show taskAAAA" before you run it again.',
+    );
+    expect(stub.bodies('add-note')[0]).not.toHaveProperty('noteId');
+    expect(existsSync(attemptsDir(cli))).toBe(false);
+  });
+
+  it('[cli-138] a try is kept as a hash, an id and a time, readable by the owner only', async () => {
+    const { stub, cli } = await commented();
+    stub.loseAnswerOnce('add-note');
+    await cli.run('comment', '--suggest', 'ship the walrus', 'taskAAAA', 'the narwhal is ready');
+    const [name, ...others] = readdirSync(attemptsDir(cli));
+    expect(others).toEqual([]);
+    expect(name).toMatch(/^[0-9a-f]{64}\.json$/);
+    const file = `${attemptsDir(cli)}/${name}`;
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({
+      id: noteIds(stub, 'add-note')[0],
+      at: expect.any(String),
+    });
+    expect(statSync(file).mode & 0o777).toBe(0o600);
+    expect(statSync(attemptsDir(cli)).mode & 0o777).toBe(0o700);
+  });
+
+  it('[cli-138] removes expired and unreadable tries, and writes none on --dry-run', async () => {
+    const { cli } = await commented();
+    expect(await cli.run('--dry-run', 'comment', 'taskAAAA', 'done')).toBe(0);
+    expect(existsSync(attemptsDir(cli))).toBe(false);
+    mkdirSync(attemptsDir(cli), { recursive: true });
+    const old = new Date(Date.now() - 11 * 60_000).toISOString();
+    writeFileSync(`${attemptsDir(cli)}/old.json`, JSON.stringify({ id: 'x', at: old }));
+    writeFileSync(`${attemptsDir(cli)}/broken.json`, '{');
+    expect(await cli.run('comment', 'taskAAAA', 'done')).toBe(0);
+    expect(readdirSync(attemptsDir(cli))).toEqual([]);
   });
 });
 

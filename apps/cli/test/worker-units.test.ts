@@ -313,7 +313,7 @@ describe('the invocation of claude', () => {
   const run = {
     kind: 'fresh',
     sessionId: SESSION,
-    prompt: { text: 'go', noteIds: [], unreadable: false },
+    prompt: { text: 'go', noteIds: [], boardNoteIds: [], unreadable: false },
   } as const;
   const base = {
     run,
@@ -508,7 +508,7 @@ describe('the run plan', () => {
     expect(own).toEqual({
       kind: 'resume',
       sessionId: SESSION,
-      prompt: { text: CONTINUE_PROMPT, noteIds: [], unreadable: false },
+      prompt: { text: CONTINUE_PROMPT, noteIds: [], boardNoteIds: [], unreadable: false },
     });
     const foreign = planRun({ task: task(wire), input: 'go', notes: [], sessions: store([]) });
     expect(foreign).toMatchObject({ kind: 'blocked' });
@@ -564,7 +564,7 @@ describe('the run plan', () => {
     ).toEqual({
       kind: 'fresh',
       sessionId: SESSION,
-      prompt: { text: 'go', noteIds: [], unreadable: false },
+      prompt: { text: 'go', noteIds: [], boardNoteIds: [], unreadable: false },
     });
   });
 

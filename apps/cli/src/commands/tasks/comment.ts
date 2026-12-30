@@ -5,6 +5,7 @@ import { readNoteFile } from '../../input/note-file.js';
 import { textOf } from '../../input/text.js';
 import { digestOf, recordSaid } from '../../worker/said.js';
 import type { Context } from '../context.js';
+import { sendOnce } from './note-attempt.js';
 import { sealedNote, sealedSuggestion } from './notes.js';
 import { confirm, resolveTask, session, taskLink } from './support.js';
 
@@ -36,16 +37,21 @@ export async function runComment(
   const s = await session(ctx);
   const id = await resolveTask(ctx, s, input);
   const note = await sealedNote(s.keys, id, 'agent', 'comment', text);
-  await s.command(addNoteRoute, {
-    id,
-    author: 'agent',
-    kind: 'comment',
-    body: note.body,
-    preview: note.preview,
-    ...(suggestion === undefined || suggestion === ''
-      ? {}
-      : { suggestion: await sealedSuggestion(s.keys, id, suggestion) }),
-  });
+  const reply = suggestion === '' ? undefined : suggestion;
+  const sealedReply =
+    reply === undefined ? {} : { suggestion: await sealedSuggestion(s.keys, id, reply) };
+  const content = JSON.stringify([text, reply ?? null]);
+  await sendOnce(ctx, s, { kind: 'comment', task: id, content }, (key) =>
+    s.command(addNoteRoute, {
+      id,
+      author: 'agent',
+      kind: 'comment',
+      body: note.body,
+      preview: note.preview,
+      ...sealedReply,
+      ...key,
+    }),
+  );
   if (ctx.inRun && id === ctx.runTask) {
     recordSaid(ctx.dirs.run, id, { kind: 'comment', digest: digestOf(text) });
   }
