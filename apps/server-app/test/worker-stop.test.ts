@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   agentsOf,
   keepResumedSessionsRunning,
+  MACHINE,
   mentioning,
   missing,
   startApp,
@@ -120,15 +121,35 @@ describe('a worker that cannot start, with the real binaries', { timeout: 300_00
     expect(restart()).toMatchObject({ endedAt: null, noted: [id] });
     expect(restart()?.startedAt).not.toBeNull();
 
+    let onBoard: unknown[] | undefined;
+    // A loaded machine can miss the short probes of FAST_TIMINGS, and the API is then down for a moment.
+    const readBoard = async (): Promise<unknown[] | undefined> => {
+      try {
+        const listed = await fetch(`${app.url}/api/client/machines/list?withStoppedWorkers=true`, {
+          headers: { 'x-board-contract': '1' },
+        });
+        onBoard = ((await listed.json()) as { stoppedWorkers: unknown[] }).stoppedWorkers;
+      } catch {
+        onBoard = undefined;
+      }
+      return onBoard;
+    };
+    await until(async () => ((await readBoard())?.length ?? 0) > 0, 'the stop on the board');
+    expect(onBoard).toEqual([{ name: MACHINE, reason: 'keychain', since: expect.any(String) }]);
+
     rmSync(dialog);
 
     await until(() => supervision()?.workerUp === true, 'the worker up', 30);
+    await until(async () => (await readBoard())?.length === 0, 'the stop gone from the board');
     await until(() => statusOf(app) === 'running', 'the card running again', 90);
     await until(() => restart()?.endedAt !== null, 'the end of the restart', 90);
     expect(restart()?.tasks).toEqual([{ id, state: 'back' }]);
-    expect(
-      agentsOf(app.scratch).length + mentioning(join(app.toolDir, 'resumed-session')).length,
-    ).toBeGreaterThan(0);
+    await until(
+      () =>
+        agentsOf(app.scratch).length + mentioning(join(app.toolDir, 'resumed-session')).length > 0,
+      'the resumed agent process',
+      60,
+    );
     expect(alerts().at(-1)).toMatchObject({ alert: 'withdraw' });
     expect(readFileSync(logFile, 'utf8')).toContain(`restart: back ${id}`);
   });
