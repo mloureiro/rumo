@@ -6,7 +6,7 @@ import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 import { note, task } from '../../db/schema/index.js';
 import { ApiError } from '../../errors.js';
 import type { ScopedDatabase } from '../database/index.js';
-import { addNote } from './notes.js';
+import { addNote, isRepeat } from './notes.js';
 import { getTask, lockTask } from './queries.js';
 import { transitionTask } from './transition.js';
 import type { NoteRow, TaskRow } from './types.js';
@@ -46,14 +46,19 @@ const reportedBy = (
   taskId: string,
   message: NoteText,
   caller: TaskCaller,
+  noteId?: string,
 ): Promise<NoteRow> =>
   addNote(tx, taskId, {
+    id: noteId,
     author: 'system',
     kind: 'event',
     body: message.body,
     preview: message.preview ?? null,
     by: caller.machine,
   });
+
+const isSystemNote = (found: NoteRow): boolean =>
+  found.author === 'system' && (found.kind === 'event' || found.kind === 'comment');
 
 const minuteOf = (time: Date): number => Math.floor(time.getTime() / 60_000);
 
@@ -186,13 +191,44 @@ export const wakeTask = async (
   id: string,
   message: NoteText,
   caller: TaskCaller,
+  noteId?: string,
 ): Promise<{ applied: boolean; row: TaskRow }> => {
   const current = await lockTask(tx, id);
+  if (await isRepeat(tx, current.id, noteId, isSystemNote)) return { applied: true, row: current };
   if (notHeldBy(current, { machine: caller.machine }, 'waiting') !== undefined)
     return { applied: false, row: current };
   const row = await transitionTask(tx, current, { to: 'todo', place: 'top', by: 'machine' });
-  await reportedBy(tx, id, message, caller);
+  await reportedBy(tx, id, message, caller, noteId);
   return { applied: true, row };
+};
+
+export const addMachineNote = async (
+  tx: ScopedDatabase,
+  id: string,
+  input: NoteText & {
+    author?: 'agent' | 'system' | undefined;
+    kind?: 'comment' | 'polish' | undefined;
+    suggestion?: string | undefined;
+    noteId?: string | undefined;
+  },
+  caller: TaskCaller,
+): Promise<void> => {
+  const { author = 'agent', kind = 'comment', body, preview, suggestion, noteId } = input;
+  const current = await lockTask(tx, id);
+  const same =
+    author === 'system'
+      ? isSystemNote
+      : (found: NoteRow) => found.author === author && found.kind === kind;
+  if (await isRepeat(tx, current.id, noteId, same)) return;
+  await addNote(tx, id, {
+    id: noteId,
+    author,
+    kind,
+    body,
+    preview: preview ?? null,
+    suggestion,
+    by: caller.machine,
+  });
 };
 
 export const askTask = async (

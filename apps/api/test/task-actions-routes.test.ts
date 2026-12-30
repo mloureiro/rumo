@@ -393,6 +393,48 @@ describe('task action routes on pglite', () => {
     expect(missing.statusCode).toBe(404);
   });
 
+  it('[api-172] a reply, a send and a stop sent twice over HTTP each leave one note', async () => {
+    const { id } = await startRun();
+    const sent = [
+      ['tasks/send', { id, message: note(), noteId: randomUUID() }],
+      ['tasks/reply', { id, message: note(), resume: false, noteId: randomUUID() }],
+      ['tasks/stop', { id, message: note(), noteId: randomUUID() }],
+    ] as const;
+    for (const [command, payload] of sent) {
+      expect((await client(command, payload)).statusCode, command).toBe(200);
+      expect((await client(command, payload)).statusCode, command).toBe(200);
+    }
+    const { thread } = (
+      await app.inject({ url: `/api/client/tasks/get?id=${id}`, headers: CONTRACT_HEADERS })
+    ).json();
+    expect(
+      thread
+        .filter((entry: { author: string }) => entry.author === 'user')
+        .map((entry: { id: string }) => entry.id),
+    ).toEqual(sent.map(([, payload]) => payload.noteId));
+  });
+
+  it('[api-175] a wake sent twice and its note, all with one id, leave one note', async () => {
+    const { id, run } = await startRun();
+    const wakeAt = new Date(Date.now() + 3_600_000).toISOString();
+    await machine('wait', { id, run, ...note(), wakeAt, check: true });
+    const woken = { id, ...note(), noteId: randomUUID() };
+    const written = async () => {
+      const { notes } = (await machine('read-notes', { id })).json();
+      return notes.filter((entry: { author: string }) => entry.author !== 'server');
+    };
+    const before = (await written()).length;
+    for (const attempt of ['first', 'again']) {
+      const answer = await machine('wake', woken);
+      expect(answer.statusCode, attempt).toBe(200);
+      expect(answer.json(), attempt).toMatchObject({ applied: true });
+    }
+    expect((await machine('add-note', { ...woken, author: 'system' })).statusCode).toBe(200);
+    const notes = await written();
+    expect(notes).toHaveLength(before + 1);
+    expect(notes.at(-1)).toMatchObject({ id: woken.noteId, author: 'system' });
+  });
+
   it('[api-064] a note a machine adds shows in its notes and in the client thread', async () => {
     const { id } = await startRun();
     await machine('add-note', { id, ...note(), kind: 'comment' });

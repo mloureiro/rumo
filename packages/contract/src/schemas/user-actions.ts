@@ -15,11 +15,20 @@ export const answerInput = z
 
 export const dismissQuestionInput = z.object({ id: taskId, questionNoteId: noteId }).strict();
 
-export const replyInput = z.object({ id: taskId, message: noteText, resume: z.boolean() }).strict();
+export const replyInput = z
+  .object({ id: taskId, message: noteText, resume: z.boolean(), noteId: noteId.optional() })
+  .strict();
 
-export const sendInput = z.object({ id: taskId, message: noteText }).strict();
+export const sendInput = z
+  .object({ id: taskId, message: noteText, noteId: noteId.optional() })
+  .strict();
 
-export const stopInput = z.object({ id: taskId, message: noteText.optional() }).strict();
+export const stopInput = z
+  .object({ id: taskId, message: noteText.optional(), noteId: noteId.optional() })
+  .strict()
+  .refine((request) => request.noteId === undefined || request.message !== undefined, {
+    message: 'a note id belongs to a message',
+  });
 
 export const takeBackInput = z.object({ id: taskId }).strict();
 

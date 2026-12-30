@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { emptyResult, fencedTaskRef, taskRef } from '../../schemas/common.js';
+import { noteId } from '../../schemas/ids.js';
 import { noteInput, wireNote } from '../../schemas/note.js';
 import { sealedField } from '../../limits.js';
 import { machineCommand } from '../route.js';
@@ -11,6 +12,7 @@ export const addNoteRoute = machineCommand('add-note', {
       ...taskRef,
       author: z.enum(['agent', 'system']).optional(),
       kind: z.enum(['comment', 'polish']).optional(),
+      noteId: noteId.optional(),
       ...noteInput.shape,
     })
     .strict()
@@ -21,7 +23,7 @@ export const addNoteRoute = machineCommand('add-note', {
       message: 'only the agent suggests a reply',
     }),
   response: emptyResult,
-  errors: ['not-found'],
+  errors: ['not-found', 'conflict'],
 });
 
 export const readNotesRoute = machineCommand('read-notes', {

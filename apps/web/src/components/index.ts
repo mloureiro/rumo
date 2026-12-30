@@ -40,6 +40,8 @@ export { DismissButton } from './DismissButton.js';
 export { FormFailure } from './FormFailure.js';
 export {
   createFailureSentence,
+  messageFailureSentence,
+  NOTHING_CHANGED,
   failureKindOf,
   failureSentence,
   OUTCOME_UNKNOWN,
