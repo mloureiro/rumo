@@ -338,9 +338,9 @@ With `CONTROL_SOCKET` set, the API listens on a Unix socket (mode 600) for local
 around a backup (server-app-035) and `pair-code` for "Pair a device…".
 
 `worker` is the one command with a body: `{ owner, machine, stopped: { reason, since } | null }`, at most 4 KB
-(api-164). The server app sends it when the state of its worker changes, when the API is healthy again and every
-60 s. The API keeps the last one in memory for 150 s, announces only a change (api-165), and names the stopped
-machine to its owner in `machines/list` with `withStoppedWorkers` (api-166). No network route takes a report.
+(api-167). The server app sends it when the state of its worker changes, when the API is healthy again and every
+60 s. The API keeps the last one in memory for 150 s, announces only a change (api-168), and names the stopped
+machine to its owner in `machines/list` with `withStoppedWorkers` (api-169). No network route takes a report.
 
 ### Events
 
@@ -350,6 +350,7 @@ machine to its owner in `machines/list` with `withStoppedWorkers` (api-166). No 
   title rule, heartbeat, transcript) is announced only when it changed something a client shows, and reading a
   run's inbox never is (api-153). `set-watches` wakes the machines when it removes the last watch. A heartbeat
   that only proves liveness tells the clients at most once per clock minute (api-154).
+- A create sent again under an id it already used writes nothing and is not announced (api-164 to api-166).
 - The client stream sends an empty `changed` event after an announced write of that owner and pings every 25 s.
   With `?project=<id>` it sends `changed` only for commits that touched that project or owner-wide data (api-104).
   Like the machine stream it coalesces: one `changed` for all changes within 500 ms, sent once per window while

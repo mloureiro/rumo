@@ -13,6 +13,9 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import type { UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { CREATE_TIMEOUT_MS } from '../src/auth/api.js';
+import { advance } from './silent-server.js';
+
 import { OWNER_KEYS, frozenClock, type SeedTask } from './board-world.js';
 import { inPlace, toastOf } from './page-helpers.js';
 import { PROJECT_ALPHA, PROJECT_BRAVO, PROJECT_HOME_ID, ProjectsWorld } from './projects-world.js';
@@ -279,7 +282,12 @@ const offerEpicsWithoutTask = (): void => {
   world.features = ['projects', 'epics', 'epics-without-task'];
 };
 
-const newEpicDialog = (): Promise<HTMLElement> => screen.findByRole('dialog', { name: 'New epic' });
+const NEW_EPIC_DIALOG = /^New epic/;
+
+const newEpicDialog = (project?: string): Promise<HTMLElement> =>
+  screen.findByRole('dialog', {
+    name: project === undefined ? NEW_EPIC_DIALOG : `New epic in ${project}`,
+  });
 
 const epicCreates = () => world.writes.filter((write) => write.path === createClientEpicRoute.path);
 
@@ -293,7 +301,7 @@ describe('New epic from the header', () => {
     expect(await rowNames(epics)).toEqual(['All epics', NEW_EPIC]);
 
     await user.click(within(epics).getByRole('button', { name: NEW_EPIC }));
-    const dialog = await newEpicDialog();
+    const dialog = await newEpicDialog('Bravo');
     await user.click(within(dialog).getByRole('button', { name: 'Add an epic icon' }));
     await user.click(await within(dialog).findByRole('button', { name: /🚀/ }));
     await user.type(within(dialog).getByRole('textbox', { name: 'Name' }), 'Payments{Enter}');
@@ -302,7 +310,7 @@ describe('New epic from the header', () => {
       await screen.findByRole('button', { name: 'Scope: localhost, Bravo, Payments' }),
     ).toBeInTheDocument();
     expect(await epicLine()).toBeInTheDocument();
-    expect(screen.queryByRole('dialog', { name: 'New epic' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: NEW_EPIC_DIALOG })).not.toBeInTheDocument();
     const [write] = epicCreates();
     expect(write?.body.projectId).toBe(PROJECT_BRAVO);
     expect(write?.body).not.toHaveProperty('taskId');
@@ -321,6 +329,41 @@ describe('New epic from the header', () => {
       ),
     ).toBe('🚀');
   });
+
+  it.each([
+    ['answer-lost', 'The connection to the server was lost.'],
+    ['never-answers', 'The server took too long to answer.'],
+  ] as const)(
+    '[web-674] an epic create with %s is sent again with the same id and the form closes',
+    async (fate, reason) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      offerEpicsWithoutTask();
+      world.answerFates.set(createClientEpicRoute.path, fate);
+      const { user } = render();
+      await screen.findByText('Home chore');
+      await chooseProject(user, 'Bravo');
+      await user.click(
+        within(await openEpics(user, 'Bravo')).getByRole('button', { name: NEW_EPIC }),
+      );
+      const dialog = await newEpicDialog();
+      await user.type(within(dialog).getByRole('textbox', { name: 'Name' }), 'Payments{Enter}');
+      await waitFor(() => expect(epicCreates()).toHaveLength(1));
+      if (fate === 'never-answers') await advance(CREATE_TIMEOUT_MS);
+      await waitFor(() =>
+        expect(within(dialog).getByRole('textbox', { name: 'Name' })).toHaveAccessibleDescription(
+          `${reason} The epic may have been created. Trying again will not make a second one.`,
+        ),
+      );
+
+      await user.click(within(dialog).getByRole('button', { name: 'Create epic' }));
+
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog', { name: 'New epic' })).not.toBeInTheDocument(),
+      );
+      const [first, second] = epicCreates();
+      expect(second?.body.id).toBe(first?.body.id);
+    },
+  );
 
   it('[web-410] New epic is the last item after the epics, and All projects offers none', async () => {
     offerEpicsWithoutTask();
@@ -1018,7 +1061,8 @@ describe('New epic from the task page', () => {
     world.failEpicWrites = true;
     await user.click(create);
 
-    const sentence = 'The epic could not be created. The server could not finish the request.';
+    const sentence =
+      'The server could not finish the request. The epic may have been created. Trying again will not make a second one.';
     await waitFor(() => expect(name).toHaveAccessibleDescription(sentence));
     expect(toastOf()).toHaveTextContent(sentence);
     expect(name).toHaveValue('   Payments');
@@ -1165,6 +1209,29 @@ describe('the epic in New task', () => {
     expect((await created(user, dialog)).epicId).toBe(epic?.body.id);
   });
 
+  it('[web-675] an epic created in New task is picked while the board list never answers', async () => {
+    offerEpicsWithoutTask();
+    let listHangs = false;
+    vi.stubGlobal('fetch', (input: string | URL, init?: RequestInit) =>
+      listHangs && String(input).includes(listClientTasksRoute.path)
+        ? new Promise<Response>(() => undefined)
+        : world.fetch(input, init),
+    );
+    const { user } = renderApp({ path: '/', check: world.check, clock: frozenClock });
+    await screen.findByText('Home chore');
+    await chooseProject(user, 'Bravo');
+    await scopeNaming('Bravo');
+    const dialog = await openNewTask(user);
+    listHangs = true;
+    world.epicListDelayMs = 300;
+
+    await createEpicFrom(user, dialog, 'Epic: No epic');
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'New epic' })).not.toBeInTheDocument(),
+    );
+  });
+
   it('[web-411] New task closing on its own takes the open New epic dialog with it', async () => {
     offerEpicsWithoutTask();
     let release = (): void => {};
@@ -1188,12 +1255,12 @@ describe('the epic in New task', () => {
 
     release();
     await waitFor(() =>
-      expect(screen.queryByRole('dialog', { name: 'New epic' })).not.toBeInTheDocument(),
+      expect(screen.queryByRole('dialog', { name: NEW_EPIC_DIALOG })).not.toBeInTheDocument(),
     );
     await user.click(screen.getByRole('button', { name: 'New task' }));
 
     await screen.findByRole('dialog', { name: 'New task' });
-    expect(screen.queryByRole('dialog', { name: 'New epic' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: NEW_EPIC_DIALOG })).not.toBeInTheDocument();
   });
 
   it('[web-411] changing to a project with no epic leaves the field there, reading No epic', async () => {

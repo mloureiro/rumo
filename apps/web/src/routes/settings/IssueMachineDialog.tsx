@@ -1,24 +1,29 @@
 import { Modal } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
 
+import { useDialogFrame } from '../../components/DialogFrame.js';
 import { CheckCircle } from '../../components/icons.js';
-import { useConfirmSheet } from '../../components/ConfirmDialog.js';
-import { usePhone } from '../../components/index.js';
 import { IssueMachineForm, type IssuedToken, type IssueRequest } from '../../machines/index.js';
+import { ReissueNotes } from './ReissueNotes.js';
 
 const ICON = 'var(--rumo-icon-md)';
+const WIDTH = 520;
+
+const askTitle = (request: IssueRequest): string =>
+  request.kind === 'reissue' ? `Reissue token for ${request.name}?` : 'Add machine';
+
+const shownTitle = (request: IssueRequest, name: string): string =>
+  request.kind === 'add' ? `${name} is added` : `New token for ${name}`;
 
 export function IssueMachineDialog(props: {
   readonly request: IssueRequest | null;
+  readonly grant?: boolean;
   readonly issue: (name: string) => Promise<string>;
   readonly onClose: () => void;
 }): ReactNode {
-  const { request, issue } = props;
-  const phone = usePhone();
+  const { request, issue, grant = false } = props;
   const [shown, setShown] = useState<IssuedToken | null>(null);
-  const sheet = phone && request !== null && (request.kind === 'add' || shown !== null);
-  const confirmSheet = useConfirmSheet();
-  const asking = request?.kind === 'reissue' && shown === null;
+  const frame = useDialogFrame(WIDTH);
   const close = (): void => {
     setShown(null);
     props.onClose();
@@ -27,34 +32,18 @@ export function IssueMachineDialog(props: {
     <Modal
       opened={request !== null}
       onClose={close}
-      {...(sheet
-        ? { fullScreen: true, withCloseButton: false }
-        : {
-            title:
-              shown === null ? (
-                request?.kind === 'reissue' ? (
-                  `Reissue token for ${request.name}?`
-                ) : (
-                  'Add machine'
-                )
-              ) : (
-                <span className="rumo-token-title">
-                  <CheckCircle size={ICON} weight="fill" aria-hidden="true" />
-                  {request?.kind === 'add'
-                    ? `${shown.name} is added`
-                    : `New token for ${shown.name}`}
-                </span>
-              ),
-          })}
-      classNames={
-        sheet
-          ? { content: 'rumo-sheet', body: 'rumo-sheet-body' }
-          : asking
-            ? (confirmSheet.classNames ?? {})
-            : {}
+      title={
+        request === null ? null : shown === null ? (
+          askTitle(request)
+        ) : (
+          <span className="rumo-token-title">
+            <CheckCircle size={ICON} weight="fill" aria-hidden="true" />
+            {shownTitle(request, shown.name)}
+          </span>
+        )
       }
-      centered={!(asking && confirmSheet.centered === false)}
-      size="lg"
+      {...frame}
+      withCloseButton={request?.kind === 'add' && shown === null}
     >
       {request === null ? null : (
         <IssueMachineForm
@@ -63,7 +52,10 @@ export function IssueMachineDialog(props: {
           onClose={close}
           shown={shown}
           onShown={setShown}
-          layout={sheet ? 'sheet' : 'dialog'}
+          layout="dialog"
+          notes={
+            request.kind === 'reissue' ? <ReissueNotes name={request.name} grant={grant} /> : null
+          }
         />
       )}
     </Modal>

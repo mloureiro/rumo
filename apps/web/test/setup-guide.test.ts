@@ -14,7 +14,7 @@ import { SAY_HI_PROMPT } from '../src/setup/index.js';
 import { inputBinding } from '../src/tasks/card-model.js';
 import { OWNER_KEYS, frozenClock, isoAt, minutes } from './board-world.js';
 import { MACHINE_NOT_IN_APP, REISSUE_NOT_IN_APP } from '../src/machines/index.js';
-import { json, nativeBridge } from './fake-board.js';
+import { fated, json, nativeBridge } from './fake-board.js';
 import { toastOf } from './page-helpers.js';
 import { PASSPHRASE, REISSUED_TOKEN, TOKEN } from './pages-world.js';
 import { PROJECT_HOME_ID, ProjectsWorld } from './projects-world.js';
@@ -48,6 +48,8 @@ class GuideWorld extends ProjectsWorld {
         return json(500, { error: { code: 'internal', message: 'internal error' } });
       }
       this.created.push(body ?? {});
+      if (this.answerFates.has(path))
+        return fated(this.answerFates, path, json(200, { task: null }));
       await this.seed({
         id: String(body?.id),
         title: 'Say hi',
@@ -426,9 +428,49 @@ describe('the set-up guide in the board place', () => {
 
     await user.click(task.getByRole('button', { name: 'Create task' }));
 
-    const sentence = 'The task could not be created. The server could not finish the request.';
+    const sentence =
+      'The server could not finish the request. The task may have been created. Trying again will not make a second one.';
     expect(await task.findByText(sentence)).toBeInTheDocument();
     expect(toastOf()).toHaveTextContent(sentence);
+  });
+
+  it('[web-676] after a lost answer the first task is sent again with the same id and the form closes', async () => {
+    world.machines = [seen()];
+    world.directories = [{ id: DIRECTORY_REPO, path: '/work/rumo', machine: 'laptop' }];
+    await world.seedProjects([{ id: PROJECT_HOME_ID, name: 'rumo', icon: null, isDefault: true }]);
+    world.answerFates.set(createClientTaskRoute.path, 'answer-lost');
+    const { user } = render();
+    await guide();
+    const task = within(stepOf('First task'));
+    await user.click(task.getByRole('button', { name: 'Create task' }));
+    await task.findByText(/The task may have been created/);
+
+    await user.click(task.getByRole('button', { name: 'Create task' }));
+
+    expect(await task.findByRole('button', { name: 'Open task' })).toBeInTheDocument();
+    expect(world.created).toHaveLength(2);
+    expect(world.created[1]?.id).toBe(world.created[0]?.id);
+  });
+
+  it('[web-676] after a lost answer the project is sent again with the same id and its folder moves in', async () => {
+    await seedWithArchivedFolder('Home');
+    world.answerFates.set(createClientProjectRoute.path, 'answer-lost');
+    const { user } = render();
+    await guide();
+    const project = within(stepOf('Project'));
+    await user.type(await project.findByLabelText('Project name'), 'rumo');
+    await user.click(project.getByRole('button', { name: 'Add project' }));
+    await project.findByText(
+      'The connection to the server was lost. The project may have been created. Trying again will not make a second one.',
+    );
+
+    await user.click(project.getByRole('button', { name: 'Add project' }));
+
+    await waitFor(() => expect(stepOf('Project')).toHaveTextContent('Done'));
+    const creates = world.writes.filter((write) => write.path === createClientProjectRoute.path);
+    expect(creates).toHaveLength(2);
+    expect(creates[1]?.body.id).toBe(creates[0]?.body.id);
+    expect(world.directoryMoves).toEqual([{ id: DIRECTORY_REPO, projectId: creates[0]?.body.id }]);
   });
 
   it('[web-261] creates one say-hi task in the set-up project, follows it, and stays mounted until it finishes', async () => {

@@ -10,7 +10,6 @@ import { EpicGlyph } from '../epics/EpicGlyph.js';
 import { useEpicFilter } from '../epics/epic-filter.js';
 import { NewEpicDialog } from '../epics/NewEpicDialog.js';
 import { useEpics } from '../epics/use-epics.js';
-import { newProjectId } from '../projects/new-project-id.js';
 import { NewProjectDialog } from '../projects/NewProjectDialog.js';
 import { useProjectChoices, useProjectFilter } from '../projects/project-filter.js';
 import { useProjects } from '../projects/use-projects.js';
@@ -70,7 +69,7 @@ function CreateProject(props: {
     <NewProjectDialog
       opened={props.opened}
       onClose={props.onClose}
-      create={(name, icon) => data.actions.create({ id: newProjectId(), name, icon })}
+      create={(id, name, icon) => data.actions.create({ id, name, icon })}
     />
   );
 }
@@ -347,9 +346,9 @@ export function ScopeMenu(): ReactNode {
       {epics === null || projectId === null ? null : (
         <NewEpicDialog
           opened={creating !== null && creating.projectOn === null}
+          project={project?.label}
           onClose={() => setCreating(null)}
-          create={async (name, icon) => {
-            const id = crypto.randomUUID();
+          create={async (id, name, icon) => {
             await epics.actions.create({ id, projectId, name, icon });
             pickEpic(id);
           }}

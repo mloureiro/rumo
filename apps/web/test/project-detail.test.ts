@@ -208,14 +208,14 @@ describe('Settings › Projects › project', () => {
     expect(world.directoryMoves).toHaveLength(1);
   });
 
-  it('[web-275] on a phone the move confirmation is a bottom sheet and the failure line sits under the head', async () => {
+  it('[web-275] on a phone the move confirmation has no close button and the failure line sits under the head', async () => {
     media.width = 375;
     world.directoryUse.set(NOTES, 'tasks');
     const { user } = render();
 
     await user.click(await (await openList(user)).findByRole('option', { name: /\/work\/notes/ }));
     const dialog = await screen.findByRole('dialog');
-    expect(dialog).toHaveClass('rumo-confirm-sheet');
+    expect(within(dialog).queryByRole('button', { name: 'Close dialog' })).toBeNull();
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
 
     world.directoryUse.delete(NOTES);

@@ -207,6 +207,33 @@ test.describe('several servers', () => {
     await expectTouchTargets(add);
   });
 
+  test('[web-136] the buttons of a row stay where they are when its server answers', async ({
+    page,
+  }) => {
+    await serve(page.context(), await worldWith('Task on A'));
+    await serveOther(page.context(), B_ORIGIN, await worldWith('Task on B'));
+    let answer = (): void => undefined;
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    await page.context().route(`${B_ORIGIN}/api/version`, async (route) => {
+      await held;
+      await route.fallback();
+    });
+    await openServersDialogFromGate(page);
+    await addServerNamed(page, 'Server B', B_ORIGIN);
+    const row = serverRow(page, 'b.example');
+    const open = row.getByRole('button', { name: 'Open Server B' });
+    await expect(open).toBeVisible();
+    await expect(row.getByText('Online')).toHaveCount(0);
+    const before = await boxOf(open);
+
+    answer();
+    await expect(row.getByText('No sign-in needed')).toBeVisible();
+
+    expect((await boxOf(open)).y).toBe(before.y);
+  });
+
   test('[web-136] both dialogs fill the phone and a row keeps one action line of 44 px controls', async ({
     page,
   }) => {
@@ -217,6 +244,7 @@ test.describe('several servers', () => {
     await addServerNamed(page, 'Server B', B_ORIGIN);
     expect((await boxOf(dialog)).width).toBeCloseTo(viewport, 0);
     const row = serverRow(page, 'b.example');
+    await expect(row.getByText('No sign-in needed')).toBeVisible();
     const actions = [
       await boxOf(row.getByRole('button', { name: 'Remove Server B' })),
       await boxOf(row.getByRole('button', { name: 'Rename Server B' })),

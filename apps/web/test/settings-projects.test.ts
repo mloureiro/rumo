@@ -8,8 +8,11 @@ import {
   updateClientProjectRoute,
 } from '@rumo/contract';
 import { bindings, open } from '@rumo/sealing';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { CREATE_TIMEOUT_MS } from '../src/auth/api.js';
+import { advance } from './silent-server.js';
 
 import { createBrowserRegistry, type ConnectionCheck } from '../src/servers/index.js';
 import type { KeyInspector } from '../src/keys/inspect.js';
@@ -22,6 +25,8 @@ import { DIRECTORY_REPO } from './task-world.js';
 
 const TASK_HOME = '88888888-8888-4888-8888-888888888881';
 const TASK_ALPHA = '88888888-8888-4888-8888-888888888882';
+const TASK_CLOSED = '88888888-8888-4888-8888-888888888883';
+const EPIC = '55555555-5555-4555-8555-555555555551';
 const PROJECT_OLD = '77777777-7777-4777-8777-777777777774';
 const B_ORIGIN = 'https://b.example';
 
@@ -122,11 +127,41 @@ describe('Settings › Projects', () => {
     await user.type(within(dialog).getByLabelText('Name'), 'Charlie');
     await user.click(within(dialog).getByRole('button', { name: 'Create project' }));
 
-    const sentence = 'The project could not be created. The server could not finish the request.';
+    const sentence =
+      'The server could not finish the request. The project may have been created. Trying again will not make a second one.';
     expect(await within(dialog).findByText(sentence)).toBeInTheDocument();
     expect(toastOf()).toHaveTextContent(sentence);
     expect(screen.getByRole('dialog', { name: 'New project' })).toBeInTheDocument();
   });
+
+  it.each([
+    ['answer-lost', 'The connection to the server was lost.'],
+    ['never-answers', 'The server took too long to answer.'],
+  ] as const)(
+    '[web-674] a project create with %s is sent again with the same id and the form closes',
+    async (fate, reason) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      world.answerFates.set(createClientProjectRoute.path, fate);
+      const { user } = render();
+      await user.click(await screen.findByRole('button', { name: 'New project' }));
+      const dialog = await screen.findByRole('dialog', { name: 'New project' });
+      await user.type(within(dialog).getByLabelText('Name'), 'Charlie');
+      await user.click(within(dialog).getByRole('button', { name: 'Create project' }));
+      await waitFor(() => expect(writesTo(createClientProjectRoute.path)).toHaveLength(1));
+      if (fate === 'never-answers') await advance(CREATE_TIMEOUT_MS);
+      expect(
+        await within(dialog).findByText(
+          `${reason} The project may have been created. Trying again will not make a second one.`,
+        ),
+      ).toBeInTheDocument();
+
+      await user.click(within(dialog).getByRole('button', { name: 'Create project' }));
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      const [first, second] = writesTo(createClientProjectRoute.path);
+      expect(second?.body.id).toBe(first?.body.id);
+    },
+  );
 
   it('[web-269] New project picks its icon with the picker beside Name and seals a Phosphor icon', async () => {
     const { user } = render();
@@ -357,6 +392,58 @@ describe('Settings › Projects delete', () => {
       then: 'delete',
     });
     await waitFor(() => expect(world.tasks.map((task) => task.id)).not.toContain(TASK_ALPHA));
+  });
+
+  it('[web-083] says what the project holds and that its epic goes either way', async () => {
+    world.features = [...world.features, 'epics'];
+    world.epicRows = [
+      { id: EPIC, projectId: PROJECT_ALPHA, name: 'Launch', icon: null, closed: false },
+    ];
+    await world.seed({
+      id: TASK_CLOSED,
+      title: 'Old chore',
+      status: 'done',
+      overrides: { projectId: PROJECT_ALPHA, closed: true },
+    });
+    const { user } = render();
+    await user.click(await within(await alpha()).findByRole('button', { name: 'Delete Alpha' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Delete Alpha?' }));
+
+    expect(
+      await dialog.findByText('1 open task, 1 closed task, and the epic Launch.'),
+    ).toBeInTheDocument();
+    expect(
+      dialog.getByText('The epic Launch is deleted either way. Moved tasks stay without an epic.'),
+    ).toBeInTheDocument();
+    expect(dialog.getByRole('button', { name: 'Delete project' })).toBeEnabled();
+  });
+
+  it('[web-083] a running task keeps Delete project disabled, is named with its machine, and frees it when it ends', async () => {
+    const task = await world.seed({
+      id: TASK_CLOSED,
+      title: 'Rebuild the index',
+      status: 'running',
+      overrides: { projectId: PROJECT_ALPHA, machine: 'laptop' },
+    });
+    const { user } = render();
+    await user.click(await within(await alpha()).findByRole('button', { name: 'Delete Alpha' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Delete Alpha?' }));
+
+    const notice = within(await dialog.findByRole('alert'));
+    expect(notice.getByText('A task in this project is running')).toBeInTheDocument();
+    expect(notice.getByRole('listitem')).toHaveTextContent('Rebuild the index · Running on laptop');
+    expect(notice.getByRole('link', { name: 'Rebuild the index' })).toHaveAttribute(
+      'href',
+      `/tasks/${TASK_CLOSED}`,
+    );
+    const remove = dialog.getByRole('button', { name: 'Delete project' });
+    expect(remove).toBeDisabled();
+    expect(remove).toHaveAccessibleDescription('A task in this project is running');
+
+    task.status = 'needs-me';
+    await act(async () => void window.dispatchEvent(new Event('visibilitychange')));
+    await waitFor(() => expect(remove).toBeEnabled());
+    expect(dialog.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('[web-083] a project with only a directory asks what happens to it', async () => {

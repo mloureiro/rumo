@@ -473,7 +473,7 @@ test('[web-067] at 375 the machine list wraps a long name and the page stays in 
   ).toBe(0);
 });
 
-test('[web-067] on a phone Delete schedule and Reissue token open from the bottom', async ({
+test('[web-067] [web-123] on a phone Delete schedule and Reissue token fill the screen with their buttons at the bottom', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 375, height: 812 });
@@ -484,21 +484,26 @@ test('[web-067] on a phone Delete schedule and Reissue token open from the botto
   await page.goto('/automation');
   await unlock(page);
 
-  const bottom = async (): Promise<number> => {
+  const edges = async (button: string): Promise<readonly number[]> => {
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
     await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
     const box = await dialog.boundingBox();
-    return Math.round((box?.y ?? 0) + (box?.height ?? 0));
+    const last = await dialog.getByRole('button', { name: button }).boundingBox();
+    return [
+      Math.round(box?.y ?? -1),
+      Math.round((box?.y ?? 0) + (box?.height ?? 0)),
+      Math.round((last?.y ?? 0) + (last?.height ?? 0)),
+    ];
   };
   await page.getByRole('button', { name: 'Delete Nightly audit' }).click();
-  await expect.poll(bottom).toBe(812);
+  await expect.poll(() => edges('Delete')).toEqual([0, 812, 800]);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
   await page.goto('/settings/machines/laptop');
   await page.getByRole('button', { name: 'Reissue token' }).click();
-  await expect.poll(bottom).toBe(812);
+  await expect.poll(() => edges('Reissue token')).toEqual([0, 812, 800]);
 });
 
 for (const width of [375, 768, 1280]) {
