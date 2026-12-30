@@ -14,10 +14,10 @@ import { useMachinePresence } from '../../components/machines/index.js';
 import {
   actionFailure,
   byHandLabel,
-  footnote,
   goBackTarget,
   mayBeRestarting,
   pausedAndContinued,
+  trustText,
   useRunningTasks,
   useSilentTooLong,
   useTaskTitles,
@@ -26,7 +26,6 @@ import {
   type UpdateAction,
 } from '../../updates/index.js';
 import { isNotAnswering, useServers } from '../../servers/index.js';
-import { useNow } from '../../time/clock.js';
 import { AutoUpdateCard } from './AutoUpdateCard.js';
 import { CutList } from './CutList.js';
 import { LastUpdateCard } from './LastUpdateCard.js';
@@ -78,7 +77,6 @@ export function UpdatesPanel(): ReactNode {
     action.mutate(next, { onSettled: () => setAsked(null) });
   };
 
-  const now = useNow();
   const { connectionOf } = useServers();
   const view = serverId === null ? undefined : connectionOf(serverId);
   const serverAnswers = view !== undefined && !isNotAnswering(view);
@@ -113,8 +111,6 @@ export function UpdatesPanel(): ReactNode {
   const readFailed = loadFailed(query) && !restarting;
   const failure = actionFailure(action.variables, action.error, state);
   const busy = action.isPending ? action.variables : null;
-
-  const note = state === undefined ? '' : footnote(state, now);
 
   const body = (): ReactNode => {
     if (availability === 'hosted') return <Unavailable>{HOSTED_TEXT}</Unavailable>;
@@ -155,10 +151,12 @@ export function UpdatesPanel(): ReactNode {
               state={state}
               titleOf={titleOf}
               busy={busy === 'back'}
+              headingRef={heading}
               onBack={() => setAsked('back')}
             />
-            {note === '' ? null : <p className="rumo-settings-note">{note}</p>}
-            {state.auto === null ? null : (
+            {state.auto === null ? (
+              <p className="rumo-settings-note">{trustText(state)}</p>
+            ) : (
               <AutoUpdateCard
                 serverId={serverId}
                 state={state}

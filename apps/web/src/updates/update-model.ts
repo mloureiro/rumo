@@ -189,16 +189,6 @@ const TRUST: Readonly<Record<UiUpdateState['trust'], string>> = {
 
 export const trustText = (state: UiUpdateState): string => TRUST[state.trust];
 
-export function footnote(state: UiUpdateState, now: number): string {
-  const card = firstCard(state).kind;
-  // These two first cards have no line that says when the server was last looked at.
-  const checked =
-    card === 'queued' || card === 'failed' ? fullSentence(checkedText(state, now)) : '';
-  // Where there is a switch, the line about the downloads sits under it.
-  const trust = state.auto === null ? trustText(state) : '';
-  return [checked, trust].filter((line) => line !== '').join(' ');
-}
-
 // The label of the button that does this update by hand, as the card shows it now.
 export function byHandLabel(state: UiUpdateState, tasksRun: boolean): string {
   const card = firstCard(state);
@@ -206,35 +196,102 @@ export function byHandLabel(state: UiUpdateState, tasksRun: boolean): string {
   return card.kind === 'ready' && card.part === 'server' && !tasksRun ? 'Update' : 'Update now';
 }
 
-// Why the switch does not do the update on offer, and what to do about it.
-export function leftToOwnerText(state: UiUpdateState, button: string): string | null {
-  const { blocked, job } = state;
-  if (blocked === null || blocked.stops !== 'auto') return null;
-  if (job !== null && !canStillCancel(job)) return null;
+export interface SwitchReason {
+  readonly text: string;
+  readonly muted: boolean;
+}
+
+export const APP_MANAGEMENT_ABOVE_TEXT =
+  'It does not update by itself until you have done what the card above says.';
+export const TRIED_AGAIN_TEXT = 'It is tried again after the next check.';
+export const HELD_TEXT =
+  'This version is not tried again by itself. A newer version installs by itself.';
+
+const APP_MANAGEMENT = 'app-management';
+
+const warning = (text: string): SwitchReason => ({ text, muted: false });
+
+function blockedReason(
+  state: UiUpdateState,
+  blocked: NonNullable<UiUpdateState['blocked']>,
+  button: string,
+): SwitchReason {
   const version = state.latest.server;
   const own = fullSentence(blocked.message);
+  const byHand = version === null ? 'When the next version is ready, update once by hand' : null;
   switch (blocked.code) {
     case 'keychain':
-      return `macOS would ask for permission to read the worker's keys. Use ${button} once while you are at the Mac, and choose Always Allow.`;
-    case 'app-management':
-      return `macOS does not let Rumo Server replace itself yet. On the Mac, open System Settings, Privacy & Security, App Management, and turn on Rumo Server. Then use ${button} once: turning it on is not enough.`;
+      return warning(
+        `macOS would ask for permission to read the worker's keys. ${byHand === null ? `Press ${button} once` : byHand} while you are at the Mac, and choose Always Allow.`,
+      );
+    case APP_MANAGEMENT:
+      return warning(
+        `macOS does not let Rumo Server replace itself yet. On the Mac, open System Settings, Privacy & Security, App Management, and turn on Rumo Server. ${byHand === null ? `Then press ${button} once` : byHand}: turning it on is not enough.`,
+      );
+    case 'first-by-hand':
+      return warning(
+        `The first update needs you at the Mac, because macOS may ask for permission. ${byHand === null ? `Press ${button} once while you are there` : byHand}. After that it updates by itself.`,
+      );
     case 'disk':
-      return `${own} Free some space on the Mac.`;
+      return warning(`${own} Free some space on the Mac. It then installs after the next check.`);
     case 'needs-keychain':
-      return version === null
-        ? own
-        : `Version ${version} needs you at the Mac: macOS asks for permission to read the worker's keys. Use ${button} there, and choose Always Allow.`;
+      return warning(
+        version === null
+          ? own
+          : `Version ${version} needs you at the Mac: macOS asks for permission to read the worker's keys. Press ${button} while you are there, and choose Always Allow.`,
+      );
     case 'tried':
-      return version === null
-        ? own
-        : `The update to ${version} did not work, so it is not tried again by itself. A newer version will be.`;
+      return warning(
+        version === null
+          ? own
+          : `The update to ${version} did not work, so it is not tried again by itself. A newer version installs by itself.`,
+      );
     case 'cancelled':
-      return version === null
-        ? own
-        : `You cancelled the update to ${version}. A newer version installs by itself.`;
+      return {
+        text:
+          version === null
+            ? own
+            : `You cancelled the update to ${version}. A newer version installs by itself.`,
+        muted: true,
+      };
     default:
-      return own;
+      return warning(own);
   }
+}
+
+function afterFailure(state: UiUpdateState): SwitchReason | null {
+  const card = firstCard(state);
+  const failed =
+    card.kind === 'failed' && !isWeb(card.result) && !card.result.back ? card.result.to : null;
+  const version = failed ?? state.latest.server;
+  if (version !== null && state.held.includes(version)) return warning(HELD_TEXT);
+  return failed === null ? null : warning(TRIED_AGAIN_TEXT);
+}
+
+// Why the switch does not do the update on offer, and what to do about it.
+export function switchReason(state: UiUpdateState, button: string): SwitchReason | null {
+  const { blocked, job } = state;
+  // A reason that stops every update is said once, in the first card.
+  if (stopsAll(state) || (job !== null && !canStillCancel(job))) return null;
+  const card = firstCard(state);
+  if (card.kind === 'failed' && card.result.code === APP_MANAGEMENT)
+    return warning(APP_MANAGEMENT_ABOVE_TEXT);
+  if (blocked !== null) return blockedReason(state, blocked, button);
+  return job === null ? afterFailure(state) : null;
+}
+
+export function cannotInstall(
+  state: UiUpdateState,
+): { readonly version: string; readonly code: string } | null {
+  const { auto, job, blocked } = state;
+  const version = state.latest.server;
+  if (auto !== true || version === null || job !== null || blocked === null) return null;
+  // The failure notice tells of a try, and a cancel was his own choice.
+  if (blocked.code === 'tried' || blocked.code === 'cancelled') return null;
+  const failed = failedResult(state);
+  // Closing the notice of that failure must not open this one.
+  if (failed !== null && !isWeb(failed) && failed.to === version) return null;
+  return { version, code: blocked.code };
 }
 
 export function wentBackText(state: UiUpdateState): string | null {
