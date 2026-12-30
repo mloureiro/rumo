@@ -15,9 +15,12 @@ import { missingParts } from '../src/harness/paths.js';
 import { partSkipReason } from '../src/harness/skip.js';
 import { startWorker } from '../src/steps/board.js';
 import { recordPlaywrightSkip, waitFor } from '../src/steps/migration.js';
+import { sleep } from '../src/steps/worker.js';
 
 const START_TIMEOUT_MS = 120_000;
-const SIGHTING_WAIT_MS = 90_000;
+const SIGHTING_INTERVAL_MS = 30_000;
+const SIGHTING_MARGIN_MS = 1_000;
+const RECONNECT_TIMEOUT_MS = 30_000;
 const REMOTE_HOST = 'box.example.test';
 const OTHER_HOST = 'other.example.test';
 const SIGN_IN_NAMES = /sign in|log in|login/i;
@@ -198,7 +201,7 @@ test.describe('restarting the server app on the same root', () => {
   test('[server-app-002] cards stay, the worker reconnects without rumo init and the client opens unlocked', async ({
     browserName,
   }) => {
-    test.setTimeout(START_TIMEOUT_MS + SIGHTING_WAIT_MS);
+    test.setTimeout(START_TIMEOUT_MS + SIGHTING_INTERVAL_MS + RECONNECT_TIMEOUT_MS);
     const { layout, user, key } = harness.current;
     const title = 'card that survives the restart';
     await createTask(layout, user, key, { prompt: title, title, status: 'needs-me' });
@@ -236,9 +239,8 @@ test.describe('restarting the server app on the same root', () => {
       return seen !== undefined && seen !== null && Date.parse(seen) > since ? seen : null;
     };
     const worker = layout.startCli(['internal', 'listen']);
-    let seenBeforeRestart: string;
     try {
-      seenBeforeRestart = await waitFor(() => lastSeenAfter(0), {
+      await waitFor(() => lastSeenAfter(0), {
         label: 'the worker to connect',
         timeoutMs: 60_000,
       });
@@ -246,11 +248,15 @@ test.describe('restarting the server app on the same root', () => {
       await worker.stop();
     }
     await layout.restartApi();
+    const lastSighting = Date.parse(
+      await waitFor(() => lastSeenAfter(0), { label: 'the sighting kept across the restart' }),
+    );
+    await sleep(Math.max(0, lastSighting + SIGHTING_INTERVAL_MS + SIGHTING_MARGIN_MS - Date.now()));
     const reconnected = layout.startCli(['internal', 'listen']);
     try {
-      await waitFor(() => lastSeenAfter(Date.parse(seenBeforeRestart)), {
+      await waitFor(() => lastSeenAfter(lastSighting), {
         label: 'the worker to reconnect after the restart',
-        timeoutMs: SIGHTING_WAIT_MS,
+        timeoutMs: RECONNECT_TIMEOUT_MS,
       });
       const machines = await layout.cli(['machines']);
       expect(machines.code, `${machines.stdout}${machines.stderr}`).toBe(0);

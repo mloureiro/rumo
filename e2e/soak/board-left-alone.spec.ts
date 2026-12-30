@@ -8,6 +8,7 @@ import type { Board } from '../src/harness/board.js';
 import { CLIENT_PATHS, cardIn, openBoard, seedAccount } from '../src/steps/board.js';
 import { newTaskDialog } from '../src/steps/new-task-dialog.js';
 import {
+  EVENTS_PATH,
   createWorkerTask,
   enrolWorker,
   pollUntil,
@@ -204,7 +205,7 @@ test(`[repo-022] a lived board left alone stays within its budgets (${WINDOW_SEC
     BUDGETS.idleRequestsPerMinute,
     BUDGETS.idleApiCpuPercent,
   );
-  const lostStreams = quiet.filter((line) => line.path === '/api/machine/events');
+  const lostStreams = quiet.filter((line) => line.path === EVENTS_PATH);
   rows.push({
     name: 'event streams the listener lost, no agent',
     budget: 0,
