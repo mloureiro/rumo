@@ -223,6 +223,25 @@ for (const viewport of ['', ' @desktop']) {
         });
       }
 
+      test(`[web-643] a list that opens and ends the message keeps the space inside its items${viewport}`, async ({
+        page,
+      }) => {
+        const markdown = await openSurface(
+          page,
+          surface,
+          '- one\n- ### Two\n- three\n\n  ```ts\n  const code = 1;\n  ```\n- four',
+        );
+        const gap = await resolved(page, 'marginTop', 'var(--rumo-space-3)');
+        expect(
+          await markdown
+            .locator('h3')
+            .evaluate((element) => parseFloat(getComputedStyle(element).marginTop)),
+        ).toBe(gap);
+        const [code] = await boxes(markdown, 'li .markdown-code');
+        const [last] = await boxes(markdown, 'li:last-child');
+        expect(Math.abs(last!.top - code!.bottom - gap)).toBeLessThanOrEqual(0.5);
+      });
+
       test(`[web-643] a plain item in a task list keeps its bullet and indent${viewport}`, async ({
         page,
       }) => {

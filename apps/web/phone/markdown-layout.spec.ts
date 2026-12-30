@@ -79,6 +79,21 @@ const measureCut = (body: Locator): Promise<Cut> =>
     };
   }, SENTINEL);
 
+test('[web-648] a collapsed prompt with a heading before its code block shows the first line whole', async ({
+  page,
+}) => {
+  await openPrompt(
+    page,
+    `## Setup\n\nRun this first.\n\n\`\`\`sh\npnpm install\n\`\`\`\n\n${TAIL}`,
+  );
+  await expect(page.getByRole('button', { name: 'Show full prompt' })).toBeVisible();
+  const body = page.locator('.rumo-task-prompt-body[data-collapsed]');
+  const line = await body.getByText('Run this first.').boundingBox();
+  const cut = await measureCut(body);
+  expect(line!.y + line!.height).toBeLessThanOrEqual(cut.bottom + 0.5);
+  expect(cut.height).toBeLessThanOrEqual(cut.line * 3 + 1);
+});
+
 for (const [name, first] of FIRST_BLOCKS) {
   const source = `${first}\n\n${TAIL}`;
 

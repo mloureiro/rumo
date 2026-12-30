@@ -286,7 +286,11 @@
 
 .rumo-task-prompt > .rumo-task-prompt-body[data-collapsed]:has(.markdown-table, .markdown-code) {
   display: block;
-  max-height: calc(2 * var(--rumo-text-body-line) * 1em);
+  max-height: calc(3 * var(--rumo-text-body-line) * 1em);
+}
+
+.rumo-task-prompt > .rumo-task-prompt-body[data-cut]:has(.markdown-table, .markdown-code) {
+  mask-image: linear-gradient(to bottom, #000 55%, transparent);
 }
 
 .rumo-task-polish-diff .markdown :where(p) {
@@ -300,11 +304,11 @@
 }
 
 .markdown > :first-child,
-.markdown > :first-child :first-child {
+.markdown > :first-child :first-child:not(:where(.markdown > :first-child :not(:first-child) *)) {
   margin-top: 0;
 }
 
 .markdown > :last-child,
-.markdown > :last-child :last-child {
+.markdown > :last-child :last-child:not(:where(.markdown > :last-child :not(:last-child) *)) {
   margin-bottom: 0;
 }
