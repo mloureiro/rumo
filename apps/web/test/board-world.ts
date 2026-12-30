@@ -13,6 +13,7 @@ import {
   clientEventsRoute,
   type TaskStatus,
   type UiTaskListItem,
+  type WorkerStopReason,
 } from '@rumo/contract';
 import { bindings, deriveKeys, seal, type Keys } from '@rumo/sealing';
 
@@ -124,12 +125,19 @@ export interface WorldMachine {
   clientVersion?: string;
 }
 
+export interface WorldStop {
+  name: string;
+  reason: WorkerStopReason;
+  since: string;
+}
+
 export class BoardWorld extends FakeBoard {
   tasks: UiTaskListItem[] = [];
   machines: WorldMachine[] = [];
   projects: { id: string; name: string; icon?: string; archived?: boolean }[] = [];
   features: string[] = [];
   onlineWithinSeconds: number | undefined;
+  stoppedWorkers: WorldStop[] = [];
   listStatus = 200;
   eventsStatus = 200;
   refusedMoves: string | null = null;
@@ -209,6 +217,13 @@ export class BoardWorld extends FakeBoard {
 
   idsIn(status: TaskStatus): string[] {
     return this.tasks.filter((task) => task.status === status).map((task) => task.id);
+  }
+
+  protected stoppedAnswer(): { stoppedWorkers?: WorldStop[] } {
+    const query = new URL(this.current.pathWithQuery, 'http://localhost').searchParams;
+    return query.get('withStoppedWorkers') === 'true'
+      ? { stoppedWorkers: this.stoppedWorkers }
+      : {};
   }
 
   push(event: string): void {
@@ -295,6 +310,7 @@ export class BoardWorld extends FakeBoard {
         ...(this.onlineWithinSeconds === undefined || !withPresence
           ? {}
           : { onlineWithinSeconds: this.onlineWithinSeconds }),
+        ...this.stoppedAnswer(),
       });
     }
     if (method === 'GET' && path === listClientProjectsRoute.path) {

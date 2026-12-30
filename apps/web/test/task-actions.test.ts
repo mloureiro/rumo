@@ -1326,6 +1326,59 @@ describe('action panel groups', () => {
         await waitFor(async () => expect(await notices()).toEqual([text]));
       },
     );
+
+    const WHY = 'laptop is stopped: its credentials command fails.';
+    const stopLaptop = (): void => {
+      world.features = [...world.features, 'stopped-workers'];
+      world.stoppedWorkers = [{ name: 'laptop', reason: 'credentials', since: isoAt(0) }];
+    };
+
+    it.each([
+      {
+        name: 'stopped',
+        minutesSilent: 1,
+        stopped: true,
+        text: `Paused. ${WHY} This task waits for it.`,
+      },
+      {
+        name: 'silent',
+        minutesSilent: 10,
+        stopped: false,
+        text: 'Paused. laptop is offline, last seen 10 min ago. This task waits for it.',
+      },
+      {
+        name: 'online',
+        minutesSilent: 1,
+        stopped: false,
+        text: "Paused to free its slot. The next run resumes the agent's session on laptop.",
+      },
+    ])(
+      '[web-190] a paused task whose machine is $name, where the server reports stops',
+      async ({ minutesSilent, stopped, text }) => {
+        if (stopped) stopLaptop();
+        else world.features = [...world.features, 'stopped-workers'];
+        world.machines = [
+          { name: 'laptop', clientStatus: 'current', lastSeenAt: isoAt(-minutes(minutesSilent)) },
+        ];
+        await seedPinned({ paused: true, next: 'resume' });
+        openTask();
+
+        await waitFor(async () => expect(await notices()).toEqual([text]));
+      },
+    );
+
+    it('[web-696] a running task on a stopped machine says so, with no activity time', async () => {
+      stopLaptop();
+      world.machines = [{ name: 'laptop', clientStatus: 'current', lastSeenAt: isoAt(0) }];
+      await seedPinned({ lastActiveAt: isoAt(-minutes(3)) });
+      world.tasks = world.tasks.map((task) => ({ ...task, status: 'running' }));
+      openTask();
+
+      await waitFor(async () =>
+        expect(await notices()).toEqual([`${WHY} This task is not running.`]),
+      );
+      expect(screen.queryByText(/^active /)).toBeNull();
+    });
   });
 
   it('[web-114] a closed task shows its line and a filled Reopen', async () => {

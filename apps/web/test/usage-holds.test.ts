@@ -85,6 +85,7 @@ const unpinned: HeldTask = {
   legacyDirectory: null,
   next: 'fresh',
   sessionId: null,
+  lastActiveAt: null,
 };
 const pinned: HeldTask = { ...unpinned, machine: 'mini', directoryId: 'd1' };
 
@@ -100,6 +101,7 @@ const machine = (
   openTasks: new Set(),
   incompatible: false,
   lastSeenAt: now,
+  stopped: undefined,
   ...changes,
 });
 
@@ -175,6 +177,15 @@ describe('the hold of a task across machines', () => {
       name: 'of a pinned task stays when another machine lists it as open',
       task: pinned,
       machines: [machine('mini', later), machine('laptop', undefined, open)],
+      until: later,
+    },
+    {
+      name: 'stays when the only machine listing the task as open is stopped',
+      task: unpinned,
+      machines: [
+        machine('laptop', later),
+        machine('mini', undefined, { ...open, stopped: { reason: 'crash', since: now } }),
+      ],
       until: later,
     },
   ])('[web-490] $name', ({ task, machines, until }) => {

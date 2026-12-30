@@ -12,7 +12,11 @@ import type { CredentialStore } from '../src/auth/index.js';
 import * as schema from '../src/db/schema/index.js';
 import { HANDLER_SETS } from '../src/handlers/index.js';
 import type { HandlerSet } from '../src/http/handler.js';
-import { createMachineApiHandlers, type UserActions } from '../src/modules/machine/index.js';
+import {
+  createMachineApiHandlers,
+  type UserActions,
+  type WorkerReport,
+} from '../src/modules/machine/index.js';
 import { loadConfig, type Env } from '../src/modules/index.js';
 import { openPgliteDatabase, type Database } from '../src/modules/database/index.js';
 import { createServer } from '../src/server.js';
@@ -49,7 +53,7 @@ const credentialsOf = (database: Database): CredentialStore => ({
 });
 
 export const startBoard = async (
-  options: { env?: Env; actions?: UserActions; login?: boolean } = {},
+  options: { env?: Env; actions?: UserActions; login?: boolean; workerReport?: WorkerReport } = {},
 ): Promise<MachineBoard> => {
   const dataDir = mkdtempSync(join(tmpdir(), 'board-api-machine-'));
   const database = await openPgliteDatabase({ kind: 'pglite', dataDir });
@@ -70,6 +74,7 @@ export const startBoard = async (
       credentials: credentialsOf(database),
       streams: createOpenStreams(),
       events,
+      ...(options.workerReport === undefined ? {} : { workerReport: options.workerReport }),
     },
     { handlerSets },
   );

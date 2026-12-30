@@ -6,7 +6,11 @@ import { Link, useNavigate } from 'react-router';
 import { ArrowSquareOut, Kanban } from '../../components/icons.js';
 import { STATUS_LOOKS } from '../../components/badge-maps.js';
 import { usePhone } from '../../components/index.js';
-import { machinePresenceKey, useMachinePresence } from '../../components/machines/index.js';
+import {
+  awayWord,
+  machinePresenceKey,
+  useMachinePresence,
+} from '../../components/machines/index.js';
 import { usePage } from '../../pages/index.js';
 import { useProjects } from '../../projects/index.js';
 import {
@@ -142,7 +146,7 @@ export function SetupGuide(props: {
     account: 'Encryption is set up and unlocked.',
     machine:
       state.steps.machine.kind === 'done'
-        ? `${machineName ?? 'A machine'} is ${seen[0]?.online === false ? 'offline' : 'online'}.`
+        ? `${machineName ?? 'A machine'} is ${seen[0]?.online === false ? awayWord(seen[0].stopped) : 'online'}.`
         : 'Add the computer that runs the tasks.',
     project:
       state.steps.project.kind === 'done'

@@ -511,11 +511,12 @@ export function ListView(props: {
     );
   };
 
-  const offline: OfflineSignal[] = cardsOf('todo').flatMap((card) => {
+  const offline: OfflineSignal[] = [...cardsOf('todo'), ...cardsOf('running')].flatMap((card) => {
     const machine = offlineOf(card);
     return machine === null ? [] : [{ card, offline: machine }];
   });
-  const silent = cardsOf('running').filter((card) => canTakeBack(card.task, now));
+  const running = cardsOf('running').filter((card) => offlineOf(card) === null);
+  const silent = running.filter((card) => canTakeBack(card.task, now));
 
   const parkedEmpty =
     filter.length === 2 &&
@@ -598,7 +599,7 @@ export function ListView(props: {
         <>
           <RunningNow
             now={now}
-            running={cardsOf('running')}
+            running={running}
             idle={cardsOf('running').length === 0}
             onOpen={openOnServer}
           />
