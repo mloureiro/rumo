@@ -1,5 +1,7 @@
 use serde::Serialize;
 
+use crate::worker_stop::Stop;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum RowState {
@@ -41,6 +43,13 @@ pub struct Status {
     #[serde(rename = "gaveUp")]
     pub gave_up: GaveUp,
     pub blocked: Option<String>,
+    #[serde(rename = "workerUp")]
+    pub worker_up: bool,
+    #[serde(rename = "workerStop")]
+    pub worker_stop: Option<Stop>,
+    // No read has said yet whether there is a pair.
+    #[serde(skip)]
+    pub pair_unknown: bool,
 }
 
 impl Status {
@@ -50,6 +59,9 @@ impl Status {
             worker: Row::new(RowState::Off, "Not set up"),
             gave_up: GaveUp::default(),
             blocked: None,
+            worker_up: false,
+            worker_stop: None,
+            pair_unknown: false,
         }
     }
 }

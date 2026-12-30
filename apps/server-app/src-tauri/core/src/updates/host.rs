@@ -21,7 +21,7 @@ pub struct Tools {
 
 impl Tools {
     pub fn keychain_ready(&self) -> Result<(), String> {
-        (self.keychain)()
+        (self.keychain)().map_err(|failure| failure.to_string())
     }
 
     pub fn trust(&self) -> Trust {

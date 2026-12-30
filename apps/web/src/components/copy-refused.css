@@ -1,0 +1,5 @@
+.rumo-copy-refused {
+  color: var(--rumo-danger);
+  font-size: var(--rumo-text-caption);
+  font-weight: 600;
+}

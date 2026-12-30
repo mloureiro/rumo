@@ -9,6 +9,9 @@ import type { ThreadEntry } from '../task-model.js';
 import { tabSearch } from '../TaskTabs.js';
 import { DetailsGroup } from './DetailsGroup.js';
 
+const failureText = (failure: string): string =>
+  `Failed: ${failure.replace(/^run failed:\s*/iu, '')}`;
+
 const metaOf = (
   run: WireTranscriptRun,
   started: number | null,
@@ -60,7 +63,7 @@ export function RunsGroup(props: {
                     {metaOf(run, started, now, live && index === runs.length - 1)}
                   </span>
                   {failure === undefined ? null : (
-                    <span className="rumo-details-run-failure">{`Failed: ${failure}`}</span>
+                    <span className="rumo-details-run-failure">{failureText(failure)}</span>
                   )}
                 </Link>
               </li>

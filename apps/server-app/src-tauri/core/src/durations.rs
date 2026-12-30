@@ -14,6 +14,10 @@ pub struct Durations {
     pub stop_grace: Duration,
     pub tick: Duration,
     pub log_check: Duration,
+    pub worker_deadline: Duration,
+    pub worker_settled: Duration,
+    pub worker_retry: Duration,
+    pub worker_ask_again: Duration,
 }
 
 impl Durations {
@@ -33,6 +37,10 @@ impl Durations {
             stop_grace: Duration::from_secs(10),
             tick: Duration::from_millis(100),
             log_check: Duration::from_secs(10),
+            worker_deadline: Duration::from_secs(30),
+            worker_settled: Duration::from_secs(15),
+            worker_retry: Duration::from_secs(60),
+            worker_ask_again: Duration::from_secs(60 * 60),
         }
     }
 
@@ -59,6 +67,10 @@ impl Durations {
                 "grace" => durations.stop_grace = millis,
                 "tick" => durations.tick = millis,
                 "logCheck" => durations.log_check = millis,
+                "workerDeadline" => durations.worker_deadline = millis,
+                "workerSettled" => durations.worker_settled = millis,
+                "workerRetry" => durations.worker_retry = millis,
+                "workerAskAgain" => durations.worker_ask_again = millis,
                 _ => return None,
             }
         }

@@ -1,15 +1,39 @@
-import { Radio, Stack } from '@mantine/core';
+import { Radio } from '@mantine/core';
 import type { ProjectDeleteThen } from '@rumo/contract';
 import { useState, type ReactNode } from 'react';
 
 import { ConfirmDialog } from '../../components/ConfirmDialog.js';
-import { failureSentence, useFailure, useSilentReason } from '../../components/index.js';
+import { Notice, failureSentence, useFailure, useSilentReason } from '../../components/index.js';
 import { Trash } from '../../components/icons.js';
 import type { ProjectEntry } from '../../projects/index.js';
+import type { BoardCard } from '../../tasks/card-model.js';
+import { DialogTasks } from './DialogTasks.js';
+import './project-delete.css';
+import { useProjectUse } from './project-use.js';
 
 export interface DeleteRequest {
   readonly project: ProjectEntry;
   readonly hasTasks: boolean;
+}
+
+const CHOICE = {
+  root: 'rumo-delete-choice',
+  label: 'rumo-delete-choice-label',
+  inner: 'rumo-delete-choice-mark',
+};
+
+const runningSentence = (count: number): string =>
+  count === 1 ? 'A task in this project is running' : `${count} tasks in this project are running`;
+
+const capitalised = (text: string): string => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
+
+function RunningNotice(props: { readonly running: readonly BoardCard[] }): ReactNode {
+  return (
+    <Notice tone="danger">
+      <div className="rumo-notice-title">{runningSentence(props.running.length)}</div>
+      <DialogTasks tasks={props.running} linked />
+    </Notice>
+  );
 }
 
 function DeleteBody(props: {
@@ -22,7 +46,10 @@ function DeleteBody(props: {
   const [then, setThen] = useState<ProjectDeleteThen>('move-to-default');
   const [busy, setBusy] = useState(false);
   const { failure, report, clear } = useFailure();
+  const use = useProjectUse(project.id);
   const silent = useSilentReason('Delete project');
+  const refused = hasTasks && use.running.length > 0;
+  const goes = use.severalEpics ? 'are' : 'is';
   const confirm = (): void => {
     setBusy(true);
     clear();
@@ -43,27 +70,43 @@ function DeleteBody(props: {
       confirmIcon={<Trash size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
       onConfirm={confirm}
       busy={busy}
-      blocked={silent}
+      blocked={silent ?? (refused ? runningSentence(use.running.length) : null)}
       error={failure?.sentence}
       note={
         hasTasks ? (
-          <Radio.Group
-            aria-label="What happens to them"
-            value={then}
-            onChange={(value) => setThen(value as ProjectDeleteThen)}
-          >
-            <Stack gap="xs">
-              <Radio
-                value="move-to-default"
-                label={`Move its tasks, schedules and directories to ${props.defaultLabel}`}
-              />
-              <Radio
-                value="delete"
-                label="Delete its tasks, schedules and directories with the project"
-              />
-            </Stack>
-          </Radio.Group>
-        ) : undefined
+          <>
+            {use.counts === null ? null : <p className="rumo-delete-counts">{use.counts}</p>}
+            <Radio.Group
+              aria-label="What happens to them"
+              value={then}
+              onChange={(value) => setThen(value as ProjectDeleteThen)}
+            >
+              <div className="rumo-delete-choices">
+                <Radio
+                  classNames={CHOICE}
+                  value="move-to-default"
+                  label={`Move its tasks, schedules and directories to ${props.defaultLabel}`}
+                />
+                <Radio
+                  classNames={CHOICE}
+                  value="delete"
+                  label="Delete its tasks, schedules and directories with the project"
+                />
+              </div>
+            </Radio.Group>
+            {use.epics === null ? null : (
+              <p>
+                {capitalised(use.epics)} {goes} deleted either way. Moved tasks stay without an
+                epic.
+              </p>
+            )}
+            {refused ? <RunningNotice running={use.running} /> : null}
+          </>
+        ) : use.epics === null ? undefined : (
+          <p>
+            {capitalised(use.epics)} {goes} deleted with it.
+          </p>
+        )
       }
     >
       {hasTasks

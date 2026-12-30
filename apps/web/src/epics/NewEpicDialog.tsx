@@ -1,13 +1,15 @@
-import { Button, Group, Modal, Stack, Text, TextInput } from '@mantine/core';
+import { Button, Modal, Text, TextInput } from '@mantine/core';
 import { useId, useState, type ReactNode } from 'react';
 
+import { DialogBody, DialogFoot, useDialogFrame } from '../components/DialogFrame.js';
 import { iconLabel } from '../components/icon-label.js';
 import { Stack as EpicIcon } from '../components/icons.js';
 import { failureSentence, SilentReason, useFailure, useSilentReason } from '../components/index.js';
-import { usePhone } from '../components/layout-tier.js';
 import { IconPicker } from '../new-task/IconPicker.js';
 import '../new-task/new-task.css';
 import { useRecentIcons } from '../pages/index.js';
+
+const WIDTH = 480;
 
 interface Props {
   readonly create: (name: string, icon: string | null) => Promise<void>;
@@ -26,6 +28,7 @@ function CreateForm({ create, onClose, note }: Props): ReactNode {
   const ready = name.trim() !== '' && !busy && silent === null;
   return (
     <form
+      className="rumo-dialog-form"
       onSubmit={(event) => {
         event.preventDefault();
         if (!ready) return;
@@ -39,7 +42,7 @@ function CreateForm({ create, onClose, note }: Props): ReactNode {
           });
       }}
     >
-      <Stack>
+      <DialogBody>
         <div className="rumo-new-task-title">
           <IconPicker
             value={icon}
@@ -64,26 +67,35 @@ function CreateForm({ create, onClose, note }: Props): ReactNode {
             {note}
           </Text>
         )}
-        <SilentReason id={silentId} reason={silent} />
-        <Group justify="flex-end">
-          <Button
-            type="submit"
-            disabled={!ready}
-            aria-describedby={silent === null ? undefined : silentId}
-          >
-            Create epic
-          </Button>
-        </Group>
-      </Stack>
+      </DialogBody>
+      <DialogFoot notes={<SilentReason id={silentId} reason={silent} />}>
+        <Button variant="subtle" color="var(--rumo-text)" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button
+          type="submit"
+          disabled={!ready}
+          aria-describedby={silent === null ? undefined : silentId}
+        >
+          Create epic
+        </Button>
+      </DialogFoot>
     </form>
   );
 }
 
-export function NewEpicDialog(props: Props & { readonly opened: boolean }): ReactNode {
-  const { opened, ...form } = props;
-  const phone = usePhone();
+export function NewEpicDialog(
+  props: Props & { readonly opened: boolean; readonly project?: string | undefined },
+): ReactNode {
+  const { opened, project, ...form } = props;
+  const frame = useDialogFrame(WIDTH);
   return (
-    <Modal opened={opened} onClose={form.onClose} title="New epic" centered={!phone}>
+    <Modal
+      opened={opened}
+      onClose={form.onClose}
+      title={project === undefined ? 'New epic' : `New epic in ${project}`}
+      {...frame}
+    >
       <CreateForm {...form} />
     </Modal>
   );

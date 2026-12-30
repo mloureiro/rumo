@@ -3,6 +3,7 @@ use std::sync::Arc;
 
 use crate::credentials::CredentialStore;
 use crate::durations::Durations;
+use crate::keychain_helper::Unasked;
 use crate::log_file::AppLog;
 use crate::paths::AppPaths;
 use crate::quitting::Quitting;
@@ -21,6 +22,9 @@ pub struct WorkerSetup {
     pub store: Arc<dyn CredentialStore>,
     pub store_file: Option<PathBuf>,
     pub move_credentials: Arc<dyn Fn() + Send + Sync>,
+    pub unasked: Unasked,
+    // False before the move to the helper, when only a read can tell, and a read may ask.
+    pub can_look: Arc<dyn Fn() -> bool + Send + Sync>,
     pub quitting: Arc<Quitting>,
     pub cli_source: PathBuf,
     pub executable: PathBuf,
