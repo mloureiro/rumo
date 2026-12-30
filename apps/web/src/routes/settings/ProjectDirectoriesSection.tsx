@@ -13,7 +13,7 @@ import {
   failureSentence,
   useFailure,
 } from '../../components/index.js';
-import { CLI_LOOKS, type PresentMachine } from '../../components/machines/index.js';
+import { CLI_LOOKS, awayWord, type PresentMachine } from '../../components/machines/index.js';
 import type { DeclaredDirectory } from '../../projects/declared-directories.js';
 import {
   FOLDER_NOT_ADDED,
@@ -49,6 +49,8 @@ export const ARCHIVED_TAKES_NONE = 'An archived project takes no new directories
 
 type Line = 'running' | 'failed';
 
+const AWAY_LABELS = { stopped: 'Stopped', offline: 'Offline' } as const;
+
 function MachineCell(props: {
   readonly machine: string;
   readonly present: PresentMachine | undefined;
@@ -61,7 +63,7 @@ function MachineCell(props: {
       {offline ? (
         <span className="rumo-presence" data-size="sm">
           <span className="rumo-presence-dot" aria-hidden="true" />
-          {props.present?.stopped ? 'Stopped' : 'Offline'}
+          {AWAY_LABELS[awayWord(props.present?.stopped)]}
         </span>
       ) : null}
       {props.present?.machine.clientStatus === 'incompatible' ? (

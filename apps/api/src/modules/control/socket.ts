@@ -125,7 +125,6 @@ const handle = async (
 ): Promise<void> => {
   const path = (request.url ?? '').split('?')[0] ?? '';
   const command = COMMANDS[path];
-  // Only a worker report reads its body; any other is discarded unread.
   if (command !== worker || request.method !== 'POST') request.resume();
   if (command === undefined) return send(response, refuse(404, 'unknown command'));
   if (request.method !== 'POST') return send(response, refuse(405, 'use POST'));

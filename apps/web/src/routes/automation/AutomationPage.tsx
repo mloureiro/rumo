@@ -13,7 +13,7 @@ import {
 } from '../../components/icons.js';
 import { usePageTitle } from '../../components/index.js';
 import { focusPageStart } from '../../components/page-start.js';
-import { useMachinePresence } from '../../components/machines/index.js';
+import { awayWord, useMachinePresence } from '../../components/machines/index.js';
 import { Segments } from '../../new-task/index.js';
 import { useProjectFilter, useProjects } from '../../projects/index.js';
 import { useNow } from '../../time/clock.js';
@@ -204,7 +204,7 @@ export function AutomationPage(): ReactNode {
                   {found?.online === true ? <span className="rumo-auto-state">online</span> : null}
                   {found?.online === false ? (
                     <span className="rumo-auto-state" data-offline="">
-                      {found.stopped === true ? 'stopped' : 'offline'}
+                      {awayWord(found.stopped)}
                     </span>
                   ) : null}
                   {checked === true ? (

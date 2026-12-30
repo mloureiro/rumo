@@ -58,7 +58,7 @@ describe('a worker that cannot start, with the real binaries', { timeout: 300_00
 
   it('[server-app-198] a task running at a quit runs again once the worker can read the Keychain, and the stop is said and recorded', async () => {
     const env = {
-      RUMO_SUPERVISION_TIMINGS: FAST_TIMINGS,
+      RUMO_SUPERVISION_TIMINGS: `${FAST_TIMINGS},grace=5000`,
       RUMO_DESK_TIMINGS: 'look=500,tick=100',
     };
     const first = await started({ env });

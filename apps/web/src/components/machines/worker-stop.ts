@@ -14,7 +14,7 @@ const WHY: Readonly<Record<WorkerStopReason, string>> = {
   setup: 'it could not be set up',
 };
 
-export const awayWord = (stop: ReportedStop): 'stopped' | 'offline' =>
+export const awayWord = (stop: ReportedStop | boolean): 'stopped' | 'offline' =>
   stop ? 'stopped' : 'offline';
 
 export const stoppedSentence = (machine: string, stop: WorkerStop): string =>

@@ -26,6 +26,7 @@ import {
 } from '../../components/index.js';
 import {
   CLI_LOOKS,
+  awayWord,
   RevokedTag,
   machineHref,
   useMachinePresence,
@@ -222,9 +223,10 @@ function MachineHead(props: {
       {info?.online === false ? (
         <span className="rumo-auto-presence">
           <WifiSlash size={ICON} weight="bold" aria-hidden="true" />
-          {info.stopped
-            ? 'stopped'
-            : `offline${info.lastSeenAt === null ? '' : `, last seen ${agoText(info.lastSeenAt, now)}`}`}
+          {awayWord(info.stopped)}
+          {info.stopped || info.lastSeenAt === null
+            ? ''
+            : `, last seen ${agoText(info.lastSeenAt, now)}`}
         </span>
       ) : null}
       {info?.machine.clientStatus === 'incompatible' ? (
