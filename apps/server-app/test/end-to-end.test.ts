@@ -170,9 +170,17 @@ describe('the real API, CLI and web build run by the app', { timeout: 120_000 },
   it('[server-app-009] a data folder written by the previous schema opens with its rows after one pre-upgrade backup', async () => {
     if (previousSchemaMissing !== undefined)
       return void expect.soft(previousSchemaMissing).toBeUndefined();
+    let projectId: string | undefined;
     const first = await started({
-      prepare: ({ scratch, dataDir, port }) =>
-        writePreviousSchemaFolder(scratch, dataDir, port, keySetup, MACHINE),
+      prepare: async ({ scratch, dataDir, port }) => {
+        ({ projectId } = await writePreviousSchemaFolder(
+          scratch,
+          dataDir,
+          port,
+          keySetup,
+          MACHINE,
+        ));
+      },
     });
 
     const keys = (await (
@@ -181,9 +189,15 @@ describe('the real API, CLI and web build run by the app', { timeout: 120_000 },
     const machines = (await (
       await fetch(`${first.url}/api/client/machines/list`, { headers: { 'x-board-contract': '1' } })
     ).json()) as { machines: { name: string }[] };
+    const projects = (await (
+      await fetch(`${first.url}/api/client/projects/list`, { headers: { 'x-board-contract': '1' } })
+    ).json()) as { projects: { id: string; isDefault: boolean }[] };
 
     expect(keys.setup?.keyId).toBe(keySetup.keyId);
     expect(machines.machines.map((machine) => machine.name)).toContain(MACHINE);
+    expect(projects.projects.map(({ id, isDefault }) => ({ id, isDefault }))).toEqual([
+      { id: projectId, isDefault: true },
+    ]);
     const backups = readdirSync(join(first.root, 'backups')).filter((name) =>
       name.startsWith('pre-upgrade-'),
     );

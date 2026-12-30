@@ -58,7 +58,7 @@ export function olderApiBuild(target: string): void {
 }
 
 interface Pglite {
-  query(statement: string, parameters: unknown[]): Promise<unknown>;
+  query(statement: string, parameters: unknown[]): Promise<{ rows: { id: string }[] }>;
   close(): Promise<void>;
 }
 
@@ -68,9 +68,9 @@ export async function writePreviousSchemaFolder(
   port: number,
   keySetup: { keyId: string; slots: unknown[] },
   machine: string,
-): Promise<void> {
+): Promise<{ projectId: string }> {
   await createPreviousSchema(scratch, dataDir, port);
-  await insertRows(dataDir, keySetup, machine);
+  return insertRows(dataDir, keySetup, machine);
 }
 
 // The older build is today's code with one migration less, so its own writes name columns that
@@ -79,7 +79,7 @@ async function insertRows(
   dataDir: string,
   keySetup: { keyId: string; slots: unknown[] },
   machine: string,
-): Promise<void> {
+): Promise<{ projectId: string }> {
   const fromApi = createRequire(join(here, '../../api/package.json'));
   const { PGlite } = fromApi('@electric-sql/pglite') as {
     PGlite: { create(folder: string): Promise<Pglite> };
@@ -91,12 +91,16 @@ async function insertRows(
       keySetup.keyId,
       JSON.stringify(keySetup.slots),
     ]);
-    await database.query('insert into project (owner, is_default) values ($1, true)', [USER_NAME]);
+    const project = await database.query(
+      'insert into project (owner, is_default) values ($1, true) returning id',
+      [USER_NAME],
+    );
     await database.query('insert into machine (owner, id, token_hash) values ($1, $2, $3)', [
       USER_NAME,
       machine,
       randomBytes(32).toString('hex'),
     ]);
+    return { projectId: (project.rows[0] as { id: string }).id };
   } finally {
     await database.close();
   }
