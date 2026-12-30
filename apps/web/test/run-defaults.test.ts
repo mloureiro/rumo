@@ -2,6 +2,8 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  NONE_CHOICE,
+  newTaskRunOptions,
   resolveRunDefaults,
   runDefaultOptions,
   type RunDefaultsAnswer,
@@ -101,6 +103,52 @@ describe('the run defaults that apply', () => {
       'xhigh',
       'max',
     ]);
+  });
+
+  const shown = (options: ReturnType<typeof newTaskRunOptions>) =>
+    options.map((option) => [option.value, option.label]);
+  const models = [
+    ['fable', 'Fable'],
+    ['opus', 'Opus'],
+    ['sonnet', 'Sonnet'],
+    ['haiku', 'Haiku'],
+  ];
+  const efforts = ['low', 'medium', 'high', 'xhigh', 'max'].map((effort) => [effort, effort]);
+  const none = [NONE_CHOICE, 'Claude Code default'];
+  const unset = ['', 'Claude Code default'];
+
+  it.each([
+    [
+      'both fields',
+      { model: 'opus', effort: 'high' },
+      [['', 'Default (Opus)'], ...models, none],
+      [['', 'Default (high)'], ...efforts, none],
+    ],
+    [
+      'the model only',
+      { model: 'sonnet', effort: null },
+      [['', 'Default (Sonnet)'], ...models, none],
+      [unset, ...efforts],
+    ],
+    ['neither field', { model: null, effort: null }, [unset, ...models], [unset, ...efforts]],
+    [
+      'a full model name',
+      { model: 'claude-opus-5-6', effort: null },
+      [['', 'Default (claude-opus-5-6)'], ...models, none],
+      [unset, ...efforts],
+    ],
+  ] as const)(
+    '[web-750] New task names what Default writes when a default applies to %s',
+    (_case, applied, model, effort) => {
+      expect(shown(newTaskRunOptions('model', applied, ''))).toEqual(model);
+      expect(shown(newTaskRunOptions('effort', applied, ''))).toEqual(effort);
+    },
+  );
+
+  it('[web-750] keeps the chosen none listed while the defaults are not known yet', () => {
+    const applied = { model: null, effort: null };
+
+    expect(shown(newTaskRunOptions('model', applied, NONE_CHOICE)).at(-1)).toEqual(none);
   });
 });
 

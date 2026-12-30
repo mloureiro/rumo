@@ -387,6 +387,14 @@ describe('Automation page, schedules', () => {
     });
   });
 
+  it('[web-755] Edit schedule reads an empty model and effort as Claude Code’s own', async () => {
+    const { dialog } = await editNightly({ model: null, effort: null });
+
+    for (const label of ['Model', 'Effort']) {
+      expect(dialog.getByLabelText(label)).toHaveDisplayValue('Claude Code default');
+    }
+  });
+
   it('[web-576] an edit that leaves the timing alone sends the end as it was, and no new start', async () => {
     const { save } = await editNightly({
       remaining: 3,

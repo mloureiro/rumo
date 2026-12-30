@@ -4,7 +4,6 @@ import {
   MAX_SCHEDULE_CONCURRENT,
   MAX_SCHEDULE_CRONS,
   MIN_INTERVAL_MS,
-  MODEL_ALIASES,
   PRIORITIES,
   agentName,
   laneName,
@@ -14,6 +13,12 @@ import {
 } from '@rumo/contract';
 import { bindings, seal, type Keys, type Origin } from '@rumo/sealing';
 
+import {
+  CLAUDE_DEFAULT,
+  NONE_CHOICE,
+  modelLabel,
+  type RunDefaults,
+} from '../run-defaults/run-defaults-model.js';
 import { inputBinding, serializeLabels } from '../tasks/card-model.js';
 import { homePath } from '../components/runs-on/home-path.js';
 import type { PlaceBlock, RunsOnGroup, RunsOnValue } from '../components/runs-on/index.js';
@@ -51,7 +56,7 @@ export interface NewTaskForm {
   readonly labels: string;
   readonly priority: Priority;
   readonly model: string;
-  readonly effort: Effort | '';
+  readonly effort: Effort | '' | typeof NONE_CHOICE;
   readonly lane: string;
   readonly agent: string;
   readonly autoDone: boolean;
@@ -132,7 +137,7 @@ export function restoreForm(raw: string | null, fallback: NewTaskForm = emptyFor
     labels: text('labels'),
     priority: isOneOf(PRIORITIES, parsed.priority) ? parsed.priority : fallback.priority,
     model: text('model'),
-    effort: parsed.effort === '' || isOneOf(EFFORTS, parsed.effort) ? parsed.effort : '',
+    effort: isOneOf(['', NONE_CHOICE, ...EFFORTS] as const, parsed.effort) ? parsed.effort : '',
     lane: text('lane'),
     agent: text('agent'),
     autoDone: parsed.autoDone === true,
@@ -150,6 +155,18 @@ export function restoreForm(raw: string | null, fallback: NewTaskForm = emptyFor
     afterDelay: text('afterDelay'),
     runs: text('runs'),
     atMost: text('atMost'),
+  };
+}
+
+export function withoutUnresolvedNone(
+  form: NewTaskForm,
+  applied: RunDefaults | undefined,
+): NewTaskForm {
+  if (applied === undefined) return form;
+  return {
+    ...form,
+    model: form.model === NONE_CHOICE && applied.model === null ? '' : form.model,
+    effort: form.effort === NONE_CHOICE && applied.effort === null ? '' : form.effort,
   };
 }
 
@@ -410,8 +427,8 @@ export async function buildCreate(
       form.prompt,
     ),
     priority: form.priority,
-    ...(form.model === '' ? {} : { model: form.model }),
-    ...(form.effort === '' ? {} : { effort: form.effort }),
+    ...(form.model === '' ? {} : { model: form.model === NONE_CHOICE ? null : form.model }),
+    ...(form.effort === '' ? {} : { effort: form.effort === NONE_CHOICE ? null : form.effort }),
     ...(form.lane.trim() === '' ? {} : { lane: form.lane.trim() }),
     ...(form.autoDone ? { autoDone: true } : {}),
     ...(form.startsFollowUps ? { startsFollowUps: true } : {}),
@@ -497,13 +514,16 @@ export function chosenEpic(
     : '';
 }
 
+const chosenText = (value: string, field: string, text: (value: string) => string) => {
+  if (value === '') return null;
+  return value === NONE_CHOICE ? `${CLAUDE_DEFAULT} ${field}` : text(value);
+};
+
 export function moreOptionsSummary(form: MoreOptionsFields, waitsFor = 0): string {
   const parts = [
     waitsFor > 0 ? `waits for ${waitsFor}` : null,
-    form.model === ''
-      ? null
-      : (MODEL_ALIASES.find((model) => model.value === form.model)?.label ?? form.model),
-    form.effort === '' ? null : `${form.effort} effort`,
+    chosenText(form.model, 'model', modelLabel),
+    chosenText(form.effort, 'effort', (effort) => `${effort} effort`),
     form.agent === '' ? null : `Agent ${form.agent}`,
     form.lane === '' ? null : `Lane ${form.lane}`,
     form.autoDone ? 'Auto-done' : null,

@@ -24,6 +24,7 @@ import { EntityGlyph } from '../../components/IconGlyph.js';
 import type { PresentMachine } from '../../components/machines/index.js';
 import { directoryOf, useRunsOnData } from '../../components/runs-on/index.js';
 import type { ProjectEntry } from '../../projects/index.js';
+import { CLAUDE_DEFAULT } from '../../run-defaults/index.js';
 import type { BoardCard } from '../../tasks/card-model.js';
 import { parseTime } from '../../time/format.js';
 import { modelOptions } from '../task/details-model.js';
@@ -161,8 +162,8 @@ export function ScheduleDetail(props: {
   const model = modelOptions(wire.model).find((option) => option.value === (wire.model ?? ''));
   const facts: readonly (readonly [string, string])[] = [
     ['Priority', PRIORITY_LABELS[wire.priority]],
-    ['Model', model?.label ?? 'Default'],
-    ['Effort', wire.effort ?? 'Default'],
+    ['Model', model?.label ?? CLAUDE_DEFAULT],
+    ['Effort', wire.effort ?? CLAUDE_DEFAULT],
     ['Auto-done', wire.autoDone ? 'On' : 'Off'],
   ];
   return (

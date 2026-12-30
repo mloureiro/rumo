@@ -613,7 +613,7 @@ test.describe('a long error on a phone', () => {
 
 test.describe('the Model row in Details', () => {
   const CASES = [
-    { name: 'both unset', model: null, effort: null, shown: 'Default', cut: false },
+    { name: 'both unset', model: null, effort: null, shown: 'Claude Code default', cut: false },
     {
       name: 'the longest listed model',
       model: 'sonnet',

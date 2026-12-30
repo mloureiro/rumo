@@ -1,6 +1,7 @@
 import {
   answerClientTaskRoute,
   createClientTaskRoute,
+  getClientRunDefaultsRoute,
   listClientEpicsRoute,
   listClientMachinesRoute,
   listClientTasksRoute,
@@ -24,7 +25,13 @@ import { renderApp } from './render.js';
 import { chooseProject } from './scope.js';
 import { media } from './setup.js';
 import { advance } from './silent-server.js';
-import { DIRECTORY_DOCS, DIRECTORY_REPO, PROJECT_WORK, TaskWorld } from './task-world.js';
+import {
+  DIRECTORY_DOCS,
+  DIRECTORY_REPO,
+  PROJECT_HOME,
+  PROJECT_WORK,
+  TaskWorld,
+} from './task-world.js';
 
 const SCHEDULE = '66666666-6666-4666-8666-666666666666';
 
@@ -37,6 +44,7 @@ class NewTaskWorld extends TaskWorld {
   createHeld: Promise<void> | null = null;
   listHangs = false;
   epics: { id: string; name: string }[] = [];
+  homeDefaults: { model: string | null; effort: 'high' | null } = { model: null, effort: null };
 
   private async create(body: Record<string, unknown>): Promise<Response> {
     const fate = this.fates.shift();
@@ -66,6 +74,12 @@ class NewTaskWorld extends TaskWorld {
     if (method === 'POST' && path === createClientTaskRoute.path) {
       this.created.push(body ?? {});
       return this.createAnswer?.clone() ?? this.create(body ?? {});
+    }
+    if (method === 'GET' && path === getClientRunDefaultsRoute.path) {
+      return json(200, {
+        account: { model: null, effort: null },
+        projects: [{ projectId: PROJECT_HOME, ...this.homeDefaults }],
+      });
     }
     if (this.listHangs && method === 'GET' && path === listClientTasksRoute.path) {
       return new Promise<Response>(() => undefined);
@@ -304,6 +318,62 @@ describe('new task form', () => {
     await second.user.click(createButton(reopened));
 
     expect(await submitted()).not.toHaveProperty('startsFollowUps');
+  });
+
+  const choicesOf = (dialog: HTMLElement, label: 'Model' | 'Effort') =>
+    within(within(dialog).getByLabelText(label)).getAllByRole('option');
+
+  const chooseNone = async (user: UserEvent, dialog: HTMLElement) => {
+    await within(dialog).findByRole('option', { name: 'Default (Opus)' });
+    await user.selectOptions(within(dialog).getByLabelText('Model'), 'Claude Code default');
+  };
+
+  it('[web-754] names the default of the chosen project, and drops none where no default resolves', async () => {
+    world.features.push('run-defaults');
+    world.homeDefaults = { model: 'opus', effort: 'high' };
+    const { user } = render();
+    const dialog = await openForm(user);
+    const model = () => within(dialog).getByLabelText('Model');
+    const chooseProjectPill = async (name: string) => {
+      await user.click(within(dialog).getByRole('button', { name: /^Project: / }));
+      await user.click(await screen.findByRole('menuitem', { name }));
+    };
+    await openMore(user, dialog);
+    await chooseNone(user, dialog);
+    expect(choicesOf(dialog, 'Effort')[0]).toHaveTextContent('Default (high)');
+
+    await chooseProjectPill('Work');
+    expect(choicesOf(dialog, 'Model')[0]).toHaveTextContent('Claude Code default');
+    expect(model()).toHaveValue('');
+    await chooseProjectPill('Home');
+    expect(choicesOf(dialog, 'Model')[0]).toHaveTextContent('Default (Opus)');
+    expect(model()).toHaveValue('');
+
+    await chooseNone(user, dialog);
+    await user.type(promptOf(dialog), 'go');
+    await user.click(createButton(dialog));
+
+    const sent = await submitted();
+    expect(sent.model).toBeNull();
+    expect(sent).not.toHaveProperty('effort');
+  });
+
+  it('[web-754] never sends none to a server that does not offer the defaults', async () => {
+    world.features.push('run-defaults');
+    world.homeDefaults = { model: 'opus', effort: null };
+    const first = render();
+    const dialog = await openForm(first.user);
+    await first.user.type(promptOf(dialog), 'go');
+    await openMore(first.user, dialog);
+    await chooseNone(first.user, dialog);
+    first.unmount();
+
+    world.features = world.features.filter((feature) => feature !== 'run-defaults');
+    const second = render();
+    const reopened = await openForm(second.user);
+    await second.user.click(createButton(reopened));
+
+    expect(await submitted()).not.toHaveProperty('model');
   });
 
   it('[web-061] sends every field sealed, with the prompt bound to the directory and agent', async () => {

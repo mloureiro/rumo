@@ -29,6 +29,12 @@ import {
 } from '../epics/index.js';
 import { useRecentIcons } from '../pages/index.js';
 import { useProjectFilter } from '../projects/project-filter.js';
+import {
+  resolveRunDefaults,
+  useRunDefaults,
+  type RunDefaults,
+  type RunDefaultsData,
+} from '../run-defaults/index.js';
 import { ServerUnavailable } from '../transport/client.js';
 import { FirstRow } from './FirstRow.js';
 import { Footer } from './Footer.js';
@@ -43,6 +49,7 @@ import {
   isBlankForm,
   restoreForm,
   skillsFor,
+  withoutUnresolvedNone,
   type NewTaskForm,
   type NewTaskPreset,
   type WhenKind,
@@ -79,6 +86,13 @@ const OFFLINE_RULES: Record<WhenKind, OfflineRule | undefined> = {
 const sentProject = (projects: readonly ProjectOption[], projectId: string): string =>
   projects.find((project) => project.isDefault)?.id === projectId ? '' : projectId;
 
+const NO_DEFAULTS: RunDefaults = { model: null, effort: null };
+
+function appliedDefaults(data: RunDefaultsData | null, projectId: string): RunDefaults | undefined {
+  if (data?.offered !== true) return NO_DEFAULTS;
+  return data.defaults === undefined ? undefined : resolveRunDefaults(data.defaults, projectId);
+}
+
 function Fields(props: {
   readonly options: NewTaskOptions;
   readonly preset: NewTaskPreset | null;
@@ -98,10 +112,13 @@ function Fields(props: {
     onDone: onCreated,
   });
   const [pending, setPending] = useState<NewTaskPreset | null>(preset);
-  const form = useMemo(() => ({ ...restoreForm(raw), ...pending }), [raw, pending]);
+  const held = useMemo(() => ({ ...restoreForm(raw), ...pending }), [raw, pending]);
   const remembered = useMemo(() => lastDirectory?.read() ?? null, [lastDirectory]);
   const { projectId: filtered } = useProjectFilter();
-  const projectId = chosenProject(options.projects, form.projectId, filtered);
+  const projectId = chosenProject(options.projects, held.projectId, filtered);
+  const runDefaults = useRunDefaults();
+  const applied = appliedDefaults(runDefaults, projectId);
+  const form = withoutUnresolvedNone(held, applied);
   const epics = useEpics();
   const { epicId: filteredEpic } = useEpicFilter();
   const [epicPick, setEpicPick] = useState<string | null>(null);
@@ -296,7 +313,14 @@ function Fields(props: {
             projectId={projectId}
             onProject={(next) => {
               setEpicPick('');
-              change({ projectId: next, directoryId: null, machine: '' });
+              const settled = withoutUnresolvedNone(form, appliedDefaults(runDefaults, next));
+              change({
+                projectId: next,
+                directoryId: null,
+                machine: '',
+                model: settled.model,
+                effort: settled.effort,
+              });
             }}
             place={
               options.directoriesEnabled
@@ -324,6 +348,7 @@ function Fields(props: {
             problems={problems}
             options={options}
             pinnedMachine={place?.machine ?? null}
+            applied={applied ?? NO_DEFAULTS}
             epic={epicChoice}
             waits={waitsChoice}
             onChange={change}

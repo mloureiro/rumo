@@ -281,6 +281,28 @@ aside.rumo-details[data-collapsed] {
   white-space: nowrap;
 }
 
+.rumo-details .rumo-details-model[data-model-unset] .rumo-detail-pill-text {
+  white-space: normal;
+  overflow-wrap: normal;
+}
+
+.rumo-details .rumo-details-model[data-effort-unset] ~ .rumo-detail-pill {
+  flex: 0 100 auto;
+  min-width: min-content;
+}
+
+.rumo-details
+  .rumo-details-model[data-effort-unset]
+  ~ .rumo-detail-pill
+  .rumo-detail-pill-text {
+  overflow-wrap: normal;
+}
+
+.rumo-details .rumo-details-model[data-model-unset][data-effort-unset],
+.rumo-details .rumo-details-model[data-model-unset][data-effort-unset] ~ .rumo-detail-pill {
+  flex: 1 1 0;
+}
+
 .rumo-details .rumo-details-lock {
   flex: none;
   color: var(--rumo-text-muted);

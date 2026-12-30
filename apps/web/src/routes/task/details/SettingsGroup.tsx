@@ -19,6 +19,7 @@ import {
   newEpicAction,
   rootOf,
 } from '../../../epics/index.js';
+import { CLAUDE_DEFAULT } from '../../../run-defaults/index.js';
 import { EntityGlyph } from '../../../components/IconGlyph.js';
 import { STARTS_FOLLOW_UPS_LABEL } from '../../../new-task/StartsFollowUpsSwitch.js';
 import { isOpenProposal } from '../../../tasks/card-model.js';
@@ -47,6 +48,7 @@ import { LockMark } from './LockMark.js';
 import { PlaceRow, type LastRun } from './PlaceRow.js';
 
 const ICON = 'var(--rumo-icon-md)';
+const NO_EFFORT = `${CLAUDE_DEFAULT} effort`;
 const FOLLOW_UPS_MARK = 'followUps';
 const STARTS_ALONE = 'They start without you.';
 const ALSO_STARTS = 'Turning it on starts the proposals here too.';
@@ -186,6 +188,8 @@ export function SettingsGroup(props: {
         <DetailRow label="Model" marks={marks} name="model">
           <span
             className="rumo-details-model"
+            data-model-unset={task.model === null ? '' : undefined}
+            data-effort-unset={task.effort === null ? '' : undefined}
             title={optionLabel(modelChoices, task.model ?? DEFAULT_VALUE)}
           >
             <DetailPill
@@ -201,7 +205,7 @@ export function SettingsGroup(props: {
           <DetailPill
             label="Effort"
             value={task.effort ?? DEFAULT_VALUE}
-            options={effortOptions()}
+            options={effortOptions(NO_EFFORT)}
             saving={saving('effort')}
             onPick={(value) => configure('effort', { effort: isEffort(value) ? value : null })}
           />

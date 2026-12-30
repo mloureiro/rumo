@@ -12,11 +12,14 @@ import {
   formProblems,
   moreOptionsOpen,
   moreOptionsSummary,
+  restoreForm,
   skillsFor,
   timezoneChoices,
   whenSentence,
+  withoutUnresolvedNone,
   type NewTaskForm,
 } from '../src/new-task/new-task-model.js';
+import { NONE_CHOICE } from '../src/run-defaults/index.js';
 import { attemptTaskField, openPrompt } from '../src/tasks/card-model.js';
 import { decryptSchedule } from '../src/routes/automation/schedule-model.js';
 import { OWNER_KEYS } from './board-world.js';
@@ -278,6 +281,52 @@ describe('create request', () => {
     const create = await buildCreate(keys, form({ title: 'Once' }), ID);
     expect(await open(keys, bindings.title({ task: ID }), create.title)).toBe('Once');
     await expect(open(keys, bindings.title({ schedule: ID }), create.title)).rejects.toThrow();
+  });
+});
+
+describe('a model and effort left to Claude Code', () => {
+  const none = form({ model: NONE_CHOICE, effort: NONE_CHOICE });
+
+  it.each([
+    ['a task', {}],
+    ['a repeating create', { when: 'repeating' }],
+  ] as const)(
+    '[web-751] %s sends no key for Default, null for none and a value as itself',
+    async (_case, change) => {
+      const keys = await OWNER_KEYS;
+      const sent = async (values: Partial<NewTaskForm>) =>
+        buildCreate(keys, form({ ...change, ...values }), 'task-1');
+
+      const unset = await sent({});
+      expect(unset).not.toHaveProperty('model');
+      expect(unset).not.toHaveProperty('effort');
+      expect(await sent({ model: NONE_CHOICE, effort: NONE_CHOICE })).toMatchObject({
+        model: null,
+        effort: null,
+      });
+      expect(await sent({ model: 'opus', effort: 'high' })).toMatchObject({
+        model: 'opus',
+        effort: 'high',
+      });
+    },
+  );
+
+  it.each([
+    ['no default resolves', { model: null, effort: null }, ['', '']],
+    ['only the model has a default', { model: 'opus', effort: null }, [NONE_CHOICE, '']],
+    ['the defaults are not known yet', undefined, [NONE_CHOICE, NONE_CHOICE]],
+  ] as const)(
+    '[web-752] a restored draft holding none, when %s',
+    (_case, applied, [model, effort]) => {
+      const restored = restoreForm(JSON.stringify(none), emptyForm('UTC'));
+
+      expect(withoutUnresolvedNone(restored, applied)).toMatchObject({ model, effort });
+    },
+  );
+
+  it('[web-753] is named in the closed More options summary and opens More options', () => {
+    expect(moreOptionsSummary(none)).toBe('Claude Code default model · Claude Code default effort');
+    expect(moreOptionsOpen(none, {})).toBe(true);
   });
 });
 

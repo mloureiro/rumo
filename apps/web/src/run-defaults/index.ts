@@ -2,9 +2,11 @@ export { fetchRunDefaults } from './fetch-run-defaults.js';
 export {
   CLAUDE_DECIDES,
   CLAUDE_DEFAULT,
+  NONE_CHOICE,
   NO_RUN_DEFAULT,
   RUN_DEFAULTS_FEATURE,
   modelLabel,
+  newTaskRunOptions,
   projectRunDefaults,
   resolveRunDefaults,
   runDefaultOptions,

@@ -23,6 +23,7 @@ export const RUN_DEFAULTS_FEATURE = 'run-defaults';
 export const CLAUDE_DEFAULT = 'Claude Code default';
 export const CLAUDE_DECIDES = 'Claude Code decides';
 export const NO_RUN_DEFAULT = '';
+export const NONE_CHOICE = '-none';
 
 const NONE: RunDefaults = { model: null, effort: null };
 
@@ -51,10 +52,12 @@ export function runDefaultsText({ model, effort }: RunDefaults): string | null {
   return parts.length === 0 ? null : parts.join(' · ');
 }
 
+const valueLabel = (field: RunDefaultField, value: string): string =>
+  field === 'model' ? modelLabel(value) : value;
+
 export const sameAsAccount = (field: RunDefaultField, account: RunDefaults): string => {
   const value = account[field];
-  const shown = value === null ? CLAUDE_DEFAULT : field === 'model' ? modelLabel(value) : value;
-  return `Same as account (${shown})`;
+  return `Same as account (${value === null ? CLAUDE_DEFAULT : valueLabel(field, value)})`;
 };
 
 export function runDefaultOptions(
@@ -71,6 +74,19 @@ export function runDefaultOptions(
       ? []
       : [{ value: stored, label: stored }];
   return [{ value: NO_RUN_DEFAULT, label: noneLabel }, ...known, ...unlisted];
+}
+
+export function newTaskRunOptions(
+  field: RunDefaultField,
+  applied: RunDefaults,
+  chosen: string,
+): readonly PillOption[] {
+  const value = applied[field];
+  const first = value === null ? CLAUDE_DEFAULT : `Default (${valueLabel(field, value)})`;
+  const options = runDefaultOptions(field, first, null);
+  return value === null && chosen !== NONE_CHOICE
+    ? options
+    : [...options, { value: NONE_CHOICE, label: CLAUDE_DEFAULT }];
 }
 
 export function runDefaultsChange(

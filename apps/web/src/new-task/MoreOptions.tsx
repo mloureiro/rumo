@@ -1,4 +1,3 @@
-import { EFFORTS, MODEL_ALIASES } from '@rumo/contract';
 import { Input, NativeSelect, TagsInput } from '@mantine/core';
 import { useId, useState, type ReactNode } from 'react';
 
@@ -13,6 +12,7 @@ import {
 import { EntityGlyph } from '../components/IconGlyph.js';
 import { CaretDown, CaretRight, Tag } from '../components/icons.js';
 import { EpicGlyph, type EpicEntry } from '../epics/index.js';
+import { newTaskRunOptions, type RunDefaults } from '../run-defaults/index.js';
 import type { NewTaskOptions } from './new-task-data.js';
 import {
   MORE_OPTIONS_DEFAULTS,
@@ -50,11 +50,13 @@ export function MoreOptions(props: {
   readonly problems: FormProblems;
   readonly options: NewTaskOptions;
   readonly pinnedMachine: string | null;
+  readonly applied: RunDefaults;
   readonly epic: EpicChoice | null;
   readonly waits: WaitsChoice | null;
   readonly onChange: (change: Partial<NewTaskForm>) => void;
 }): ReactNode {
   const { form, offersFollowUps, problems, options, pinnedMachine, epic, waits, onChange } = props;
+  const { applied } = props;
   const [chosen, setChosen] = useState(() => moreOptionsOpen(form, problems));
   const panelId = useId();
   const forced = problems.lane !== undefined || problems.agent !== undefined;
@@ -103,16 +105,13 @@ export function MoreOptions(props: {
           <NativeSelect
             label="Model"
             value={form.model}
-            data={[
-              { value: '', label: 'Default' },
-              ...MODEL_ALIASES.map((model) => ({ value: model.value, label: model.label })),
-            ]}
+            data={[...newTaskRunOptions('model', applied, form.model)]}
             onChange={(event) => onChange({ model: event.currentTarget.value })}
           />
           <NativeSelect
             label="Effort"
             value={form.effort}
-            data={[{ value: '', label: 'default' }, ...EFFORTS]}
+            data={[...newTaskRunOptions('effort', applied, form.effort)]}
             onChange={(event) =>
               onChange({ effort: event.currentTarget.value as NewTaskForm['effort'] })
             }
