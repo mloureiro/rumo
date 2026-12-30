@@ -124,7 +124,7 @@ const openNewTask = async (user: UserEvent): Promise<HTMLElement> => {
 };
 
 const epicForm = async (user: UserEvent): Promise<Filled> => {
-  const dialog = await dialogNamed('New epic');
+  const dialog = await dialogNamed(/^New epic in /);
   const field = await type(user, dialog, 'Name', 'Payments');
   return {
     button: buttonIn(dialog, 'Create epic'),

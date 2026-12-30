@@ -347,6 +347,7 @@ export function ScopeMenu(): ReactNode {
       {epics === null || projectId === null ? null : (
         <NewEpicDialog
           opened={creating !== null && creating.projectOn === null}
+          project={project?.label}
           onClose={() => setCreating(null)}
           create={async (name, icon) => {
             const id = crypto.randomUUID();

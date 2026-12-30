@@ -8,7 +8,7 @@ import {
   updateClientProjectRoute,
 } from '@rumo/contract';
 import { bindings, open } from '@rumo/sealing';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createBrowserRegistry, type ConnectionCheck } from '../src/servers/index.js';
@@ -22,6 +22,8 @@ import { DIRECTORY_REPO } from './task-world.js';
 
 const TASK_HOME = '88888888-8888-4888-8888-888888888881';
 const TASK_ALPHA = '88888888-8888-4888-8888-888888888882';
+const TASK_CLOSED = '88888888-8888-4888-8888-888888888883';
+const EPIC = '55555555-5555-4555-8555-555555555551';
 const PROJECT_OLD = '77777777-7777-4777-8777-777777777774';
 const B_ORIGIN = 'https://b.example';
 
@@ -357,6 +359,58 @@ describe('Settings › Projects delete', () => {
       then: 'delete',
     });
     await waitFor(() => expect(world.tasks.map((task) => task.id)).not.toContain(TASK_ALPHA));
+  });
+
+  it('[web-083] says what the project holds and that its epic goes either way', async () => {
+    world.features = [...world.features, 'epics'];
+    world.epicRows = [
+      { id: EPIC, projectId: PROJECT_ALPHA, name: 'Launch', icon: null, closed: false },
+    ];
+    await world.seed({
+      id: TASK_CLOSED,
+      title: 'Old chore',
+      status: 'done',
+      overrides: { projectId: PROJECT_ALPHA, closed: true },
+    });
+    const { user } = render();
+    await user.click(await within(await alpha()).findByRole('button', { name: 'Delete Alpha' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Delete Alpha?' }));
+
+    expect(
+      await dialog.findByText('1 open task, 1 closed task, and the epic Launch.'),
+    ).toBeInTheDocument();
+    expect(
+      dialog.getByText('The epic Launch is deleted either way. Moved tasks stay without an epic.'),
+    ).toBeInTheDocument();
+    expect(dialog.getByRole('button', { name: 'Delete project' })).toBeEnabled();
+  });
+
+  it('[web-083] a running task keeps Delete project disabled, is named with its machine, and frees it when it ends', async () => {
+    const task = await world.seed({
+      id: TASK_CLOSED,
+      title: 'Rebuild the index',
+      status: 'running',
+      overrides: { projectId: PROJECT_ALPHA, machine: 'laptop' },
+    });
+    const { user } = render();
+    await user.click(await within(await alpha()).findByRole('button', { name: 'Delete Alpha' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Delete Alpha?' }));
+
+    const notice = within(await dialog.findByRole('alert'));
+    expect(notice.getByText('A task in this project is running')).toBeInTheDocument();
+    expect(notice.getByRole('listitem')).toHaveTextContent('Rebuild the index · Running on laptop');
+    expect(notice.getByRole('link', { name: 'Rebuild the index' })).toHaveAttribute(
+      'href',
+      `/tasks/${TASK_CLOSED}`,
+    );
+    const remove = dialog.getByRole('button', { name: 'Delete project' });
+    expect(remove).toBeDisabled();
+    expect(remove).toHaveAccessibleDescription('A task in this project is running');
+
+    task.status = 'needs-me';
+    await act(async () => void window.dispatchEvent(new Event('visibilitychange')));
+    await waitFor(() => expect(remove).toBeEnabled());
+    expect(dialog.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('[web-083] a project with only a directory asks what happens to it', async () => {

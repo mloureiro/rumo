@@ -31,7 +31,7 @@ async function openNewProject(page: Page): Promise<Locator> {
 async function openNewEpic(page: Page): Promise<Locator> {
   await chooseProject(page, 'Alpha');
   await openNewEpicFromScope(page);
-  return page.getByRole('dialog', { name: 'New epic' });
+  return page.getByRole('dialog', { name: 'New epic in Alpha' });
 }
 
 async function openPicker(dialog: Locator): Promise<Locator> {

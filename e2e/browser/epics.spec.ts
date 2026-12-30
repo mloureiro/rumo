@@ -67,7 +67,7 @@ async function expectChosenEpic(page: Page, label: string): Promise<void> {
 }
 
 async function createInDialog(page: Page, name: string): Promise<void> {
-  const dialog = page.getByRole('dialog', { name: 'New epic' });
+  const dialog = page.getByRole('dialog', { name: /^New epic/ });
   await dialog.getByRole('textbox', { name: 'Name' }).fill(name);
   await dialog.getByRole('button', { name: 'Create epic' }).click();
   await expect(dialog).toBeHidden({ timeout: UI_TIMEOUT_MS });
