@@ -18,7 +18,6 @@ export type StoppedWorker = NonNullable<WorkerReportBody['stopped']> & {
 };
 
 export interface WorkerReport {
-  /** True when the report changes what `stopped` answers. */
   take(report: WorkerReportBody): boolean;
   stopped(): StoppedWorker | null;
 }
