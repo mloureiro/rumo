@@ -133,11 +133,14 @@ export async function wakeDue(
     if (await wakeTask(env.s, task.id, why, first?.id)) {
       if (first !== undefined) store.removeEvents(task.id, [first.id]);
       if (waitWatch !== undefined) store.claim(task.id, WAIT_WATCH_NAME, waitWatch.id)?.done();
-      for (const event of later) {
-        await noteTask(env.s, task.id, eventText(event), event.id);
-        store.removeEvents(task.id, [event.id]);
+      try {
+        for (const event of later) {
+          await noteTask(env.s, task.id, eventText(event), event.id);
+          store.removeEvents(task.id, [event.id]);
+        }
+      } finally {
+        await publishWatches(env.s, store, task.id, env.log);
       }
-      await publishWatches(env.s, store, task.id, env.log);
     }
   }
 }

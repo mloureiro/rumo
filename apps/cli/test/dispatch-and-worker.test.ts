@@ -38,7 +38,7 @@ import { createRunFiles, systemProcessOps } from '../src/shutdown/index.js';
 import { openSession } from '../src/transport/session.js';
 import { writePendingMigration } from '../src/update/migrations.js';
 import { runWatchUnit } from '../src/watch/run.js';
-import { scanWatches, type ScanDeps } from '../src/watch/scan.js';
+import { scanWatches, touchHeartbeat, type ScanDeps } from '../src/watch/scan.js';
 import { WatchStore, type WatchDef, type WatchEvent } from '../src/watch/store.js';
 import { NOT_MARKED_DONE } from '../src/worker/messages.js';
 import { runWorker } from '../src/worker/run.js';
@@ -867,6 +867,37 @@ describe('waits and watches in a tick', () => {
     );
     const written = await noteTexts(stub, 'eventAAA');
     expect(written.filter((text) => text.includes('CI passed'))).toHaveLength(1);
+    expect(written.filter((text) => text.includes('lint passed'))).toHaveLength(1);
+    expect(store.events('eventAAA')).toHaveLength(0);
+  });
+
+  it('[cli-133] a later event that fails stays for the next scan, and the watches are published', async () => {
+    const rigged = await twoEvents();
+    const { stub, cli, store } = rigged;
+    store.write(watchOf('eventAAA', 'build', 'aaaaaaaaaaaaaaaa'));
+    touchHeartbeat(contextOf(rigged).dirs.state, new Date());
+    stub.failOnce('add-note');
+    await cli.run('internal', 'dispatch');
+    expect(store.events('eventAAA').map((event) => event.id)).toEqual(['e2']);
+    expect(stub.bodies('set-watches')).toHaveLength(1);
+    expect(
+      JSON.parse(await stub.open(bindings.watches('eventAAA'), stub.watches.get('eventAAA') ?? '')),
+    ).toMatchObject({ watches: [{ name: 'build' }], pendingEvents: 1 });
+    expect(await noteTexts(stub, 'eventAAA')).toEqual([expect.stringContaining('CI passed')]);
+    const ctx = contextOf(rigged);
+    await scanWatches(
+      {
+        s: await openSession({ rt: ctx.rt, dirs: ctx.dirs, dryRun: false }),
+        store,
+        dryRun: false,
+        now: () => new Date(),
+        log: () => undefined,
+        exec: () => Promise.resolve({ code: 1, stdout: '' }),
+        isAlive: () => false,
+      },
+      { timeLeftMs: 5_000 },
+    );
+    const written = await noteTexts(stub, 'eventAAA');
     expect(written.filter((text) => text.includes('lint passed'))).toHaveLength(1);
     expect(store.events('eventAAA')).toHaveLength(0);
   });
