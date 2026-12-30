@@ -1,4 +1,5 @@
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   readFileSync,
@@ -900,25 +901,50 @@ describe('rumo add', () => {
       expect(cli.stderr()).not.toContain(REPEATS_ADD);
     });
 
-    it.each([
+    const anotherPart: {
+      part: string;
+      change: () => string[];
+      rehomed?: { directory: string; projectId: string };
+      features?: readonly string[];
+    }[] = [
       { part: 'title', change: () => ['--title', 'another'] },
       { part: 'prompt', change: () => ['--file', tmpFile('another body')] },
       { part: 'parent', change: () => ['--parent', 'otherAAA'] },
-      { part: 'directory', change: () => ['--here'] },
+      {
+        part: 'directory',
+        change: () => ['--here'],
+        rehomed: { directory: uuid(1), projectId: projectB },
+      },
+      {
+        part: 'project',
+        change: () => ['--project', projectA],
+        features: FEATURES.filter((feature) => feature !== 'directories'),
+      },
       { part: 'task it waits for', change: () => ['--waits-for', 'blockAAA'] },
       { part: 'priority', change: () => ['--priority', 'high'] },
+      { part: 'lane', change: () => ['--lane', 'reviews'] },
+      { part: 'icon', change: () => ['--icon', 'ph:git-branch'] },
       { part: 'label', change: () => ['--label', 'bug'] },
-    ])('[cli-141] after a lost add, another $part is another card', async ({ change }) => {
-      const { stub, cli } = await withDirectories();
-      stub.patch('parentAA', { directoryId: uuid(2), projectId: projectB });
-      await stub.addTask({ id: 'otherAAA', projectId: projectB, directoryId: uuid(2) });
-      await stub.addTask({ id: 'blockAAA', status: 'todo' });
-      const args = followUp();
-      stub.loseAnswerOnce('add-task');
-      expect(await cli.run(...args)).toBe(1);
-      expect(await cli.run(...args, ...change())).toBe(0);
-      expect(new Set(sentIds(stub)).size).toBe(2);
-    });
+    ];
+
+    it.each(anotherPart)(
+      '[cli-141] after a lost add, another $part is another card',
+      async ({ change, rehomed, features = FEATURES }) => {
+        const { stub, cli } = await withDirectories({ features });
+        if (rehomed !== undefined) {
+          const { directory: id, projectId } = rehomed;
+          stub.directories.set(id, { id, path: 'x', repo: null, projectId });
+        }
+        stub.patch('parentAA', { directoryId: uuid(2), projectId: projectB });
+        await stub.addTask({ id: 'otherAAA', projectId: projectB, directoryId: uuid(2) });
+        await stub.addTask({ id: 'blockAAA', status: 'todo' });
+        const args = followUp();
+        stub.loseAnswerOnce('add-task');
+        expect(await cli.run(...args)).toBe(1);
+        expect(await cli.run(...args, ...change())).toBe(0);
+        expect(new Set(sentIds(stub)).size).toBe(2);
+      },
+    );
 
     it('[cli-141] the same add from the run of another task is another card', async () => {
       const { stub, cli } = await withDirectories();
@@ -944,13 +970,81 @@ describe('rumo add', () => {
       expect(new Set(sentIds(stub)).size).toBe(2);
     });
 
+    const clockEnv = (offset: string) => ({
+      RUMO_TASK: 'parentAA',
+      RUMO_E2E: '1',
+      RUMO_CLOCK_OFFSET_FILE: offset,
+    });
+
+    const storedTry = (cli: Cli) => {
+      const [name] = readdirSync(attemptsDir(cli));
+      return JSON.parse(readFileSync(`${attemptsDir(cli)}/${name}`, 'utf8')) as { at: string };
+    };
+
+    async function heldAdd(env?: Record<string, string>) {
+      const made = await withDirectories(env === undefined ? {} : { env });
+      const release = made.stub.holdCommand('add-task');
+      made.stub.loseAnswerOnce('add-task');
+      const running = made.cli.run(...followUp());
+      await expect.poll(() => made.stub.bodies('add-task').length).toBe(1);
+      return { ...made, release, running };
+    }
+
+    it('[cli-141] the 10 minutes start when the try ends with no answer', async () => {
+      const offset = tmpFile('0');
+      const { cli, release, running } = await heldAdd(clockEnv(offset));
+      writeFileSync(offset, '45');
+      const lostAt = Date.now() + 45_000;
+      release();
+      expect(await running).toBe(1);
+      expect(Date.parse(storedTry(cli).at)).toBeGreaterThanOrEqual(lostAt);
+    });
+
+    it('[cli-141] a repeat with no answer starts the 10 minutes again', async () => {
+      const offset = tmpFile('0');
+      const { stub, cli } = await withDirectories({ env: clockEnv(offset) });
+      const args = followUp();
+      stub.loseAnswerOnce('add-task');
+      expect(await cli.run(...args)).toBe(1);
+      writeFileSync(offset, `${9 * 60}`);
+      stub.loseAnswerOnce('add-task');
+      expect(await cli.run(...args)).toBe(1);
+      writeFileSync(offset, `${11 * 60}`);
+      expect(await cli.run(...args)).toBe(0);
+      const [first, ...repeats] = sentIds(stub);
+      expect(repeats).toEqual([first, first]);
+    });
+
+    it('[cli-141] a try that was replaced meanwhile is not written back', async () => {
+      const { cli, release, running } = await heldAdd();
+      const [name] = readdirSync(attemptsDir(cli));
+      const file = `${attemptsDir(cli)}/${name}`;
+      const newer = JSON.stringify({ id: 'newerAAA', at: new Date().toISOString() });
+      writeFileSync(file, newer);
+      release();
+      expect(await running).toBe(1);
+      expect(readFileSync(file, 'utf8')).toBe(newer);
+    });
+
+    it('[cli-141] a time that cannot be written again leaves the error as it is', async () => {
+      const { cli, release, running } = await heldAdd();
+      chmodSync(attemptsDir(cli), 0o500);
+      release();
+      const code = await running;
+      chmodSync(attemptsDir(cli), 0o700);
+      expect(code).toBe(1);
+      expect(cli.stderr()).toContain(ADDED_ONCE);
+    });
+
     it('[cli-141] a refused repeat keeps the id of the earlier try', async () => {
       const { stub, cli } = await withDirectories();
       const args = followUp();
       stub.loseAnswerOnce('add-task');
       expect(await cli.run(...args)).toBe(1);
       stub.refuse('add-task', 409);
+      const before = storedTry(cli).at;
       expect(await cli.run(...args)).toBe(1);
+      expect(storedTry(cli).at).toBe(before);
       expect(await cli.run(...args)).toBe(1);
       const [first, ...repeats] = sentIds(stub);
       expect(repeats).toEqual([first, first]);
@@ -1192,6 +1286,23 @@ describe('a note of the agent run again', () => {
     stub.refuse('add-note', 409);
     expect(await cli.run('comment', 'taskAAAA', 'done')).toBe(1);
     expect(await cli.run('comment', 'taskAAAA', 'done')).toBe(1);
+    const [first, ...repeats] = noteIds(stub, 'add-note');
+    expect(repeats).toEqual([first, first]);
+  });
+
+  it('[cli-136] a repeat with no answer starts the 10 minutes again', async () => {
+    const offset = tmpFile('0');
+    const { stub, cli } = await rig({
+      env: { RUMO_E2E: '1', RUMO_CLOCK_OFFSET_FILE: offset },
+    });
+    await stub.addTask({ id: 'taskAAAA' });
+    stub.loseAnswerOnce('add-note');
+    expect(await cli.run('comment', 'taskAAAA', 'done')).toBe(1);
+    writeFileSync(offset, `${9 * 60}`);
+    stub.loseAnswerOnce('add-note');
+    expect(await cli.run('comment', 'taskAAAA', 'done')).toBe(1);
+    writeFileSync(offset, `${11 * 60}`);
+    expect(await cli.run('comment', 'taskAAAA', 'done')).toBe(0);
     const [first, ...repeats] = noteIds(stub, 'add-note');
     expect(repeats).toEqual([first, first]);
   });

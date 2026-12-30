@@ -50,6 +50,11 @@ function dropExpired(kind: AttemptKind, directory: string, time: number): void {
   }
 }
 
+function writeAttempt(file: string, id: string, time: number): void {
+  const attempt: Attempt = { id, at: new Date(time).toISOString() };
+  writeSecretFile(file, `${JSON.stringify(attempt)}\n`);
+}
+
 function startAttempt(
   ctx: Context,
   kind: AttemptKind,
@@ -65,9 +70,22 @@ function startAttempt(
     ctx.err(kind.repeats(earlier.at));
     return { file, id: earlier.id, drawn: false };
   }
-  const attempt: Attempt = { id: kind.newId(), at: new Date(time).toISOString() };
-  writeSecretFile(file, `${JSON.stringify(attempt)}\n`);
-  return { file, id: attempt.id, drawn: true };
+  const id = kind.newId();
+  writeAttempt(file, id, time);
+  return { file, id, drawn: true };
+}
+
+function renewAttempt(
+  ctx: Context,
+  kind: AttemptKind,
+  attempt: { file: string; id: string },
+): void {
+  if (readAttempt(kind, attempt.file)?.id !== attempt.id) return;
+  try {
+    writeAttempt(attempt.file, attempt.id, now(ctx.rt.env));
+  } catch {
+    // The caller is about to report the unanswered request, which a disk error must not replace.
+  }
 }
 
 function endAttempt(kind: AttemptKind, attempt: { file: string; id: string }): void {
@@ -95,7 +113,8 @@ export async function attemptOnce<T>(
     // A refused repeat says nothing of the earlier try, which may have been stored.
     const nothingStored =
       attempt.drawn && error instanceof ApiError && error.status >= 400 && error.status < 500;
-    if (nothingStored) endAttempt(kind, attempt);
+    if (isUnanswered(error)) renewAttempt(ctx, kind, attempt);
+    else if (nothingStored) endAttempt(kind, attempt);
     throw error;
   }
 }
