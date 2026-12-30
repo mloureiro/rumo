@@ -11,11 +11,17 @@ import { Link } from 'react-router';
 
 import { ArrowUpRight } from '../../components/icons.js';
 import { useDraftStore } from '../../drafts/index.js';
-import { LinkRulesProvider, useCompactShell, usePhone } from '../../components/index.js';
+import {
+  LinkRulesProvider,
+  useCompactShell,
+  useIsSilent,
+  usePhone,
+} from '../../components/index.js';
 import type { OfflineMachine } from '../../components/machines/index.js';
 import { ServerScope, type ServerEntry } from '../../servers/index.js';
 import { useListOrigin } from '../../tasks/task-origin.js';
 import { useNow } from '../../time/clock.js';
+import { BoardAlert } from '../board/index.js';
 import { openQuestionOf, taskMenuActions } from '../task/action-model.js';
 import { Composer, PinnedPanel } from '../task/composer/index.js';
 import { replyDraftName } from '../task/compose.js';
@@ -51,6 +57,7 @@ export interface ListAnswerProps {
   readonly panelId: string;
   readonly onOpenTask: () => void;
   readonly onClose: () => void;
+  readonly onSending: (under: boolean) => void;
   readonly onCommand: (moves: boolean, unsent: boolean) => void;
   readonly onEdit: () => void;
   readonly onPick: (own: boolean) => void;
@@ -66,13 +73,16 @@ type Command = {
 
 function reporting(
   actions: TaskActions,
+  onSending: (under: boolean) => void,
   onCommand: (moves: boolean, unsent: boolean) => void,
   holdsOtherText: (text: string) => boolean,
   watch: (call: Promise<boolean>) => Promise<boolean>,
 ): TaskActions {
   const sent = async (moves: boolean, call: Promise<boolean>, text?: string): Promise<boolean> => {
+    if (moves) onSending(true);
     const done = await watch(call);
     if (done) onCommand(moves, text !== undefined && holdsOtherText(text));
+    if (moves) onSending(false);
     return done;
   };
   const commands: Pick<TaskActions, Command> = {
@@ -154,6 +164,7 @@ function Panel(props: ListAnswerProps & { readonly data: TaskData }): ReactNode 
   };
   const actions = reporting(
     useTaskActions(data, taskId),
+    props.onSending,
     props.onCommand,
     holdsOtherText,
     focus.watch,
@@ -161,6 +172,7 @@ function Panel(props: ListAnswerProps & { readonly data: TaskData }): ReactNode 
   const question = view === undefined ? null : openQuestionOf(view);
   const answer = useAnswer(taskId, question);
   const now = useNow();
+  const silent = useIsSilent();
   const compact = useCompactShell();
   const phone = usePhone();
   const origin = useListOrigin();
@@ -307,7 +319,13 @@ function Panel(props: ListAnswerProps & { readonly data: TaskData }): ReactNode 
       {view === undefined ? (
         <>
           {moved(view)}
-          <TaskNotLoaded data={data} />
+          {silent && !data.notFound ? (
+            <BoardAlert tone="warn">
+              {props.server.name} is not answering. This task loads when it answers.
+            </BoardAlert>
+          ) : (
+            <TaskNotLoaded data={data} />
+          )}
         </>
       ) : (
         body(view)

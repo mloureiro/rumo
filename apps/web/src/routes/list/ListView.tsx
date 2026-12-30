@@ -67,6 +67,12 @@ const onlyInside = (from: BoardBox): string =>
 const MARK_SEEN_FAILED = "Couldn't mark the proposals as seen.";
 const ICON = 'var(--rumo-icon-md)';
 
+// The one Try again of a List with nothing to show asks for its closed tasks too.
+const withClosed = (source: SourceData): SourceData =>
+  source.closed.failed
+    ? { ...source, reload: () => Promise.all([source.reload(), source.closed.retry()]) }
+    : source;
+
 export function ListView(props: {
   readonly sources: readonly SourceData[];
   readonly several: boolean;
@@ -92,12 +98,13 @@ export function ListView(props: {
   const loading = !unloaded && sources.every((source) => source.cards === undefined);
   const closedFailed = sources.filter((source) => source.closed.failed);
   const closedKnown = sources.some((source) => source.closed.cards !== undefined);
+  const closedUnread = !closedKnown && closedFailed.length > 0;
   const all = useMemo(() => groupsOf(open, closed, LIST_KEYS), [open, closed]);
   const cardsOf = (key: ListKey): readonly BoardCard[] =>
     all.find((group) => group.key === key)?.cards ?? [];
-  const shown = shownKeys(filter);
+  const shown = shownKeys(filter).filter((key) => !unloaded || (key === 'closed' && closedKnown));
   const loadingOf = (key: ListKey): boolean =>
-    key === 'closed' ? !closedKnown && closedFailed.length === 0 : loading;
+    key === 'closed' ? !closedKnown && !closedUnread : loading;
 
   const {
     working,
@@ -294,6 +301,7 @@ export function ListView(props: {
           rowWith(uid)?.querySelector<HTMLElement>("[data-action='answer']")?.focus();
           openRow.close();
         }}
+        onSending={(under) => openRow.sent(uid, under)}
         onCommand={(moves, unsent) => {
           if (!unsent) openRow.commanded(uid, moves);
           if (!moves) return;
@@ -307,7 +315,7 @@ export function ListView(props: {
         onEdit={openRow.edited}
         onPick={openRow.picked}
         held={
-          openRow.kept === null
+          openRow.kept === null || openRow.sending
             ? null
             : {
                 group:
@@ -495,8 +503,8 @@ export function ListView(props: {
       <Fragment key={key}>
         <ListGroup
           group={key}
-          count={loadingOf(key) || (unloaded && key !== 'closed') ? null : cardsOf(key).length}
-          unloaded={unloaded && key !== 'closed'}
+          count={loadingOf(key) || (key === 'closed' && closedUnread) ? null : cardsOf(key).length}
+          unloaded={key === 'closed' && closedUnread}
           phone={phone}
           unseen={key === 'proposals' ? unseen.length : 0}
           {...(action === undefined ? {} : { action })}
@@ -537,7 +545,7 @@ export function ListView(props: {
         onToggle={props.onToggle}
         onClear={props.onClear}
       />
-      <TaskWarnings sources={sources} />
+      <TaskWarnings sources={unloaded ? sources.map(withClosed) : sources} />
       {onlyNeedsMe && !loading && !unloaded ? (
         <ListSignals
           now={now}

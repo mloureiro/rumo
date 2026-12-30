@@ -151,8 +151,38 @@ describe('a first load of the tasks that failed', () => {
 
     await failFirstLoad(BOARD_WORDS);
 
-    expect(screen.getByRole('region', { name: 'Needs me' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: /^Needs me/ })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Nothing needs you.' })).toBeNull();
+  });
+
+  it('[web-696] the List says it once, with no group and no count, and one Try again loads the closed tasks too', async () => {
+    await world.seed({ id: 't9', title: 'Shut', status: 'done', overrides: { closed: true } });
+    modes.set(listClientTasksRoute.path, 'fail');
+    modes.set(CLOSED, 'fail');
+    const { user } = open('/list');
+    await failFirstLoad(BOARD_WORDS);
+    await waitFor(() => expect(timesAsked(CLOSED)).toBeGreaterThan(1));
+    await advance(8_000);
+
+    expect(screen.getAllByRole('button', { name: 'Try again' })).toHaveLength(1);
+    expect(screen.queryByText('The closed tasks could not be loaded.')).toBeNull();
+    expect(document.querySelector('.rumo-list-group')).toBeNull();
+    expect(screen.queryByText('0')).toBeNull();
+
+    modes.clear();
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByRole('region', { name: 'Todo 1' })).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Closed 1' })).toBeInTheDocument();
+  });
+
+  it('[web-696] the List shows no count beside closed tasks that could not be loaded', async () => {
+    modes.set(CLOSED, 'fail');
+    open('/list?status=closed');
+
+    await screen.findByText('The closed tasks could not be loaded.', {}, { timeout: 8_000 });
+
+    expect(screen.getByRole('region', { name: 'Closed' })).toBeInTheDocument();
   });
 
   it('[web-618] names the server that failed and keeps the cards of the other', async () => {

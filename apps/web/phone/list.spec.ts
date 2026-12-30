@@ -781,6 +781,38 @@ for (const [width, height, tag] of [
     await expect(page.locator('.rumo-list-notice')).toBeInViewport({ ratio: 1 });
   });
 
+  test(`[web-697] sending the recommended option as it stands opens the next question in view at ${width}${tag}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    const recommended = QUESTION.map((entry) => ({
+      ...entry,
+      options: [{ label: 'Red', recommended: true }, { label: 'Blue' }],
+    }));
+    const world = await askingWorld(recommended);
+    await world.seed({
+      id: 'next',
+      title: 'Pick a size',
+      status: 'needs-me',
+      overrides: { openQuestion: true },
+    });
+    await world.seedNotes('next', [
+      { id: 'q2', author: 'agent', kind: 'question', body: 'Asked', questions: recommended },
+    ]);
+    const panel = await openAnswer(page, world);
+
+    await barOf(panel).getByRole('button', { name: 'Submit answer' }).click();
+
+    const next = page.getByRole('region', { name: 'Answer Pick a size' });
+    await expect(next.getByRole('radio', { name: /Red/ })).toBeChecked();
+    await expect(page.getByRole('link', { name: 'Pick a size' })).toBeInViewport({ ratio: 1 });
+    const question = next.getByRole('group', { name: /Which colour/ });
+    await expect(question).toBeInViewport({ ratio: 1 });
+    await expect
+      .poll(async () => (await edges(question)).bottom <= (await edges(barOf(next))).top)
+      .toBe(true);
+  });
+
   test(`[web-615] the open row is bordered as Needs me and its message is at most 760 px at ${width}${tag}`, async ({
     page,
   }) => {
