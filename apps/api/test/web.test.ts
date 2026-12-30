@@ -1,4 +1,11 @@
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -97,7 +104,7 @@ describe('[api-108] static files', () => {
     const { app } = await started();
     const answer = await app.inject({ url: '/assets/missing.js' });
     expect(answer.statusCode).toBe(404);
-    expect(answer.headers['cache-control']).toBe('public, max-age=31536000, immutable');
+    expect(answer.headers['cache-control']).toBe('no-store');
     expect(subset(answer.headers, ASSET_HEADERS)).toEqual(ASSET_HEADERS);
     expect((await app.inject({ url: '/assets/' })).statusCode).toBe(404);
   });
@@ -120,7 +127,9 @@ describe('[api-108] static files', () => {
     }
     const post = await app.inject({ method: 'POST', url: '/assets/app.js', payload: {} });
     expect(post.statusCode).toBe(405);
-    expect(post.headers['cache-control']).toBe('public, max-age=31536000, immutable');
+    expect(post.headers['cache-control']).toBe('no-store');
+    const past = await app.inject({ url: '/assets/app.js', headers: { range: 'bytes=10-' } });
+    expect(past.headers['cache-control']).toBe('no-store');
   });
 
   it('keeps the API answers on /api/ and the contract routes untouched', async () => {
@@ -181,6 +190,87 @@ describe('[api-108] static files', () => {
     const answer = await board.app.inject({ url: '/' });
     expect(answer.statusCode).toBe(404);
     expect(answer.json().error.code).toBe('not-found');
+  });
+});
+
+describe('[api-172] a root that is a link', () => {
+  let slot = '';
+  let link = '';
+
+  const release = (name: string): string => {
+    const site = join(slot, name);
+    mkdirSync(join(site, 'assets'), { recursive: true });
+    writeFileSync(join(site, 'index.html'), `<html>${name}</html>`);
+    writeFileSync(join(site, 'assets', 'shared.js'), 'shared');
+    return site;
+  };
+
+  const swapTo = (target: string): void => {
+    const next = `${link}.new`;
+    symlinkSync(target, next);
+    renameSync(next, link);
+  };
+
+  beforeAll(() => {
+    slot = join(folder, 'slot');
+    link = join(slot, 'current');
+    release('one');
+    release('two');
+    swapTo(join(slot, 'one'));
+  });
+
+  it('serves the new folder once the link is swapped, with no failed request meanwhile', async () => {
+    const { app } = await started({ WEB_ROOT: link });
+    await app.listen({ port: 0, host: '127.0.0.1' });
+    const address = app.server.address();
+    const port = typeof address === 'object' && address !== null ? address.port : 0;
+    const failed: string[] = [];
+    let answered = 0;
+    let swapping = true;
+    const ask = async (path: string): Promise<void> => {
+      while (swapping) {
+        const answer = await fetch(`http://127.0.0.1:${port}${path}`);
+        await answer.text();
+        answered += 1;
+        if (answer.status !== 200) failed.push(`${path} ${answer.status}`);
+      }
+    };
+    const steady = ['/', '/assets/shared.js', '/boards/1', '/assets/shared.js'].map(ask);
+
+    for (let swap = 0; swap < 200; swap += 1) {
+      swapTo(join(slot, swap % 2 === 0 ? 'two' : 'one'));
+      await new Promise((resolve) => setTimeout(resolve, 2));
+    }
+    swapTo(join(slot, 'two'));
+    swapping = false;
+    await Promise.all(steady);
+
+    expect(failed).toEqual([]);
+    expect(answered).toBeGreaterThan(20);
+    expect((await app.inject({ url: '/' })).body).toBe('<html>two</html>');
+  });
+
+  it('answers 404 while the root is not there and serves it again after', async () => {
+    const { app } = await started({ WEB_ROOT: link });
+    swapTo(join(slot, 'gone'));
+    for (const url of ['/', '/assets/shared.js']) {
+      expect((await app.inject({ url })).statusCode, url).toBe(404);
+    }
+    swapTo(join(slot, 'one'));
+    expect((await app.inject({ url: '/' })).body).toBe('<html>one</html>');
+  });
+
+  it('refuses a link inside a release that leads out of it', async () => {
+    const site = release('three');
+    symlinkSync(join(folder, 'secret.txt'), join(site, 'assets', 'leak.txt'));
+    symlinkSync(join(slot, 'one', 'index.html'), join(site, 'assets', 'other.html'));
+    const { app } = await started({ WEB_ROOT: link });
+    swapTo(site);
+    for (const url of ['/assets/leak.txt', '/assets/other.html']) {
+      const answer = await app.inject({ url });
+      expect(answer.statusCode, url).toBe(404);
+      expect(answer.body, url).toBe('');
+    }
   });
 });
 
