@@ -144,7 +144,9 @@ export function Composer(props: {
       setMessage('');
       setCleared((count) => count + 1);
     },
-    dismiss: actions.dismissFailure,
+    dismiss: () => {
+      if (actions.failure?.unsure === true) actions.dismissFailure();
+    },
   });
   const write = (value: string): void => {
     setMessage(value);

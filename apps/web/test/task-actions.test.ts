@@ -2,6 +2,7 @@ import {
   answerClientTaskRoute,
   applyPolishClientTaskRoute,
   dismissQuestionClientTaskRoute,
+  doneClientTaskRoute,
   editClientTaskRoute,
   forkClientTaskRoute,
   getClientTaskRoute,
@@ -2418,6 +2419,40 @@ describe('a message sent again', () => {
     await press(user, 'Send');
     await waitFor(() => expect(noteIds(ROUTES.send)).toHaveLength(2));
     expect(noteIds(ROUTES.send)[1]).not.toBe(noteIds(ROUTES.send)[0]);
+  });
+
+  it('[web-692] a box emptied by hand after a lost message takes its line along', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await task('running');
+    const { user } = openTask();
+    await type(user, 'carry on');
+    loseAnswerAndReload(ROUTES.send);
+    await press(user, 'Send');
+    await reloadFails();
+    expect(errorLine()).toHaveTextContent(`${LOST} ${REPEATS}`);
+
+    await user.clear(await replyBox());
+
+    expect(errorLine()?.textContent ?? '').not.toContain(REPEATS);
+  });
+
+  it('[web-692] a message that shows up under the line of another command leaves that line', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await task('needs-me');
+    const { user } = openTask();
+    await type(user, 'carry on');
+    loseAnswerAndReload(ROUTES.reply);
+    await press(user, 'Comment');
+    await reloadFails();
+
+    world.failCommand = doneClientTaskRoute.path;
+    world.failReads = false;
+    await press(user, 'Mark done');
+
+    await emptied();
+    expect(errorLine()).toHaveTextContent(
+      'Nothing was changed. The server refused it in its current state.',
+    );
   });
 
   it('[web-693] a message with no answer is given up, keeps its text and is tried again with its id', async () => {

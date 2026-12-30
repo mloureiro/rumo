@@ -47,6 +47,9 @@ export function useMessageAttempt(box: {
       if (done && attempts.current()?.id === id) attempts.end();
       return done;
     },
-    drop: attempts.end,
+    drop: () => {
+      if (attempts.current() !== null) box.dismiss();
+      attempts.end();
+    },
   };
 }

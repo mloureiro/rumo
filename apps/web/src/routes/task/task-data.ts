@@ -47,7 +47,7 @@ import {
   type LinkRule,
   type OwnReasons,
 } from '../../components/index.js';
-import type { FailureKind } from '../../components/request-failure.js';
+import { OUTCOME_UNKNOWN, type FailureKind } from '../../components/request-failure.js';
 import { useKeys } from '../../keys/index.js';
 import { ApiError } from '../../session/index.js';
 import { featuresOf, useServers } from '../../servers/index.js';
@@ -127,6 +127,7 @@ export type WaitsOutcome = 'saved' | 'refused' | 'failed';
 export interface ActionFailure {
   readonly sentence: string;
   readonly retriable: boolean;
+  readonly unsure: boolean;
 }
 
 export interface TaskActions {
@@ -378,11 +379,12 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
         queryKey: boardKey(data.serverId, data.keys.keyId),
       }),
   });
-  const panelFailure = useFailure<boolean>();
+  const panelFailure = useFailure<Pick<ActionFailure, 'retriable' | 'unsure'>>();
   const [again, setAgain] = useState<(() => void) | null>(null);
   const command = (
     call: (client: ServerClient) => Promise<unknown>,
     describe = (error: unknown): string => failureSentence(NOTHING_CHANGED, error),
+    carriesMessage = false,
   ): Promise<boolean> => {
     panelFailure.clear();
     setAgain(null);
@@ -394,7 +396,11 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
       .then(
         () => true,
         (error: unknown) => {
-          panelFailure.report(describe(error), !UNANSWERED.includes(failureKindOf(error)));
+          const kind = failureKindOf(error);
+          panelFailure.report(describe(error), {
+            retriable: !UNANSWERED.includes(kind),
+            unsure: carriesMessage && OUTCOME_UNKNOWN.includes(kind),
+          });
           return false;
         },
       );
@@ -414,6 +420,7 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
         );
       },
       (error) => messageFailureSentence(error, repeatable),
+      true,
     );
   const apply = (call: (client: ServerClient) => Promise<unknown>): Promise<boolean> =>
     setting.mutateAsync(call).then(
@@ -440,7 +447,8 @@ export function useTaskActions(data: TaskData, id: string): TaskActions {
         ? null
         : {
             sentence: panelFailure.failure.sentence,
-            retriable: panelFailure.failure.key && again !== null,
+            retriable: panelFailure.failure.key.retriable && again !== null,
+            unsure: panelFailure.failure.key.unsure,
           },
     busy: panel.isPending,
     offerRetry: (retry) => {
