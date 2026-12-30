@@ -80,6 +80,16 @@ async function verifyChecksums(
   return publicKey.keyId;
 }
 
+export async function readAsset(
+  rt: Runtime,
+  url: string,
+  maxBytes: number,
+  what: string,
+  interrupt?: AbortSignal,
+): Promise<string> {
+  return (await readCapped(await open(rt, url, interrupt), maxBytes, what)).toString('utf8');
+}
+
 export interface Checksums {
   readonly sumOf: (name: string) => string;
   readonly signedBy: string | null;

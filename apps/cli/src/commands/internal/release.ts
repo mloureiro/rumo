@@ -1,17 +1,29 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, rmdirSync } from 'node:fs';
 import path from 'node:path';
 
+import { compat, CONTRACT, FEATURES, MIN_CLIENT, MIN_SERVER } from '@rumo/contract';
 import { Command, InvalidArgumentError } from 'commander';
 
 import { CliError, UsageError } from '../../errors.js';
-import { assetUrl, downloadAsset, verifiedChecksums } from '../../update/download.js';
-import { fetchReleases, parseSemver, type Release } from '../../update/release-source.js';
+import {
+  assetUrl,
+  downloadAsset,
+  readAsset,
+  verifiedChecksums,
+} from '../../update/download.js';
+import {
+  compareVersions,
+  fetchReleases,
+  parseSemver,
+  type Release,
+} from '../../update/release-source.js';
 import { MAX_PUBLIC_KEY_BYTES, parsePublicKey } from '../../update/signature.js';
 import type { Context } from '../context.js';
 
 const MANIFEST = 'release.json';
 const MAX_MANIFEST_BYTES = 16 * 1024;
 const MAX_ARCHIVE_BYTES = 1024 * 1024 * 1024;
+const MAX_COMPARED = 5;
 
 const PARTS = {
   'server-app': { prefix: 'server-app-v', archive: 'rumo-server-app.zip' },
@@ -27,17 +39,88 @@ function partOf(text: string): Part {
   return text as Part;
 }
 
-function versionOf(text: string): string {
-  if (parseSemver(text) === null) throw new InvalidArgumentError('--version takes x.y.z');
-  return text;
-}
+const semverOption =
+  (option: string) =>
+  (text: string): string => {
+    if (parseSemver(text) === null) throw new InvalidArgumentError(`${option} takes x.y.z`);
+    return text;
+  };
 
 const releasesOf = (ctx: Context, part: Part): Promise<Release[]> =>
   fetchReleases(ctx.rt.fetch, ctx.rt.env, PARTS[part].prefix, ctx.rt.interrupt);
 
-export async function runReleaseList(ctx: Context, part: Part): Promise<void> {
+// Whether a server built on `serverContract` can serve this browser client release.
+async function servedBy(ctx: Context, release: Release, serverContract: string): Promise<boolean> {
+  const listing = release.assets.find((asset) => asset.name === MANIFEST);
+  if (listing === undefined) return false;
+  const text = await readAsset(
+    ctx.rt,
+    listing.url,
+    MAX_MANIFEST_BYTES,
+    MANIFEST,
+    ctx.rt.interrupt,
+  );
+  let manifest: {
+    part?: unknown;
+    version?: unknown;
+    contract?: unknown;
+    contractVersion?: unknown;
+  } | null;
+  try {
+    manifest = JSON.parse(text) as typeof manifest;
+  } catch {
+    return false;
+  }
+  const { contract, contractVersion } = manifest ?? {};
+  if (manifest?.part !== 'web' || manifest.version !== release.version) return false;
+  if (contract !== CONTRACT || typeof contractVersion !== 'string') return false;
+  if (parseSemver(contractVersion) === null) return false;
+  if (compareVersions(contractVersion, serverContract) > 0) return false;
+  const verdict = compat(
+    { role: 'client', kind: 'web', version: release.version, contract, minServer: MIN_SERVER },
+    {
+      role: 'server',
+      version: serverContract,
+      contract: CONTRACT,
+      minClient: MIN_CLIENT,
+      features: FEATURES,
+    },
+  );
+  return verdict.kind === 'compatible';
+}
+
+export interface ListOptions {
+  readonly part: Part;
+  readonly serverContract?: string;
+  readonly newerThan?: string;
+}
+
+export async function runReleaseList(ctx: Context, options: ListOptions): Promise<void> {
+  const { part, serverContract, newerThan } = options;
+  if (serverContract !== undefined && part !== 'web') {
+    throw new UsageError('--server-contract goes with --part web');
+  }
   const releases = await releasesOf(ctx, part);
-  ctx.out(JSON.stringify({ releases: releases.map(({ version, tag }) => ({ version, tag })) }));
+  const marks = new Map<string, boolean>();
+  if (serverContract !== undefined) {
+    const newer = releases.filter(
+      ({ version }) => newerThan === undefined || compareVersions(version, newerThan) > 0,
+    );
+    for (const release of newer.slice(0, MAX_COMPARED)) {
+      const served = await servedBy(ctx, release, serverContract);
+      marks.set(release.tag, served);
+      if (served) break;
+    }
+  }
+  ctx.out(
+    JSON.stringify({
+      releases: releases.map(({ version, tag }) => ({
+        version,
+        tag,
+        compatible: marks.get(tag),
+      })),
+    }),
+  );
 }
 
 function readPublicKey(file: string): string {
@@ -139,15 +222,25 @@ export function registerRelease(
   release
     .command('list')
     .requiredOption('--part <part>', 'server-app or web', partOf)
+    .option(
+      '--server-contract <version>',
+      'mark the browser client releases a server on this contract can serve',
+      semverOption('--server-contract'),
+    )
+    .option(
+      '--newer-than <version>',
+      'compare only the releases newer than this one',
+      semverOption('--newer-than'),
+    )
     .description('Print the published releases of a part as JSON, newest first')
-    .action(async (options: { part: Part }, command: Command) => {
-      await runReleaseList(context(command), options.part);
+    .action(async (options: ListOptions, command: Command) => {
+      await runReleaseList(context(command), options);
     });
 
   release
     .command('fetch')
     .requiredOption('--part <part>', 'server-app or web', partOf)
-    .requiredOption('--version <version>', 'the version to download, x.y.z', versionOf)
+    .requiredOption('--version <version>', 'the version to download, x.y.z', semverOption('--version'))
     .requiredOption('--into <folder>', 'where the files go')
     .option('--public-key <file>', 'refuse a release this minisign key did not sign')
     .description('Download one release and check its checksums and signature')
