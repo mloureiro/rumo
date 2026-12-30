@@ -1,9 +1,10 @@
-import { ActionIcon, Button } from '@mantine/core';
+import { ActionIcon, Button, VisuallyHidden } from '@mantine/core';
 import {
   createContext,
   useCallback,
   useContext,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -14,10 +15,12 @@ import { currentBridge } from '../bridge/current.js';
 import { NewTaskDialog, type NewTaskPreset } from '../new-task/index.js';
 import { Plus } from './icons.js';
 import { useCompactShell } from './layout-tier.js';
+import { useSilentReason } from './use-silent-reason.js';
 
 interface NewTaskValue {
   readonly opened: boolean;
   readonly enabled: boolean;
+  readonly blocked: string | null;
   open(preset?: NewTaskPreset): void;
   close(): void;
 }
@@ -46,16 +49,20 @@ export function NewTaskProvider(props: {
   readonly enabled: boolean;
   readonly children: ReactNode;
 }): ReactNode {
-  const { enabled, children } = props;
+  const { children } = props;
+  const silent = useSilentReason('New task');
+  const blocked = props.enabled ? silent : null;
+  const enabled = props.enabled && blocked === null;
   const [opened, setOpened] = useState(false);
   const [preset, setPreset] = useState<NewTaskPreset | null>(null);
   const opener = useRef<HTMLElement | null>(null);
   const open = useCallback(
     (next?: NewTaskPreset) => {
+      if (!enabled) return;
       opener.current =
         document.activeElement instanceof HTMLElement ? document.activeElement : null;
       setPreset(next === undefined ? null : { ...next });
-      setOpened(enabled);
+      setOpened(true);
     },
     [enabled],
   );
@@ -83,45 +90,54 @@ export function NewTaskProvider(props: {
     return () => window.removeEventListener(NEW_TASK_EVENT, onEvent);
   }, [open]);
 
-  const value = useMemo(() => ({ opened, enabled, open, close }), [opened, enabled, open, close]);
+  const value = useMemo(
+    () => ({ opened, enabled, blocked, open, close }),
+    [opened, enabled, blocked, open, close],
+  );
   return (
     <NewTaskContext.Provider value={value}>
       {children}
-      <NewTaskDialog opened={opened && enabled} preset={preset} onClose={close} />
+      <NewTaskDialog opened={opened && props.enabled} preset={preset} onClose={close} />
     </NewTaskContext.Provider>
   );
 }
 
 export function NewTaskButton(): ReactNode {
-  const { enabled, opened, open } = useNewTask();
+  const { enabled, blocked, opened, open } = useNewTask();
   const compact = useCompactShell();
-  if (!enabled) return null;
-  if (compact) {
-    return (
-      <ActionIcon
-        size={44}
-        className="rumo-header-new-compact"
-        variant={opened ? 'default' : 'filled'}
-        aria-label="New task"
-        aria-expanded={opened}
-        aria-keyshortcuts="c"
-        onClick={() => open()}
-      >
-        <Plus size="var(--rumo-icon-lg)" weight="bold" aria-hidden="true" />
-      </ActionIcon>
-    );
-  }
+  const reasonId = useId();
+  if (!enabled && blocked === null) return null;
+  const button = {
+    variant: opened ? 'default' : 'filled',
+    'aria-expanded': opened,
+    'aria-keyshortcuts': 'c',
+    onClick: () => open(),
+    ...(blocked === null
+      ? {}
+      : {
+          'aria-disabled': true,
+          'data-disabled': true,
+          'aria-describedby': reasonId,
+          title: blocked,
+        }),
+  };
   return (
-    <Button
-      className="rumo-header-new"
-      variant={opened ? 'default' : 'filled'}
-      aria-expanded={opened}
-      aria-keyshortcuts="c"
-      rightSection={<kbd className="rumo-header-new-key" data-key="C" aria-hidden="true" />}
-      leftSection={<Plus size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
-      onClick={() => open()}
-    >
-      New task
-    </Button>
+    <>
+      {compact ? (
+        <ActionIcon size={44} className="rumo-header-new-compact" aria-label="New task" {...button}>
+          <Plus size="var(--rumo-icon-lg)" weight="bold" aria-hidden="true" />
+        </ActionIcon>
+      ) : (
+        <Button
+          className="rumo-header-new"
+          rightSection={<kbd className="rumo-header-new-key" data-key="C" aria-hidden="true" />}
+          leftSection={<Plus size="var(--rumo-icon-md)" weight="bold" aria-hidden="true" />}
+          {...button}
+        >
+          New task
+        </Button>
+      )}
+      {blocked === null ? null : <VisuallyHidden id={reasonId}>{blocked}</VisuallyHidden>}
+    </>
   );
 }
