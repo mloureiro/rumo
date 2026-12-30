@@ -23,6 +23,7 @@ use crate::updates::preferences::Preferences;
 use crate::updates::releases::version_numbers;
 use crate::updates::staging::{self, app_name};
 use crate::upgrade::{self, RECORD_FILE};
+use crate::worker_stop::Reason;
 
 pub const BUNDLED_UPDATER: &str = "updater/rumo-updater";
 pub const STAGING_FOLDER: &str = ".rumo-server-update";
@@ -590,9 +591,13 @@ impl Updater<'_> {
                 report.version == task.job.to
                     && bundle::app_processes(&task.swap.app).contains(&report.pid)
             });
-            let good = report
-                .as_ref()
-                .is_some_and(|report| report.api && (report.worker || !task.swap.worker_ran));
+            // Going back does not answer a Keychain dialog, and restarts the app once more.
+            let good = report.as_ref().is_some_and(|report| {
+                report.api
+                    && (report.worker
+                        || !task.swap.worker_ran
+                        || report.stopped.as_deref() == Some(Reason::Keychain.name()))
+            });
             seen = report.or(seen.take());
             good
         });

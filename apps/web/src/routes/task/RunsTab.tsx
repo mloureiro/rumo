@@ -176,7 +176,14 @@ function ToolCall(props: {
         <TerminalWindow size={ICON} weight="bold" aria-hidden="true" />
         <Caret size="var(--rumo-icon-sm)" weight="bold" aria-hidden="true" />
         <span className="rumo-task-tag">{tool.name}</span>
-        <code>{summary}</code>
+        <code>
+          {(summary.match(/[^/]*\/|[^/]+/gu) ?? []).map((part, index) => (
+            <Fragment key={index}>
+              {index === 0 ? null : <wbr />}
+              {part}
+            </Fragment>
+          ))}
+        </code>
         {tool.result?.failed === true ? (
           <span className="rumo-transcript-failed">(failed)</span>
         ) : null}
@@ -247,18 +254,14 @@ function Items(props: {
           />
         );
         if (!item.subagent) return call;
-        const label = item.description ?? item.name;
+        const label = item.agent === null ? 'Subagent' : `Subagent: ${item.agent}`;
         return (
           <Fragment key={item.seq}>
             {call}
-            <div
-              role="group"
-              aria-label={`Subagent: ${label}`}
-              className="rumo-transcript-subagent"
-            >
+            <div role="group" aria-label={label} className="rumo-transcript-subagent">
               <span className="rumo-transcript-event rumo-transcript-quiet">
                 <Robot size={ICON} weight="bold" aria-hidden="true" />
-                Subagent: {label}
+                {label}
               </span>
               <Items items={item.children} data={data} taskId={taskId} runId={runId} live={live} />
             </div>

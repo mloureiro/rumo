@@ -37,6 +37,10 @@ pub fn fast() -> Durations {
         stop_grace: ms(300),
         tick: ms(5),
         log_check: ms(10_000),
+        worker_deadline: ms(1500),
+        worker_settled: ms(300),
+        worker_retry: ms(500),
+        worker_ask_again: ms(1500),
     }
 }
 
@@ -101,6 +105,8 @@ impl Rig {
             store: store.clone() as Arc<dyn CredentialStore>,
             store_file: Some(dir.path().join("credentials.json")),
             move_credentials: Arc::new(|| {}),
+            unasked: Arc::new(|| Ok(())),
+            can_look: Arc::new(|| true),
             quitting: Arc::default(),
             cli_source: cli,
             executable: app,

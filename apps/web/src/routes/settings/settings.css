@@ -5,7 +5,7 @@
 
 .rumo-settings-nav[data-variant='side'] {
   position: sticky;
-  top: var(--rumo-space-4);
+  top: calc(var(--rumo-header-height, var(--rumo-header-h)) + var(--rumo-space-4));
   display: flex;
   flex-direction: column;
   gap: var(--rumo-space-3);

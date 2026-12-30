@@ -390,6 +390,11 @@ describe('polish', () => {
     const { user } = openTask();
     const apply = await screen.findByRole('button', { name: 'Apply polished prompt' });
     expect(apply).toHaveAttribute('data-variant', 'default');
+    const note = screen.getByRole('article', { name: 'Agent note' });
+    expect(within(note).getByText('Version')).toBeInTheDocument();
+    expect(
+      within(note).getByText('A clearer title and prompt for the parent task.'),
+    ).toBeInTheDocument();
     await user.click(apply);
     const dialog = await screen.findByRole('dialog', { name: 'Apply the polished prompt?' });
     expect(within(dialog).getByText('Sharper title')).toBeInTheDocument();

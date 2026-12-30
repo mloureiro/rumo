@@ -4,10 +4,10 @@ use std::sync::Arc;
 use serde_json::{Value, json};
 
 use crate::check_worker::{self, LOG_FILE};
-use crate::credential_flow::read_pair;
 use crate::enrol::Enrolment;
+use crate::keychain_helper::WAITING;
 use crate::opener::Opener;
-use crate::worker::{NOT_CONNECTED, Worker, pause_grace_seconds};
+use crate::worker::{NOT_CONNECTED, PairKnown, Worker, pause_grace_seconds};
 use crate::worker_folders::{IN_USE_REFUSAL, RemoveError, WorkerFolders};
 use crate::worker_paths::path_value;
 
@@ -19,15 +19,6 @@ fn result(action: &str, outcome: Result<String, String>) -> Value {
         Err(message) => {
             json!({ "type": "action", "action": action, "ok": false, "message": message })
         }
-    }
-}
-
-fn connected(worker: &Worker) -> Result<(), String> {
-    let setup = worker.setup();
-    match read_pair(setup.store.as_ref(), &setup.service, false) {
-        Ok(Some(_)) => Ok(()),
-        Ok(None) => Err(NOT_CONNECTED.to_string()),
-        Err(error) => Err(error.to_string()),
     }
 }
 
@@ -48,6 +39,10 @@ fn with_enrolment<T>(worker: &Worker, act: impl FnOnce(&Enrolment) -> T) -> T {
 }
 
 pub fn connect_worker(worker: &Worker, token: &str, data_key: &str) -> Value {
+    // That read would discard the pending pair this is about to write.
+    if worker.first_read_open() {
+        return result("connect-worker", Err(WAITING.to_string()));
+    }
     match with_enrolment(worker, |enrolment| enrolment.connect(token, data_key)) {
         Ok(machine) => json!({
             "type": "action",
@@ -69,10 +64,13 @@ pub fn disconnect_worker(worker: &Worker) -> Value {
 }
 
 pub fn restart_worker(worker: &Worker) -> Value {
-    let outcome = connected(worker).map(|()| {
-        worker.restart();
-        "restarted".to_string()
-    });
+    let outcome = match worker.pair() {
+        PairKnown::Absent => Err(NOT_CONNECTED.to_string()),
+        _ => {
+            worker.restart();
+            Ok("restarted".to_string())
+        }
+    };
     result("restart-worker", outcome)
 }
 
@@ -81,7 +79,12 @@ pub fn check_worker(worker: &Worker, opener: &dyn Opener) -> Value {
 }
 
 fn run_check(worker: &Worker, opener: &dyn Opener) -> Result<String, String> {
-    connected(worker)?;
+    match worker.pair() {
+        PairKnown::Present => {}
+        PairKnown::Unknown => return Err(WAITING.to_string()),
+        PairKnown::Absent => return Err(NOT_CONNECTED.to_string()),
+        PairKnown::Unreadable(error) => return Err(error),
+    }
     let setup = worker.setup();
     let recipe = worker.cli().recipe()?;
     let doctor = worker.cli().doctor(&recipe)?;
