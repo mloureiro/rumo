@@ -19,7 +19,7 @@ namespace.
 The board and the List keep themselves up to date without a page reload, and say when they last read the server: in the
 header, or above the page on a phone. When that read failed, or none has worked for half a minute, a notice says so and
 gives the time of the cards on screen. A server that is slow or busy with many changes no longer holds the board back. A
-machine that stops, or is back, shows within 15 s, also while a task is running.
+machine whose worker reports a stop, or is back, shows within 15 s, also while a task is running.
 
 A task in Needs me is answered from its row in the List: the panel under the row shows what the agent asked or last
 said, with the reply box and the task's actions.
