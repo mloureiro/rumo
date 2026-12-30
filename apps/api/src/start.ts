@@ -11,6 +11,7 @@ import {
   type OpenDatabase,
 } from './modules/database/index.js';
 import { ConfigError, loadConfig, type Env } from './modules/index.js';
+import { createWorkerReport } from './modules/machine/index.js';
 import { openEvents } from './modules/events/index.js';
 import { createServer } from './server.js';
 import { createOpenStreams } from './streams.js';
@@ -36,7 +37,7 @@ export const startServer = async (env: Env, options: StartOptions = {}): Promise
   const open = options.openDatabase ?? openDatabase;
   const clock = clockFromEnv(env);
   const database = holdableDatabase(await open(config.database), open, config.database);
-  const services: ServerServices = {
+  const services = {
     database,
     credentials: createCredentialStore(
       {
@@ -51,7 +52,8 @@ export const startServer = async (env: Env, options: StartOptions = {}): Promise
     ),
     streams: createOpenStreams(),
     events: await openEvents(config),
-  };
+    workerReport: createWorkerReport(clock),
+  } satisfies ServerServices;
   const app = await createServer(config, services, { clock });
   const host = effectiveHost(config.listen, config.signIn.mode === 'login');
   try {
@@ -70,6 +72,8 @@ export const startServer = async (env: Env, options: StartOptions = {}): Promise
         database,
         streams: services.streams,
         load: app.load,
+        events: services.events,
+        workerReport: services.workerReport,
       });
     } catch (error) {
       await app.close();
