@@ -53,7 +53,7 @@ mod on_a_mac {
     use std::sync::atomic::AtomicBool;
 
     use rumo_server_core::updates::releases::Fetched;
-    use rumo_server_core::updates::staging::{Staged, app_name, clean, stage};
+    use rumo_server_core::updates::staging::{Staged, app_name, clean, stage, stage_web};
     use tempfile::TempDir;
 
     const ID: &str = "dev.mloureiro.rumo-server";
@@ -270,6 +270,25 @@ mod on_a_mac {
 
         bed.refused(&download, "is not a plain path inside the folder");
         assert!(!bed.dir.path().join("escaped").exists());
+    }
+
+    #[test]
+    fn server_app_214_a_link_is_refused_whatever_system_the_archive_says_it_was_made_on() {
+        for system in [3, 0, 10, 19] {
+            let bed = Bed::new();
+            let download = bed.download();
+            let mut zip = stored_zip(&["index.html", "assets"]);
+            let last = zip.windows(4).rposition(|at| at == b"PK\x01\x02").unwrap();
+            zip[last + 5] = system;
+            zip[last + 38..last + 42].copy_from_slice(&(0o120_777_u32 << 16).to_le_bytes());
+            fs::write(&download.archive, zip).unwrap();
+            let into = bed.staging();
+
+            let error = stage_web(&download, &into, &AtomicBool::new(false)).unwrap_err();
+
+            assert!(error.contains("is a link"), "{system}: {error}");
+            assert!(!into.exists());
+        }
     }
 
     #[test]

@@ -9,7 +9,6 @@ const END_LENGTH: usize = 22;
 const ENTRY_LENGTH: usize = 46;
 const MAX_COMMENT: usize = 0xFFFF;
 const MAX_DIRECTORY: u32 = 16 * 1024 * 1024;
-const UNIX: u8 = 3;
 const TYPE_MASK: u32 = 0o170_000;
 const DIRECTORY: u32 = 0o040_000;
 const REGULAR: u32 = 0o100_000;
@@ -62,11 +61,8 @@ pub fn entries(archive: &Path) -> Result<Vec<Entry>, String> {
         }
         let name_length = number(header, 28, 2) as usize;
         let rest = number(header, 30, 2) as usize + number(header, 32, 2) as usize;
-        let mode = if header[5] == UNIX {
-            number(header, 38, 4) >> 16
-        } else {
-            0
-        };
+        // `ditto` follows the mode whatever system the entry names, so that byte is not looked at.
+        let mode = number(header, 38, 4) >> 16;
         let name = directory
             .get(at + ENTRY_LENGTH..at + ENTRY_LENGTH + name_length)
             .ok_or_else(broken)?;
