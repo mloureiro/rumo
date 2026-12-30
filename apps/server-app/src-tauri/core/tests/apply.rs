@@ -27,7 +27,9 @@ use rumo_server_core::updates::apply::{
 };
 use rumo_server_core::updates::bundle;
 use rumo_server_core::updates::guard::Guard;
-use rumo_server_core::updates::journal::{By, Job, Journal, Kind, Step, Swap, Verdict, When};
+use rumo_server_core::updates::journal::{
+    By, Job, Journal, Kind, Step, Swap, Verdict, WENT_BACK, When,
+};
 use rumo_server_core::updates::launch::{Launcher, SystemLauncher};
 use rumo_server_core::updates::preferences::Preferences;
 use rumo_server_core::updates::started::Report;
@@ -350,6 +352,10 @@ impl Bed {
         (result.outcome, result.reason.unwrap_or_default())
     }
 
+    fn paused(&self) -> Option<(String, String)> {
+        self.journal().left.map(|left| (left.version, left.code))
+    }
+
     fn nothing_changed(&self) {
         assert_eq!(self.version(&self.app()).as_deref(), Some(OLD));
         assert_eq!(self.version(&self.staged()).as_deref(), Some(NEW));
@@ -357,6 +363,7 @@ impl Bed {
         assert!(self.journal().job.is_none());
         assert_eq!(self.outcome().0, Verdict::Failed);
         assert!(self.held().is_empty());
+        assert_eq!(self.paused(), None);
     }
 }
 
@@ -445,6 +452,7 @@ fn server_app_136_a_version_that_never_reports_is_swapped_back_and_held() {
         assert_eq!(said, format!("version {NEW} {reason}"));
         assert!(bed.journal().job.is_none());
         assert_eq!(bed.held(), [NEW]);
+        assert_eq!(bed.paused(), Some(went_back()), "{behaviour}");
         assert_eq!(bed.data_text(), DATA, "{behaviour}");
         let record = fs::read_to_string(bed.root().join("data-schema-version")).unwrap();
         assert_eq!(record, "s1\n");
@@ -479,6 +487,25 @@ fn server_app_136_the_data_stays_as_it_is_when_its_format_did_not_change() {
 
     bed.wait_for_server(OLD);
     assert_eq!(bed.data_text(), "written by the new version\n");
+}
+
+fn went_back() -> (String, String) {
+    (NEW.to_string(), WENT_BACK.to_string())
+}
+
+#[test]
+fn server_app_244_a_version_that_could_not_be_taken_back_pauses_too() {
+    let bed = Bed::new();
+    bed.installed_and_staged("s1", "good");
+    bed.bundle(&bed.app(), NEW, "s1", "good");
+    let mut swap = bed.swap(bed.path("nowhere/Rumo Server.app"), true);
+    swap.going_back = Some(format!("version {NEW} did not start"));
+    bed.queue(OLD, NEW, swap);
+
+    bed.run_updater();
+
+    assert_eq!(bed.outcome().0, Verdict::Failed);
+    assert_eq!(bed.paused(), Some(went_back()));
 }
 
 #[test]
@@ -723,6 +750,7 @@ fn server_app_142_going_back_by_hand_keeps_the_data_and_is_refused_with_another_
     bed.wait_for_server(OLD);
     assert_eq!(bed.data_text(), "written by the new version\n");
     assert_eq!(bed.held(), [NEW]);
+    assert_eq!(bed.paused(), None);
     assert!(bed.whole(&bed.paths().update_previous().join(NEW)));
     assert!(!bed.paths().update_previous().join(OLD).exists());
 }

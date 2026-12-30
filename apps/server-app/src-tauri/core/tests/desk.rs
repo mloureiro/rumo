@@ -19,7 +19,8 @@ use rumo_server_core::updates::desk::{Desk, Folders, Place, Request, Surrounding
 use rumo_server_core::updates::document::Fields;
 use rumo_server_core::updates::idle::Hold;
 use rumo_server_core::updates::journal::{
-    By, Job, JobResult, Journal, Kind, Restart, Step, Swap, TaskState, Verdict, When,
+    By, Job, JobResult, Journal, Kind, Left, Restart, Step, Swap, TaskState, Verdict, WENT_BACK,
+    When,
 };
 use rumo_server_core::updates::releases::{NewerWeb, Trust};
 use rumo_server_core::updates::staging::{Manifest, Staged};
@@ -584,8 +585,8 @@ fn server_app_155_each_check_before_the_stop_fails_the_job_with_its_reason_and_s
     type Break = fn(&Bed, &mut Place);
     let cases: [(&str, Break); 3] = [
         ("not enough free disk", |bed, _| {
-            // Twice the app and the data once, less one byte.
-            *bed.fake.free.lock().unwrap() = 2499;
+            // The app once and the data once, less one byte.
+            *bed.fake.free.lock().unwrap() = 1499;
         }),
         ("cannot be written", |bed, place| {
             place.app = Some(bed.dir.path().join("nowhere/Rumo Server.app"));
@@ -1861,7 +1862,7 @@ fn server_app_224_a_block_that_appears_while_queued_takes_the_job_away_without_a
 }
 
 #[test]
-fn server_app_225_a_version_that_went_back_or_failed_after_the_stop_is_not_tried_again() {
+fn server_app_225_a_version_gone_back_from_or_failed_after_the_stop_is_not_tried_again() {
     let held = Bed::new();
     auto_on(&held);
     fs::write(
@@ -2056,4 +2057,213 @@ fn server_app_232_a_browser_client_is_put_in_before_the_first_update_by_hand() {
 
     assert_eq!(desk.state()["blocked"]["code"], "first-by-hand");
     nothing_happens(&bed, &desk);
+}
+
+const PAUSE: &str = "version 0.0.6 did not work, so no newer version is installed by itself. Update once by hand, or turn this off and on again";
+
+fn pause_reason() -> Value {
+    json!({ "code": "went-back", "message": PAUSE, "stops": "auto" })
+}
+
+fn paused_after_new_went_back(bed: &Bed) {
+    auto_on(bed);
+    fs::write(
+        bed.fake.paths.update_preferences(),
+        json!({ "auto": true, "held": [NEW] }).to_string(),
+    )
+    .unwrap();
+    let mut journal = bed.journal();
+    journal.left = Some(Left {
+        version: NEW.to_string(),
+        code: WENT_BACK.to_string(),
+        extra: Fields::new(),
+    });
+    bed.write(&journal);
+}
+
+fn desk_offered(bed: &Bed, version: &str) -> Desk {
+    offers(bed, version);
+    let desk = bed.desk_at(OLD);
+    recheck(bed, &desk);
+    desk
+}
+
+#[test]
+fn server_app_241_after_a_version_went_back_no_newer_one_is_queued_by_itself_also_after_a_restart()
+{
+    let bed = Bed::new();
+    paused_after_new_went_back(&bed);
+
+    for start in ["first", "restarted"] {
+        let desk = desk_offered(&bed, NEXT);
+
+        assert_eq!(desk.state()["blocked"], pause_reason(), "{start}");
+        assert!(describe(&desk.state()).contains(&format!("blocked: {PAUSE}")));
+        nothing_happens(&bed, &desk);
+        assert_eq!(bed.fake.stages.load(Ordering::SeqCst), 0, "{start}");
+    }
+}
+
+#[test]
+fn server_app_242_the_pause_ends_with_an_update_of_the_owner_that_goes_through() {
+    let bed = Bed::new();
+    paused_after_new_went_back(&bed);
+    let desk = desk_offered(&bed, NEXT);
+    desk.ask(Request::Start(When::Now)).unwrap();
+    until_called(&bed, "quit");
+
+    desk.stop();
+    drop(desk);
+    let mut journal = bed.journal();
+    journal.job.as_mut().unwrap().step = Step::Returning;
+    bed.write(&journal);
+    bed.fake.start_run("t1");
+    let desk = bed.desk_at(NEXT);
+    wait_for(&desk, "the result", |state| state["job"].is_null());
+
+    assert_eq!(desk.state()["blocked"], Value::Null);
+    offers(&bed, "0.0.8");
+    recheck(&bed, &desk);
+    queued_by_itself(&desk, "0.0.8");
+}
+
+#[test]
+fn server_app_242_the_pause_ends_with_the_switch_off_and_on_and_the_held_version_stays_out() {
+    let bed = Bed::new();
+    paused_after_new_went_back(&bed);
+    bed.fake.start_run("t1");
+    let desk = desk_offered(&bed, NEW);
+
+    desk.ask(Request::Auto(false)).unwrap();
+    desk.ask(Request::Auto(true)).unwrap();
+
+    wait_for(&desk, "no block", |state| state["blocked"].is_null());
+    nothing_happens(&bed, &desk);
+    offers(&bed, NEXT);
+    recheck(&bed, &desk);
+    queued_by_itself(&desk, NEXT);
+}
+
+#[test]
+fn server_app_243_the_pause_stays_through_an_update_of_the_owner_he_cancels_and_a_browser_client() {
+    let bed = web_bed(false);
+    paused_after_new_went_back(&bed);
+    bed.fake.start_run("t1");
+    let desk = desk_offered(&bed, NEXT);
+    wait_for(&desk, "the browser client", |state| {
+        state["installedWeb"] == NEW && state["job"].is_null()
+    });
+    assert_eq!(desk.state()["blocked"], pause_reason());
+
+    desk.ask(Request::Start(When::Idle)).unwrap();
+    let state = wait_for(&desk, "the download", |state| step(state) == "waiting");
+    assert_eq!(state["blocked"], pause_reason());
+    let state = desk.ask(Request::Cancel).unwrap();
+
+    assert_eq!(state["blocked"], pause_reason());
+    assert_eq!(recheck(&bed, &desk)["blocked"], pause_reason());
+    nothing_happens(&bed, &desk);
+}
+
+fn free(bed: &Bed, bytes: u64) {
+    *bed.fake.free.lock().unwrap() = bytes;
+}
+
+fn downloading_by_itself(bed: &Bed) -> Desk {
+    auto_on(bed);
+    bed.fake.staging_blocked.store(true, Ordering::SeqCst);
+    let desk = bed.desk();
+    wait_for(&desk, "the download", |state| step(state) == "downloading");
+    desk
+}
+
+#[test]
+fn server_app_245_room_for_two_copies_of_the_app_is_asked_before_the_download_and_one_after() {
+    let short = Bed::new();
+    auto_on(&short);
+    free(&short, 2499);
+    let desk = short.desk();
+    nothing_happens(&short, &desk);
+    assert_eq!(short.fake.stages.load(Ordering::SeqCst), 0);
+
+    let bed = Bed::new();
+    free(&bed, 2500);
+    let desk = downloading_by_itself(&bed);
+
+    free(&bed, 1500);
+    bed.fake.staging_blocked.store(false, Ordering::SeqCst);
+
+    until_called(&bed, "quit");
+    drop(desk);
+}
+
+#[test]
+fn server_app_246_an_update_that_waits_is_dropped_only_when_the_disk_lost_the_room_it_still_needs()
+{
+    let bed = Bed::new();
+    auto_on(&bed);
+    bed.fake.start_run("t1");
+    let desk = bed.desk();
+    queued_by_itself(&desk, NEW);
+    let staged = bed.app.parent().unwrap().join(".rumo-server-update/kept");
+    fs::create_dir_all(&staged).unwrap();
+
+    free(&bed, 1500);
+    let state = recheck(&bed, &desk);
+    assert_eq!(step(&state), "waiting");
+    assert_eq!(state["blocked"], Value::Null);
+    assert!(staged.exists());
+
+    free(&bed, 1499);
+    let state = recheck(&bed, &desk);
+    assert_eq!(state["job"], Value::Null);
+    assert_eq!(state["blocked"]["code"], "disk");
+
+    recheck(&bed, &desk);
+    nothing_happens(&bed, &desk);
+    assert_eq!(bed.fake.stages.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn server_app_247_a_check_during_a_download_does_not_drop_the_update_for_space() {
+    let bed = Bed::new();
+    let desk = downloading_by_itself(&bed);
+
+    free(&bed, 10);
+    let state = recheck(&bed, &desk);
+
+    assert_eq!(step(&state), "downloading");
+    assert_eq!(state["blocked"], Value::Null);
+    free(&bed, 1500);
+    bed.fake.staging_blocked.store(false, Ordering::SeqCst);
+    until_called(&bed, "quit");
+}
+
+#[test]
+fn server_app_247_a_check_that_began_before_the_download_does_not_judge_it() {
+    let bed = web_bed(false);
+    offers(&bed, NEW);
+    auto_on(&bed);
+    bed.fake.start_run("t1");
+    bed.fake.staging_blocked.store(true, Ordering::SeqCst);
+    let desk = bed.desk_at(OLD);
+    desk.ask(Request::Check).unwrap();
+    wait_for(&desk, "the browser client on its way", |state| {
+        state["job"]["kind"] == "web" && state["checking"] == false
+    });
+    let held = bed.fake.newest.lock().unwrap();
+    assert_eq!(desk.ask(Request::Check).unwrap()["checking"], true);
+    bed.fake.staging_blocked.store(false, Ordering::SeqCst);
+    wait_for(&desk, "the server update", |state| {
+        state["job"]["kind"] == "server"
+    });
+
+    free(&bed, 10);
+    drop(held);
+
+    let state = wait_for(&desk, "the end of the check", |state| {
+        state["checking"] == false
+    });
+    assert_eq!(state["job"]["to"], NEW, "{state}");
+    assert_eq!(state["blocked"], Value::Null);
 }

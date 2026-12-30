@@ -18,7 +18,9 @@ use crate::timestamp;
 use crate::updates::bundle;
 use crate::updates::document::{Fields, sync_folder};
 use crate::updates::idle::{self, Hold};
-use crate::updates::journal::{Job, JobResult, Journal, Kind, Step, Swap, Verdict};
+use crate::updates::journal::{
+    Job, JobResult, Journal, Kind, Left, Step, Swap, Verdict, WENT_BACK,
+};
 use crate::updates::launch::Launcher;
 use crate::updates::preferences::Preferences;
 use crate::updates::releases::version_numbers;
@@ -319,6 +321,17 @@ pub(crate) fn record_end(
     let mut journal = Journal::load(&file, log);
     journal.job = None;
     journal.result = Some(result);
+    let did_not_work = job
+        .swap
+        .as_ref()
+        .is_some_and(|swap| swap.going_back.is_some() && !swap.back);
+    if did_not_work {
+        journal.left = Some(Left {
+            version: job.to.clone(),
+            code: WENT_BACK.to_string(),
+            extra: Fields::new(),
+        });
+    }
     if let Err(error) = journal.save(&file) {
         log.error(&format!("the journal cannot be written: {error}"));
     }
