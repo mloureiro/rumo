@@ -241,6 +241,17 @@ describe('hand-off in the same origin', () => {
     expect(link.searchParams.get('code')).toBe('ABCD-2345');
   });
 
+  it('[web-016] while the code waits the other methods and Create account are gone and the link has the focus', async () => {
+    const { user } = open(board());
+    expect(await screen.findByRole('button', { name: 'Create account' })).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', HANDOFF));
+    await screen.findByText('ABCD-2345');
+
+    const region = within(screen.getByRole('region', { name: 'Sign in' }));
+    expect(region.queryAllByRole('button')).toEqual([]);
+    expect(screen.getByRole('link', { name: 'Open the approval page' })).toHaveFocus();
+  });
+
   it('[web-016] the client polls every 2 s and on focus, then signs in without reload', async () => {
     const fake = board();
     const spy = vi.spyOn(window, 'setInterval');
@@ -259,7 +270,7 @@ describe('hand-off in the same origin', () => {
     expect(body.flow).toBe('flow-1');
     expect(body.verifier).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(body).not.toHaveProperty('tokenKind');
-    expect(screen.getByRole('button', HANDOFF)).toBeInTheDocument();
+    expect(screen.getByText('ABCD-2345')).toBeInTheDocument();
 
     fake.approve();
     await tickPolls(spy);
@@ -277,6 +288,7 @@ describe('hand-off in the same origin', () => {
     await tickPolls(spy);
     expect(await screen.findByRole('alert')).toHaveTextContent(/expired or was refused/);
     expect(screen.queryByText('ABCD-2345')).toBeNull();
+    expect(screen.getByRole('button', HANDOFF)).toBeInTheDocument();
   });
 
   it('[web-015] after sign-in the user lands on the page first asked for', async () => {
@@ -301,15 +313,16 @@ describe('hand-off for another server and the wrappers', () => {
   it('[web-103] another server offers only the hand-off, which opens that server approval page', async () => {
     const fake = board();
     const { user, environment } = crossOrigin(fake);
-    await user.click(await screen.findByRole('button', HANDOFF));
-    await screen.findByText('ABCD-2345');
+    const handoff = await screen.findByRole('button', HANDOFF);
     expect(screen.queryByRole('button', { name: 'Acme SSO' })).toBeNull();
     expect(screen.queryByRole('button', { name: /passkey/i })).toBeNull();
+    await user.click(handoff);
+    await screen.findByText('ABCD-2345');
     const opened = new URL(environment.openWindow.mock.calls[0]?.[0] ?? '');
     expect(opened.origin).toBe('https://b.example');
     expect(opened.pathname).toBe('/approve');
     expect(opened.searchParams.get('code')).toBe('ABCD-2345');
-    expect(screen.getByRole('button', HANDOFF)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open the approval page' })).toBeInTheDocument();
   });
 
   it('[web-103] approving there stores an abc_ token in that server namespace and signs in without reload', async () => {

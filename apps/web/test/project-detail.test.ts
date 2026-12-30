@@ -116,15 +116,25 @@ describe('Settings › Projects › project', () => {
     expect((await rowAt('/work/docs')).queryByText(/incompatible|Offline/)).toBeNull();
   });
 
-  it('says a project with no directory waits, and still offers the other folders', async () => {
+  it('[web-579] says a project with no directory waits, and still offers the other folders', async () => {
     world.directories = world.directories.filter((entry) => entry.projectId !== PROJECT_WORK);
     render();
 
-    expect(
-      await screen.findByText('No directory yet. New tasks in Work are blocked until it has one.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'No directory yet. New tasks in Work are blocked until it has one.',
+    );
+    expect(await screen.findByText(/^To add another folder, declare it/)).toBeInTheDocument();
     expect(screen.queryByRole('table')).toBeNull();
     await waitFor(async () => expect(await addButton()).toBeEnabled());
+  });
+
+  it('[web-579] an archived project with no directory says so without the warning', async () => {
+    world.directories = world.directories.filter((entry) => entry.projectId !== PROJECT_WORK);
+    world.projects = [{ id: PROJECT_WORK, name: 'Work', archived: true }];
+    render();
+
+    expect(await screen.findByText('No directory.')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('[web-274] Add directory offers the folders of other projects grouped by machine, with their project and repository, and none already here', async () => {

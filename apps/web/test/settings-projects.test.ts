@@ -319,13 +319,16 @@ describe('Settings › Projects', () => {
 });
 
 describe('Settings › Projects default project', () => {
-  it('[web-083] the default project offers Rename only and shows a Default badge once it has a name', async () => {
+  it('[web-083] the default project offers Rename only and shows a Default badge with and without a name', async () => {
     const { user } = render();
-    const row = await rowOf('Default');
+    const title = await screen.findByRole('link', { name: 'Default' });
+    const row = title.closest('li') as HTMLElement;
     expect(within(row).getByRole('button', { name: 'Rename Default' })).toBeInTheDocument();
     expect(within(row).queryByRole('button', { name: /^Archive / })).not.toBeInTheDocument();
     expect(within(row).queryByRole('button', { name: /^Delete / })).not.toBeInTheDocument();
-    expect(screen.getAllByText('Default')).toHaveLength(1);
+    expect(
+      within(row).getByText('Default', { selector: '.rumo-settings-tag' }),
+    ).toBeInTheDocument();
 
     await user.click(within(row).getByRole('button', { name: 'Rename Default' }));
     expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('');
@@ -885,7 +888,7 @@ describe('the project page actions', () => {
     }
   });
 
-  it('[web-579] the page of the default project carries its Default badge once it has a name', async () => {
+  it('[web-579] the page of the default project carries its Default badge', async () => {
     world.rows = world.rows.map((row) => (row.isDefault ? { ...row, name: 'Home' } : row));
     openPage(PROJECT_HOME_ID);
 
