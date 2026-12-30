@@ -287,17 +287,18 @@ aside.rumo-details[data-collapsed] {
 }
 
 .rumo-details .rumo-details-model[data-effort-unset] ~ .rumo-detail-pill {
-  flex: 0 100 auto;
+  flex: 1 1 0;
   min-width: min-content;
+  max-width: max-content;
 }
 
 .rumo-details .rumo-details-model[data-effort-unset] ~ .rumo-detail-pill .rumo-detail-pill-text {
   overflow-wrap: normal;
 }
 
-.rumo-details .rumo-details-model[data-model-unset][data-effort-unset],
-.rumo-details .rumo-details-model[data-model-unset][data-effort-unset] ~ .rumo-detail-pill {
+.rumo-details .rumo-details-model[data-model-unset][data-effort-unset] {
   flex: 1 1 0;
+  max-width: max-content;
 }
 
 .rumo-details .rumo-details-lock {
