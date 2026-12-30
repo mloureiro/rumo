@@ -512,6 +512,39 @@ describe('rumo feeds', () => {
     expect(stub.tasks.get(second?.id ?? '')?.closed).toBe(true);
   });
 
+  it('[cli-043] a task closed by its feed says which one, once, in a sealed note', async () => {
+    const { stub, cli, work } = await started(items({ key: 'pr-1', prompt: 'review PR 1' }));
+    await cli.run('feeds', 'run', 'prs');
+    const id = [...stub.tasks.keys()][0] ?? '';
+    writeFileSync(path.join(work, 'items.json'), items());
+    await cli.run('feeds', 'run', 'prs');
+    await cli.run('feeds', 'run', 'prs');
+
+    const notes = (stub.notes.get(id) ?? []).filter((note) => note.author === 'system');
+    expect(notes.map((note) => note.kind)).toEqual(['comment']);
+    const binding = bindings.note({
+      field: 'note.body',
+      taskId: id,
+      author: 'system',
+      kind: 'comment',
+    });
+    expect(await stub.open(binding, notes[0]?.body ?? '')).toBe(
+      'Closed by the feed acme:prs › list: the item is gone.',
+    );
+  });
+
+  it('[cli-043] a refused reason leaves the task closed and the run without a failure', async () => {
+    const { stub, cli, work } = await started(items({ key: 'pr-1', prompt: 'review PR 1' }));
+    await cli.run('feeds', 'run', 'prs');
+    writeFileSync(path.join(work, 'items.json'), items());
+    stub.refuse('add-note', 400);
+    cli.reset();
+
+    expect(await cli.run('feeds', 'run', 'prs')).toBe(0);
+    expect(cli.stdout()).toContain('0 listed, 0 created, 0 requeued, 1 closed');
+    expect([...stub.tasks.values()].map((task) => task.closed)).toEqual([true]);
+  });
+
   it('[cli-043] a vanished item whose task already ran stays open', async () => {
     const { stub, cli, work } = await started(items({ key: 'pr-1', prompt: 'review PR 1' }));
     await cli.run('feeds', 'run', 'prs');

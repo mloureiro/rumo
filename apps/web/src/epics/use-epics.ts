@@ -9,7 +9,9 @@ import {
 import { bindings, seal } from '@rumo/sealing';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { CREATE_TIMEOUT_MS } from '../auth/api.js';
 import { useServers } from '../servers/index.js';
+import { withDeadline } from '../transport/deadline.js';
 import { usePage } from '../pages/use-page.js';
 import {
   EPICS_FEATURE,
@@ -69,14 +71,21 @@ export function useEpics(): EpicsData | null {
   };
   const actions: EpicActions = {
     create: async ({ id, name, icon, ...source }) => {
-      await page.call(createClientEpicRoute, {
+      const request = {
         id,
         ...source,
         name: await seal(keys, bindings.epicName(id), name),
         icon: icon === null ? null : await seal(keys, bindings.epicIcon(id), icon),
-      });
-      await list.refetch();
-      await changed();
+      };
+      try {
+        await withDeadline(CREATE_TIMEOUT_MS, undefined, (signal) =>
+          page.call(createClientEpicRoute, request, { signal }),
+        );
+        // New task drops a picked epic that the list does not hold.
+        await list.refetch();
+      } finally {
+        void changed();
+      }
     },
     update: async (id, { name, icon }) => {
       await page.call(updateClientEpicRoute, {

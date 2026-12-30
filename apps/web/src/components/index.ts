@@ -38,8 +38,14 @@ export { NoServersPanel } from './NoServersPanel.js';
 export { ServerStatePanel, panelFor } from './ServerStatePanel.js';
 export { DismissButton } from './DismissButton.js';
 export { FormFailure } from './FormFailure.js';
-export { failureKindOf, failureSentence, WHEN_RUNNING } from './request-failure.js';
-export type { OwnReasons } from './request-failure.js';
+export {
+  createFailureSentence,
+  failureKindOf,
+  failureSentence,
+  OUTCOME_UNKNOWN,
+  WHEN_RUNNING,
+} from './request-failure.js';
+export type { CreatedNoun, FailureKind, OwnReasons } from './request-failure.js';
 export { LoadFailed, loadFailed, RetryButton, useLoadError } from './LoadFailed.js';
 export { useCopy } from './use-copy.js';
 export type { CopyState } from './use-copy.js';
@@ -50,6 +56,7 @@ export { ErrorBoundaryPanel } from './ErrorBoundaryPanel.js';
 export { ToastProvider, Toasts, createToastHub, useToastHub, useToasts } from './toasts.js';
 export type { Toast, ToastHub, ToastLife } from './toasts.js';
 export { useFailure } from './use-failure.js';
+export { useCreateId } from './use-create-id.js';
 export type { Failure } from './use-failure.js';
 export { LinkRulesProvider, Markdown } from './Markdown.js';
 export { linkTargets, parseLinkRules } from './link-rules.js';

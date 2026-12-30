@@ -9,7 +9,8 @@ import {
   useSilentReason,
 } from '../../components/index.js';
 import { Check, GitFork } from '../../components/icons.js';
-import { useDraft } from '../../drafts/index.js';
+import { useDraft, useDraftStore } from '../../drafts/index.js';
+import { useCreateTask, type SentCreate } from '../../new-task/use-create-task.js';
 import type { PolishRewrite } from './action-model.js';
 
 const glyph = (Icon: typeof Check): ReactNode => (
@@ -21,6 +22,13 @@ interface PromptValue {
   readonly text: string;
 }
 
+interface PromptSubmit {
+  readonly busy: boolean;
+  readonly failure: string | null;
+  edit(blank: boolean): void;
+  send(value: PromptValue, clearDraft: () => void): void;
+}
+
 function PromptForm(props: {
   readonly draftKey: string;
   readonly initial: PromptValue;
@@ -29,26 +37,24 @@ function PromptForm(props: {
   readonly submitLabel: string;
   readonly submitIcon: ReactNode;
   readonly textFirst?: boolean;
-  readonly onSubmit: (value: PromptValue) => Promise<string | null>;
-  readonly onDone: () => void;
+  readonly submit: PromptSubmit;
 }): ReactNode {
   const [titleDraft, setTitleDraft] = useDraft(`${props.draftKey}:title`, props.initial.title);
   const [textDraft, setTextDraft] = useDraft(`${props.draftKey}:text`, props.initial.text);
   const [title, setTitle] = useState(titleDraft === '' ? props.initial.title : titleDraft);
   const [text, setText] = useState(textDraft === '' ? props.initial.text : textDraft);
-  const [busy, setBusy] = useState(false);
-  const { failure, report, clear } = useFailure();
+  const { submit } = props;
   const silent = useSilentReason(props.submitLabel);
   const silentId = useId();
   const ready = title.trim() !== '' && text.trim() !== '';
   const changeTitle = (next: string): void => {
     setTitle(next);
-    clear();
+    submit.edit(next === props.initial.title && textDraft === '');
     setTitleDraft(next === props.initial.title ? '' : next);
   };
   const changeText = (next: string): void => {
     setText(next);
-    clear();
+    submit.edit(next === props.initial.text && titleDraft === '');
     setTextDraft(next === props.initial.text ? '' : next);
   };
   const titleField = (
@@ -75,32 +81,24 @@ function PromptForm(props: {
     <form
       onSubmit={(event) => {
         event.preventDefault();
-        if (!ready || busy || silent !== null) return;
-        setBusy(true);
-        clear();
-        void props.onSubmit({ title: title.trim(), text }).then((reason) => {
-          setBusy(false);
-          if (reason !== null) {
-            report(reason);
-            return;
-          }
+        if (!ready || submit.busy || silent !== null) return;
+        submit.send({ title: title.trim(), text }, () => {
           setTitleDraft('');
           setTextDraft('');
-          props.onDone();
         });
       }}
     >
       <Stack>
         {props.textFirst === true ? [textField, titleField] : [titleField, textField]}
         <div className="rumo-failure-foot">
-          <FormFailure reason={failure?.sentence ?? null} />
+          <FormFailure reason={submit.failure} />
           <SilentReason id={silentId} reason={silent} />
           <div className="rumo-failure-actions">
             <Button
               type="submit"
               disabled={!ready || silent !== null}
               aria-describedby={silent === null ? undefined : silentId}
-              aria-disabled={busy || undefined}
+              aria-disabled={submit.busy || undefined}
               leftSection={props.submitIcon}
             >
               {props.submitLabel}
@@ -112,26 +110,95 @@ function PromptForm(props: {
   );
 }
 
+type Fork = (forkId: string, value: PromptValue) => Promise<SentCreate>;
+
+function ForkForm(props: {
+  readonly taskId: string;
+  readonly onFork: Fork;
+  readonly onDone: () => void;
+}): ReactNode {
+  const name = `fork:${props.taskId}`;
+  const parts = [`${name}:title`, `${name}:text`];
+  const drafts = useDraftStore();
+  const fork = useCreateTask({
+    noun: 'fork',
+    draftName: name,
+    draftParts: parts,
+    draftBase: '',
+    clearDraft: () => parts.forEach((part) => drafts?.clear(part)),
+    onDone: props.onDone,
+  });
+  return (
+    <PromptForm
+      draftKey={name}
+      initial={{ title: '', text: '' }}
+      titleLabel="Title"
+      textLabel="Instructions"
+      submitLabel="Fork"
+      submitIcon={glyph(GitFork)}
+      textFirst
+      submit={{
+        busy: fork.submitting,
+        failure: fork.failure,
+        edit: (blank) => {
+          fork.clearFailure();
+          if (blank) fork.emptyDraft();
+          else fork.editDraft();
+        },
+        send: (value) => void fork.submit((forkId) => props.onFork(forkId, value)),
+      }}
+    />
+  );
+}
+
 export function ForkDialog(props: {
   readonly taskId: string;
   readonly opened: boolean;
   readonly onClose: () => void;
-  readonly onFork: (value: PromptValue) => Promise<string | null>;
+  readonly onFork: Fork;
 }): ReactNode {
   return (
     <Modal opened={props.opened} onClose={props.onClose} title="Fork" centered size="lg">
-      <PromptForm
-        draftKey={`fork:${props.taskId}`}
-        initial={{ title: '', text: '' }}
-        titleLabel="Title"
-        textLabel="Instructions"
-        submitLabel="Fork"
-        submitIcon={glyph(GitFork)}
-        textFirst
-        onSubmit={props.onFork}
-        onDone={props.onClose}
-      />
+      <ForkForm taskId={props.taskId} onFork={props.onFork} onDone={props.onClose} />
     </Modal>
+  );
+}
+
+function EditPromptForm(props: {
+  readonly taskId: string;
+  readonly initial: PromptValue;
+  readonly onSave: (value: PromptValue) => Promise<string | null>;
+  readonly onDone: () => void;
+}): ReactNode {
+  const [busy, setBusy] = useState(false);
+  const { failure, report, clear } = useFailure();
+  return (
+    <PromptForm
+      draftKey={`edit:${props.taskId}`}
+      initial={props.initial}
+      titleLabel="Title"
+      textLabel="Prompt"
+      submitLabel="Save"
+      submitIcon={glyph(Check)}
+      submit={{
+        busy,
+        failure: failure?.sentence ?? null,
+        edit: clear,
+        send: (value, clearDraft) => {
+          setBusy(true);
+          clear();
+          void props.onSave(value).then((reason) => {
+            setBusy(false);
+            if (reason !== null) {
+              report(reason);
+              return;
+            }
+            clearDraft();
+            props.onDone();
+          });
+        },
+      }}
+    />
   );
 }
 
@@ -144,14 +211,10 @@ export function EditPromptDialog(props: {
 }): ReactNode {
   return (
     <Modal opened={props.opened} onClose={props.onClose} title="Edit prompt" centered size="lg">
-      <PromptForm
-        draftKey={`edit:${props.taskId}`}
+      <EditPromptForm
+        taskId={props.taskId}
         initial={props.initial}
-        titleLabel="Title"
-        textLabel="Prompt"
-        submitLabel="Save"
-        submitIcon={glyph(Check)}
-        onSubmit={props.onSave}
+        onSave={props.onSave}
         onDone={props.onClose}
       />
     </Modal>

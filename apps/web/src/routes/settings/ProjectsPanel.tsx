@@ -7,7 +7,6 @@ import { useKeys } from '../../keys/index.js';
 import { usePage } from '../../pages/index.js';
 import {
   NewProjectDialog,
-  newProjectId,
   useProjects,
   type ProjectEntry,
   type ProjectsData,
@@ -229,7 +228,7 @@ function ServerProjects(props: {
           <NewProjectDialog
             opened={creating}
             onClose={() => setCreating(false)}
-            create={(name, icon) => data.actions.create({ id: newProjectId(), name, icon })}
+            create={(id, name, icon) => data.actions.create({ id, name, icon })}
           />
         </>
       )}
