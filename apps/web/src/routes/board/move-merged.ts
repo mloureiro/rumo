@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import { failureSentence, WHEN_RUNNING } from '../../components/index.js';
+import { isNotAnswering, useServers } from '../../servers/index.js';
 import type { BoardCard } from '../../tasks/card-model.js';
 import { isMergedOnly } from './badges.js';
 import { useBoardActions, type BoardSource, type MoveFailure } from './board-data.js';
@@ -11,6 +12,7 @@ export const moveSentence = (title: string, { cause }: MoveFailure, toDone: bool
 export interface MoveMerged {
   readonly count: number;
   readonly moving: number | undefined;
+  readonly silentServer: string | null;
   run(): Promise<void>;
 }
 
@@ -21,7 +23,17 @@ export function useMoveMerged(
   clear: () => void,
 ): MoveMerged {
   const actions = useBoardActions();
-  const merged = needsMe.filter(isMergedOnly);
+  const { active, connectionOf } = useServers();
+  const serverOf = (card: BoardCard): string | null => card.serverId ?? active?.id ?? null;
+  const answers = (card: BoardCard): boolean => {
+    const id = serverOf(card);
+    return id === null || !isNotAnswering(connectionOf(id));
+  };
+  const first = needsMe.find(isMergedOnly);
+  const all = needsMe.filter(isMergedOnly);
+  const reachable = all.filter(answers);
+  const merged = reachable.length === 0 ? all : reachable;
+  const silentServer = reachable.length === 0 && first !== undefined ? serverOf(first) : null;
   const [moving, setMoving] = useState<number | undefined>(undefined);
   const run = async (): Promise<void> => {
     setMoving(merged.length);
@@ -41,5 +53,5 @@ export function useMoveMerged(
       setTimeout(() => setMoving(undefined), 0);
     }
   };
-  return { count: merged.length, moving, run };
+  return { count: merged.length, moving, silentServer, run };
 }

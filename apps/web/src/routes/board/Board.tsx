@@ -54,7 +54,7 @@ import {
 import { SetupGuide } from '../setup/index.js';
 import { useNow } from '../../time/clock.js';
 import { readTimeText } from '../../time/format.js';
-import { useServers } from '../../servers/index.js';
+import { isNotAnswering, useServers } from '../../servers/index.js';
 import { readState } from '../../tasks/board-read.js';
 import { newestFirst } from '../../tasks/closed-cards.js';
 import { canDropOn } from './columns.js';
@@ -83,11 +83,12 @@ import { useSliceOpen } from './slice-open.js';
 export function TaskWarnings(props: { readonly sources: readonly SourceData[] }): ReactNode {
   const { sources } = props;
   const never = sources.filter((source) => source.neverLoaded);
-  const { viewed } = useServers();
+  const { viewed, connectionOf } = useServers();
   const { shownAt } = useBoardRead();
   const now = useNow(5_000);
   const inTrouble = sources.filter(
     (source) =>
+      !isNotAnswering(connectionOf(source.serverId)) &&
       readState({ readAt: source.readAt, failed: source.refreshFailed, shownAt, now }) === 'old',
   );
   return (
@@ -368,6 +369,7 @@ export function Board(props: {
         ? {
             mergedCount: merged.count,
             onMoveMerged: () => void merged.run(),
+            mergedServer: merged.silentServer,
             ...(merged.moving === undefined ? {} : { movingMerged: merged.moving }),
           }
         : {})}
