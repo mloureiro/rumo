@@ -642,7 +642,7 @@ describe('the machine page on a phone', () => {
       expect(sheet.getByRole('button', { name })).toBeInTheDocument();
     }
     expect(sheet.getByRole('button', { name: 'Done' })).toBeInTheDocument();
-    expect(sheet.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
+    expect(sheet.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
   });
 });
 
@@ -1050,6 +1050,45 @@ describe('usage kept from a previous answer', () => {
     await user.click(dialog.getByRole('button', { name: 'Reissue token' }));
 
     await waitFor(() => expect(share()).not.toBeInTheDocument());
+  });
+
+  it('[web-118] Reissue token says what it clears, that the grant goes off, and which tasks run on the machine', async () => {
+    world.grants.add('mac-mini');
+    for (const [id, title, status] of [
+      ['r1', 'Rebuild the index', 'running'],
+      ['r2', 'Benchmark the export', 'running'],
+      ['r3', 'Not started yet', 'todo'],
+    ] as const) {
+      await world.seed({ id, title, status, overrides: { machine: 'mac-mini' } });
+    }
+    const { user } = render('/settings/machines/mac-mini');
+    await user.click(await screen.findByRole('button', { name: 'Reissue token' }));
+    const dialog = within(
+      await screen.findByRole('dialog', { name: 'Reissue token for mac-mini?' }),
+    );
+
+    expect(dialog.getByText('May act as me turns off.')).toBeInTheDocument();
+    expect(
+      dialog.getByText(
+        'What mac-mini published (skills, lanes, usage and feeds) is cleared until it publishes again.',
+      ),
+    ).toBeInTheDocument();
+    const running = within(await dialog.findByRole('status'));
+    expect(running.getByText('mac-mini runs 2 tasks now.')).toBeInTheDocument();
+    expect(running.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'Rebuild the index',
+      'Benchmark the export',
+    ]);
+  });
+
+  it('[web-118] Reissue token leaves the grant out while it is off and lists no task when none runs', async () => {
+    const { user } = render('/settings/machines/mac-mini');
+    await user.click(await screen.findByRole('button', { name: 'Reissue token' }));
+    const dialog = within(await screen.findByRole('dialog'));
+
+    expect(dialog.getByText(/is cleared until it publishes again/)).toBeInTheDocument();
+    expect(dialog.queryByText('May act as me turns off.')).not.toBeInTheDocument();
+    expect(dialog.queryByRole('status')).not.toBeInTheDocument();
   });
 
   it('[web-578] does not cross to another server with a machine of the same name', async () => {

@@ -242,7 +242,7 @@ test.describe('the epic line', () => {
       .click();
     const dialog = page.getByRole('dialog', { name: 'Delete epic' });
     await dialog.getByRole('button', { name: 'Delete epic' }).click();
-    const icon = dialog.locator('.rumo-confirm-error > svg');
+    const icon = dialog.locator('.rumo-notice > svg');
     await expect(icon).toBeVisible();
     await page.evaluate(
       () =>
@@ -255,7 +255,7 @@ test.describe('the epic line', () => {
     if (box === null) throw new Error('the failure icon has no box');
     expect(Math.abs(box.width - box.height)).toBeLessThanOrEqual(0.5);
 
-    const lines = await dialog.locator('.rumo-confirm-error').evaluate((node) => {
+    const lines = await dialog.locator('.rumo-notice-text').evaluate((node) => {
       const sentence = [...node.childNodes].find((child) => child.nodeType === Node.TEXT_NODE);
       if (sentence === undefined) throw new Error('the failure box has no sentence');
       const range = document.createRange();
@@ -297,7 +297,7 @@ async function createFromNewTask(page: Page): Promise<void> {
   await newTask.getByRole('textbox', { name: 'Prompt' }).fill('Ship the rollout');
   await newTask.getByRole('button', { name: 'More options' }).click();
   const field = newTask.getByRole('combobox', { name: 'Epic: No epic' });
-  const newEpic = page.getByRole('dialog', { name: 'New epic' });
+  const newEpic = page.getByRole('dialog', { name: /^New epic in / });
   const openNewEpic = async (): Promise<void> => {
     await field.click();
     await page.getByRole('option', { name: 'New epic…' }).click();
@@ -348,7 +348,7 @@ test.describe('New epic', () => {
     expect((await header.boundingBox())?.height).toBeLessThan(70);
 
     await openNewEpicFromScope(page);
-    const dialog = page.getByRole('dialog', { name: 'New epic' });
+    const dialog = page.getByRole('dialog', { name: /^New epic in / });
     await dialog.getByRole('textbox', { name: 'Name' }).fill(LONG_NAME);
     const sideways = await dialog.evaluate((node) => [
       node.scrollWidth - node.clientWidth,
