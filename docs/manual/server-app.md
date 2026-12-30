@@ -421,7 +421,7 @@ It does not start, and `update status` says why, when:
 
 `went-back` holds back every newer version of the server, also after a restart. It ends when an update you start goes
 through, or when you turn the switch off and on. Cancelling an update does not end it, a newer browser client is still
-applied, and going back by hand does not start it.
+applied, and going back by hand does not start it, while one that goes through also ends it.
 
 Before a download, `disk` asks for room for the app twice and the data once. With the new app downloaded it asks for the
 app once and the data once.
@@ -450,8 +450,10 @@ The updater (`rumo-updater`) replaces the app while the app is not running. It l
 `<root>/logs/updater.log`.
 
 During an update there are two `rumo-updater` processes. One does the work. The other waits for it and starts it again if
-it dies; after three deaths it starts the installed app and ends. The exception is a way back that is half done: the app
-is not started then, because the data may be half restored, and the log says so.
+it dies; after three deaths it starts the installed app and ends. Before the app is replaced, it first waits up to 10
+minutes for an old app that is still quitting; one that does not quit by then is left running, and the log says so. The
+exception is a way back that is half done: the app is not started then, because the data may be half restored, and the
+log says so.
 
 A new version is accepted once it has stayed up for 30 seconds. One that dies before that is taken back. An app that does
 not quit is stopped by force and nothing is replaced, so an update that gets stuck can take up to 5 minutes to give you

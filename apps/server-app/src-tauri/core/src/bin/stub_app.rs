@@ -77,11 +77,15 @@ fn main() {
             .find_map(|word| word.strip_prefix("stopped="))
             .map(str::to_string),
     };
+    // Written when a good report begins again, for a test to measure from.
+    let back = paths.root().join("back");
+    let respawned = paths.root().join("respawned");
+    if after(&behaviour, "respawns").is_some() && respawned.exists() {
+        fs::write(&back, "").unwrap();
+    }
     if !is("silent") {
         report.write(&paths).unwrap();
     }
-    // Written when a good report begins again, for a test to measure from.
-    let back = paths.root().join("back");
     let mut starts = OpenOptions::new()
         .create(true)
         .append(true)
@@ -105,17 +109,14 @@ fn main() {
         report.write(&paths).unwrap();
     }
     // Dies once, and is started again as launchd would.
-    if let Some(time) = after(&behaviour, "respawns") {
-        let first = paths.root().join("respawned");
-        if first.exists() {
-            fs::write(&back, "").unwrap();
-        } else {
-            fs::write(first, "").unwrap();
-            sleep(time);
-            drop(lock);
-            Command::new(&executable).spawn().unwrap();
-            std::process::exit(1);
-        }
+    if let Some(time) = after(&behaviour, "respawns")
+        && !respawned.exists()
+    {
+        fs::write(&respawned, "").unwrap();
+        sleep(time);
+        drop(lock);
+        Command::new(&executable).spawn().unwrap();
+        std::process::exit(1);
     }
     forever();
 }

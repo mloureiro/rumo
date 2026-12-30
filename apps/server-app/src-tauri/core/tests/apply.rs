@@ -1011,7 +1011,10 @@ fn server_app_237_a_worker_killed_around_the_swap_is_started_again_and_the_updat
     each_point(&points, |point| {
         let bed = worker_killed(point, "good");
         bed.wait_for_server(NEW);
-        assert_eq!(bed.journal().installed.as_deref(), Some(NEW), "{point}");
+        // An app started between two workers starts an updater of its own, which may outlast the guard.
+        until(&format!("{point}: the update to be accepted"), || {
+            bed.journal().installed.as_deref() == Some(NEW)
+        });
         assert!(
             bed.whole(&bed.paths().update_previous().join(OLD)),
             "{point}"
@@ -1030,6 +1033,10 @@ fn server_app_237_a_worker_killed_while_going_back_is_started_again_and_goes_bac
     each_point(&points, |point| {
         let bed = worker_killed(point, "noapi");
         bed.wait_for_server(OLD);
+        until(&format!("{point}: the end to be recorded"), || {
+            let journal = bed.journal();
+            journal.job.is_none() && journal.result.is_some()
+        });
         assert_eq!(bed.outcome().0, Verdict::WentBack, "{point}");
         assert_eq!(bed.data_text(), DATA, "{point}");
     });
@@ -1044,6 +1051,106 @@ fn server_app_238_a_worker_killed_after_the_end_was_recorded_leaves_the_app_runn
     assert_eq!(bed.outcome().0, Verdict::WentBack);
 }
 
+fn guard_with_dying_workers(bed: &Bed, relaunch: Duration, mut died: impl FnMut()) {
+    let home = bed.path("home");
+    let launchctl = Loaded::default();
+    let guard = Guard {
+        paths: bed.paths(),
+        launcher: &SystemLauncher {
+            root: Root::resolve(Some(bed.root().as_os_str()), &home).unwrap(),
+            launchctl: &launchctl,
+            open_program: Some(bed.path("open.sh")),
+            env: &|_| None,
+        },
+        limits: Limits {
+            start: EXPIRES,
+            relaunch,
+            poll: Duration::from_millis(20),
+            ..Limits::production()
+        },
+        log: AppLog::new(LogFile::new(bed.paths().updater_log())),
+    };
+    guard.run(|| -> io::Result<ExitStatus> {
+        died();
+        Command::new("/bin/sh").args(["-c", "kill -9 $$"]).status()
+    });
+}
+
+// The old app is running and holds the lock, with an update queued that has not replaced it.
+fn old_app_and_an_update() -> (Bed, Child) {
+    let bed = Bed::new();
+    bed.installed_and_staged("s1", "good");
+    let app = bed.start_app();
+    until("the old app", || bed.starts() == [OLD]);
+    bed.update(true);
+    (bed, app)
+}
+
+#[test]
+fn server_app_239_an_app_still_quitting_after_the_last_death_is_waited_for_and_started_again() {
+    let (bed, app) = old_app_and_an_update();
+    let mut app = Some(app);
+    let mut quitting = None;
+    let mut runs = 0;
+
+    guard_with_dying_workers(&bed, PATIENT, || {
+        runs += 1;
+        if runs == 3 {
+            let mut app = app.take().unwrap();
+            quitting = Some(thread::spawn(move || {
+                sleep(EXPIRES * 2);
+                app.kill().unwrap();
+                app.wait().unwrap();
+            }));
+        }
+    });
+
+    quitting.unwrap().join().unwrap();
+    until("the app to be started again", || bed.starts() == [OLD, OLD]);
+    bed.wait_for_server(OLD);
+}
+
+#[test]
+fn server_app_239_an_app_that_never_quits_is_left_as_it_is_and_the_log_says_so() {
+    let (bed, mut app) = old_app_and_an_update();
+
+    guard_with_dying_workers(&bed, EXPIRES, || {});
+
+    assert!(app.try_wait().unwrap().is_none(), "the app was signalled");
+    assert!(bed.updater_log().contains("the app has not quit"));
+    assert_eq!(bed.starts(), [OLD]);
+    assert_eq!(bed.journal().job.unwrap().step, Step::Stopping);
+    app.kill().unwrap();
+    app.wait().unwrap();
+}
+
+#[test]
+fn server_app_239_an_update_ended_during_the_wait_leaves_the_app_that_runs_alone() {
+    let (bed, mut app) = old_app_and_an_update();
+    let mut runs = 0;
+    let mut ending = None;
+
+    guard_with_dying_workers(&bed, PATIENT, || {
+        runs += 1;
+        if runs == 3 {
+            let paths = bed.paths();
+            let mut journal = bed.journal();
+            ending = Some(thread::spawn(move || {
+                sleep(EXPIRES);
+                journal.job = None;
+                journal.save(&paths.update_journal()).unwrap();
+            }));
+        }
+    });
+
+    ending.unwrap().join().unwrap();
+    assert!(app.try_wait().unwrap().is_none(), "the app was signalled");
+    assert!(!bed.updater_log().contains("the app has not quit"));
+    assert_eq!(bed.starts(), [OLD]);
+    app.kill().unwrap();
+    app.wait().unwrap();
+}
+
 #[test]
 fn server_app_239_a_worker_that_dies_each_time_is_run_three_times_and_the_app_is_started() {
     for going_back in [None, Some("version 0.0.6 did not start".to_string())] {
@@ -1052,30 +1159,9 @@ fn server_app_239_a_worker_that_dies_each_time_is_run_three_times_and_the_app_is
         let mut swap = bed.swap(bed.staged(), true);
         swap.going_back = going_back.clone();
         bed.queue(OLD, NEW, swap);
-        let home = bed.path("home");
-        let launchctl = Loaded::default();
-        let open = bed.path("open.sh");
-        let guard = Guard {
-            paths: bed.paths(),
-            launcher: &SystemLauncher {
-                root: Root::resolve(Some(bed.root().as_os_str()), &home).unwrap(),
-                launchctl: &launchctl,
-                open_program: Some(open),
-                env: &|_| None,
-            },
-            limits: Limits {
-                start: EXPIRES,
-                poll: Duration::from_millis(20),
-                ..Limits::production()
-            },
-            log: AppLog::new(LogFile::new(bed.paths().updater_log())),
-        };
         let mut runs = 0;
 
-        guard.run(|| -> io::Result<ExitStatus> {
-            runs += 1;
-            Command::new("/bin/sh").args(["-c", "kill -9 $$"]).status()
-        });
+        guard_with_dying_workers(&bed, Limits::production().relaunch, || runs += 1);
 
         assert_eq!(runs, 3);
         if going_back.is_none() {
