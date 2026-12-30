@@ -341,6 +341,7 @@ const SHAPED: readonly {
   readonly path: string;
   readonly fields: number;
   readonly help: number;
+  readonly closeButtons?: number;
   open(page: Page): Promise<void>;
 }[] = [
   {
@@ -355,6 +356,7 @@ const SHAPED: readonly {
     path: '/settings/machines',
     fields: 1,
     help: 1,
+    closeButtons: 1,
     open: fromButton('Add machine'),
   },
   {
@@ -386,7 +388,7 @@ test.describe('every form dialog has the same shape', () => {
     { width: 375, tag: '' },
     { width: 1280, tag: ' @desktop' },
   ])
-    for (const { title, path, fields, help, open } of SHAPED)
+    for (const { title, path, fields, help, closeButtons = 0, open } of SHAPED)
       test(`[web-123] [web-698] ${title} has a head, a foot, and room around its fields at ${width}${tag}`, async ({
         page,
       }) => {
@@ -395,10 +397,10 @@ test.describe('every form dialog has the same shape', () => {
         const dialog = page.getByRole('dialog', { name: title, exact: true });
         await expect(dialog).toBeVisible();
         const shape = await shapeOf(dialog);
-        expect(shape).toMatchObject({ headLine: '1px', footLine: '1px', closeButtons: 0 });
+        expect(shape).toMatchObject({ headLine: '1px', footLine: '1px', closeButtons });
         expect(shape.labelGaps).toHaveLength(fields);
         expect(Math.min(...shape.labelGaps)).toBeGreaterThanOrEqual(5);
         expect(shape.helpGaps).toHaveLength(help);
-        expect(Math.min(0, ...shape.helpGaps)).toBeGreaterThanOrEqual(0);
+        for (const gap of shape.helpGaps) expect(gap).toBeGreaterThanOrEqual(5);
       });
 });

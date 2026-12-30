@@ -56,6 +56,10 @@
   margin-bottom: 6px;
 }
 
+.rumo-dialog .mantine-Input-wrapper + .mantine-InputWrapper-description {
+  margin-top: 6px;
+}
+
 .rumo-dialog-foot {
   position: sticky;
   bottom: 0;
