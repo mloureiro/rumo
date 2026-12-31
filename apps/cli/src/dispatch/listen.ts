@@ -14,6 +14,9 @@ import { TransportError } from '../transport/request.js';
 import { openSession, type Session } from '../transport/session.js';
 import { STREAM_IDLE_MS, readSse } from '../transport/stream.js';
 import { now as clockNow } from '../transport/clock.js';
+import { codexFamily } from '../worker/engines/codex/family.js';
+import { recordProbes } from '../worker/engines/probe-store.js';
+import { engineHost } from '../worker/engines/registry.js';
 import { TICK_GRACE_MS, TICK_LIMIT_MS } from './limits.js';
 import { requireWorkerPlatform } from './run.js';
 import { createRunRecords } from './run-record.js';
@@ -208,6 +211,11 @@ function sleep(ms: number, signal: AbortSignal): Promise<void> {
 }
 
 async function startup(ctx: Context, s: Session): Promise<void> {
+  try {
+    await recordProbes(engineHost(ctx), [codexFamily]);
+  } catch (error) {
+    ctx.out(`WARN probing the engines failed: ${errorText(error)}`);
+  }
   try {
     await syncDirectories(s, { configDir: ctx.dirs.config, say: ctx.out });
   } catch (error) {

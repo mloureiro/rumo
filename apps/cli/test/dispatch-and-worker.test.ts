@@ -44,6 +44,7 @@ import { scanWatches, touchHeartbeat, type ScanDeps } from '../src/watch/scan.js
 import { WatchStore, type WatchDef, type WatchEvent } from '../src/watch/store.js';
 import { NOT_MARKED_DONE } from '../src/worker/messages.js';
 import { createOutbox } from '../src/worker/outbox.js';
+import { readProbes } from '../src/worker/engines/probe-store.js';
 import { runWorker } from '../src/worker/run.js';
 import type { ApiStub } from './support/api-stub.js';
 import { useRig, type Rig } from './support/harness.js';
@@ -1626,6 +1627,37 @@ describe('the listener', () => {
     stop.abort();
     await done;
     expect(rigged.cli.stdout()).toContain('stopped');
+  });
+
+  it('[cli-193] probes Codex once when it starts, never Claude, and goes on when the probe fails', async () => {
+    const probed: string[] = [];
+    const rigged = await rig({
+      env: PROCESS,
+      exec: (file, args) => {
+        probed.push(`${file} ${args.join(' ')}`);
+        return Promise.resolve({ code: 0, stdout: 'codex-cli 0.180.0' });
+      },
+    });
+    const { stop, done } = listener(rigged, { count: 0 });
+    await until(() => rigged.stub.streamCount() === 1, 'the stream');
+    expect(probed.filter((line) => line.startsWith('codex'))).toEqual(['codex --version']);
+    expect(probed.some((line) => line.startsWith('claude'))).toBe(false);
+    expect(readProbes(contextOf(rigged).dirs.state)).toEqual([
+      { id: 'codex', version: '0.180.0', supported: true },
+    ]);
+    stop.abort();
+    await done;
+    const failing = await rig({
+      env: PROCESS,
+      exec: () => Promise.reject(new Error('spawn codex ENOENT')),
+    });
+    const second = listener(failing, { count: 0 });
+    await until(() => failing.stub.streamCount() === 1, 'the stream of the machine without Codex');
+    expect(readProbes(contextOf(failing).dirs.state)).toEqual([
+      { id: 'codex', version: null, supported: false, problem: 'it is not installed' },
+    ]);
+    second.stop.abort();
+    await second.done;
   });
 
   it('[cli-065] reconnects after the stream ends, backing off, and ticks again', async () => {

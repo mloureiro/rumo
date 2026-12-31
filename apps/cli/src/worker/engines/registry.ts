@@ -7,11 +7,11 @@ import { smallModelTitleWriter } from './claude/title.js';
 import { codexFamily } from './codex/family.js';
 import type { Context } from '../../commands/context.js';
 import type { Engine, EngineFamily, EngineHost, ProcessStarter } from './engine.js';
+import { readProbes, unprobedEntry } from './probe-store.js';
 
 const ENGINE_VALUE = /^([a-z][a-z0-9-]{0,15})(?::([a-z0-9][a-z0-9-]{0,31}))?$/;
 
 const FAMILIES: readonly EngineFamily[] = [claudeFamily, codexFamily];
-const REPORTED_FAMILIES: readonly EngineFamily[] = [claudeFamily];
 
 export function runEngineValue(
   task: { readonly engine?: string | null | undefined },
@@ -54,13 +54,11 @@ export function missingEngine(value: string | null): string | null {
 }
 
 export function localEngines(host: EngineHost): CatalogEngine[] {
-  return REPORTED_FAMILIES.map((family) => ({
-    id: family.select(null, host).value,
-    version: null,
-    supported: true,
-  }));
+  const probed = readProbes(host.stateDir) ?? [];
+  return FAMILIES.map(
+    (family) => probed.find((entry) => entry.id === family.id) ?? unprobedEntry(family.id),
+  );
 }
-
 export function claimableEngines(engines: readonly CatalogEngine[]): string[] {
   return [
     ...new Set([DEFAULT_ENGINE, ...engines.filter((entry) => entry.supported).map((e) => e.id)]),

@@ -257,10 +257,11 @@ describe('the engine registry', () => {
     expect(await probeClaude(missing)).toEqual({ installed: false, version: null });
   });
 
-  it('[cli-158] reports the engines of this machine without running any program and claims Claude Code always', () => {
+  it('[cli-158] reports the engines of this machine without running any program, keeps an engine that was never probed out of the claim list and claims Claude Code always', () => {
     const spawned: string[] = [];
     const watched = {
       ...host,
+      stateDir: tmpDir(),
       rt: {
         ...host.rt,
         exec: async (file: string) => {
@@ -270,7 +271,15 @@ describe('the engine registry', () => {
       },
     };
     const listed = localEngines(watched);
-    expect(listed).toEqual([{ id: 'claude', version: null, supported: true }]);
+    expect(listed).toEqual([
+      { id: 'claude', version: null, supported: true },
+      {
+        id: 'codex',
+        version: null,
+        supported: false,
+        problem: 'not probed yet: restart the worker',
+      },
+    ]);
     expect(spawned).toEqual([]);
     expect(claimableEngines(listed)).toEqual(['claude']);
     expect(claimableEngines([])).toEqual(['claude']);

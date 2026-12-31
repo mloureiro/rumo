@@ -12,7 +12,9 @@ vi.mock('../src/worker/engines/registry.js', async (importOriginal) => {
   return {
     ...actual,
     localEngines: (host: Parameters<typeof actual.localEngines>[0]) => [
-      ...actual.localEngines(host),
+      ...actual
+        .localEngines(host)
+        .filter((entry) => !reported.extra.some((extra) => extra.id === entry.id)),
       ...reported.extra,
     ],
   };
