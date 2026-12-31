@@ -88,6 +88,16 @@ const resolved = (page: Page, property: 'fontSize' | 'marginTop', value: string)
     [property, value],
   );
 
+const resolvedColor = (page: Page, value: string): Promise<string> =>
+  page.evaluate((expression) => {
+    const probe = document.createElement('span');
+    probe.style.setProperty('color', expression);
+    document.body.append(probe);
+    const color = getComputedStyle(probe).color;
+    probe.remove();
+    return color;
+  }, value);
+
 interface Box {
   readonly top: number;
   readonly bottom: number;
@@ -147,7 +157,7 @@ for (const viewport of ['', ' @desktop']) {
         ).toBeLessThanOrEqual(0.5);
       });
 
-      test(`[web-643] each heading level takes its size and weight and none is larger than the task title${viewport}`, async ({
+      test(`[web-643] heading levels read apart by size, colour and weight and none is larger than the task title${viewport}`, async ({
         page,
       }) => {
         const markdown = await openSurface(page, surface, HEADINGS);
@@ -158,22 +168,37 @@ for (const viewport of ['', ' @desktop']) {
           .locator('p')
           .first()
           .evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
+        const strong = await resolvedColor(page, 'var(--rumo-text-strong)');
+        const muted = await resolvedColor(page, 'var(--rumo-text-muted)');
         const expected = [
-          await resolved(page, 'fontSize', 'var(--rumo-text-heading)'),
-          await resolved(page, 'fontSize', 'var(--rumo-text-body)'),
-          body,
-          body,
-          body,
-          body,
+          {
+            size: await resolved(page, 'fontSize', 'var(--rumo-text-heading)'),
+            weight: '600',
+            color: strong,
+          },
+          {
+            size: await resolved(page, 'fontSize', 'var(--rumo-text-body)'),
+            weight: '600',
+            color: strong,
+          },
+          { size: body, weight: '600', color: muted },
+          { size: body, weight: '400', color: muted },
+          { size: body, weight: '400', color: muted },
+          { size: body, weight: '400', color: muted },
         ];
+        expect(strong).not.toBe(muted);
 
-        for (const [index, size] of expected.entries()) {
+        for (const [index, rule] of expected.entries()) {
           const heading = markdown.getByRole('heading', { name: `Level ${index + 1}` });
           const style = await heading.evaluate((element) => {
             const computed = getComputedStyle(element);
-            return { size: parseFloat(computed.fontSize), weight: computed.fontWeight };
+            return {
+              size: parseFloat(computed.fontSize),
+              weight: computed.fontWeight,
+              color: computed.color,
+            };
           });
-          expect(style).toEqual({ size, weight: '600' });
+          expect(style).toEqual(rule);
           expect(style.size).toBeLessThanOrEqual(title);
         }
       });
