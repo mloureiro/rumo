@@ -392,6 +392,28 @@ describe('changing the engine of a task', () => {
     }
   });
 
+  it("[api-199] a fork that still continues its parent's session refuses another engine and changes nothing", async () => {
+    const parentId = await withSession(null, 'needs-me');
+    const id = uniqueName('fork');
+    await ok(call(board, 'client.tasks.fork', { id, parentId, ...sealed(), directoryId: null }));
+    for (const [route, options] of [
+      ['client.tasks.configure', {}],
+      ['machine.configure-task', { token }],
+    ] as const) {
+      const refused = await call(board, route, { id, engine: 'codex' }, options);
+      expect(refused.status).toBe(409);
+      expect(errorCode(refused)).toBe('conflict');
+    }
+    expect(await storedTask(id)).toMatchObject({ engine: null, forkOf: parentId });
+    await ok(call(board, 'client.tasks.configure', { id, engine: 'claude' }));
+    const ran = await withSession(null, 'needs-me');
+    await board.database.withOwner(OWNER, (tx) =>
+      tx.update(schema.task).set({ forkOf: parentId }).where(eq(schema.task.id, ran)),
+    );
+    await ok(call(board, 'client.tasks.configure', { id: ran, engine: 'codex' }));
+    expect(await storedTask(ran)).toMatchObject({ engine: 'codex', sessionId: null });
+  });
+
   it('[api-196] a machine configures the engine of a task as the user does', async () => {
     const id = await withSession(null, 'needs-me');
     await ok(call(board, 'machine.configure-task', { id, engine: 'codex' }, { token }));
