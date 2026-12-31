@@ -258,7 +258,7 @@ describe('a blocked proposal on the List', () => {
     expect(world.startedAnyway).toEqual([]);
   });
 
-  it('[web-763] Start of a blocked proposal says it is in Blocked until what it waits for is done', async () => {
+  it('[web-771] Start of a blocked proposal says it is in Blocked until what it waits for is done', async () => {
     const { user } = render('/list?status=proposals%2Cbacklog');
     const dialog = await startDialog(user, 'Blocked proposal, not seen');
     await user.click(within(dialog).getByRole('button', { name: 'Start' }));
@@ -274,7 +274,7 @@ describe('a blocked proposal on the List', () => {
     ).toBeInTheDocument();
   });
 
-  it('[web-763] Move to Todo of a Backlog task with open blockers says it moved to Blocked', async () => {
+  it('[web-771] Move to Todo of a Backlog task with open blockers says it moved to Blocked', async () => {
     await world.seed({ id: 'w9', title: 'Parked and waiting', status: 'backlog' });
     world.dependencies.set('w9', ['b1']);
     const { user } = render('/list?status=backlog');

@@ -1,6 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 import { Markdown } from '../../components/index.js';
+import { holdFocusInside } from './clipped-focus.js';
 
 export function CollapsedText(props: {
   readonly text: string;
@@ -18,11 +19,21 @@ export function CollapsedText(props: {
   useLayoutEffect(() => {
     const element = body.current;
     if (!collapsed || element === null) return undefined;
-    const measure = (): void => setCut(element.scrollHeight > element.clientHeight);
+    let restore = (): void => undefined;
+    const measure = (): void => {
+      const isCut = element.scrollHeight > element.clientHeight;
+      setCut(isCut);
+      restore();
+      if (isCut) restore = holdFocusInside(element);
+    };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
-    return () => observer.disconnect();
+    if (element.firstElementChild !== null) observer.observe(element.firstElementChild);
+    return () => {
+      observer.disconnect();
+      restore();
+    };
   }, [collapsed, text]);
   const toggle =
     collapsible && (cut || open) ? (

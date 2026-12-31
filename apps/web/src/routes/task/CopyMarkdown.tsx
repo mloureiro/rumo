@@ -2,8 +2,7 @@ import { VisuallyHidden } from '@mantine/core';
 import type { ReactNode } from 'react';
 
 import { Check, Copy } from '../../components/icons.js';
-import { useCopy } from '../../components/index.js';
-import '../../components/copy-refused.css';
+import { CopyFeedback, useCopy } from '../../components/index.js';
 
 export function CopyMarkdown(props: { readonly text: string; readonly what: string }): ReactNode {
   const { state, copy } = useCopy(props.text);
@@ -15,12 +14,7 @@ export function CopyMarkdown(props: { readonly text: string; readonly what: stri
         {state === 'copied' ? 'Copied ' : 'Copy '}
         <VisuallyHidden>{`${props.what} as markdown`}</VisuallyHidden>
       </button>
-      <VisuallyHidden role="status">{state === 'copied' ? 'Copied.' : ''}</VisuallyHidden>
-      {state === 'refused' ? (
-        <span className="rumo-copy-refused" role="alert">
-          The browser did not allow copying.
-        </span>
-      ) : null}
+      <CopyFeedback state={state} />
     </>
   );
 }

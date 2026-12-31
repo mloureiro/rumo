@@ -94,6 +94,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  Reflect.deleteProperty(navigator, 'clipboard');
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -661,6 +662,30 @@ describe('the machine page on a phone', () => {
     }
     expect(sheet.getByRole('button', { name: 'Done' })).toBeInTheDocument();
     expect(sheet.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
+  });
+
+  it('[web-767] a token box says Copied. after a copy and shows when the browser refuses it', async () => {
+    media.phone = true;
+    await world.seedKeySetup();
+    const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined);
+    const { user } = render('/settings/machines');
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    await user.click(await screen.findByRole('button', { name: 'Add machine' }));
+    const sheet = within(await screen.findByRole('dialog'));
+    await user.type(sheet.getByLabelText('Name'), 'build-1');
+    await user.type(sheet.getByLabelText('Passphrase'), PASSPHRASE);
+    await user.click(sheet.getByRole('button', { name: 'Add machine' }));
+    await sheet.findByText('build-1 is added');
+    expect(sheet.queryByRole('alert')).not.toBeInTheDocument();
+
+    await user.click(sheet.getByRole('button', { name: 'Copy token' }));
+    await waitFor(() =>
+      expect(sheet.getAllByRole('status').some((it) => it.textContent === 'Copied.')).toBe(true),
+    );
+
+    writeText.mockRejectedValue(new Error('denied'));
+    await user.click(sheet.getByRole('button', { name: 'Copy token' }));
+    expect(await sheet.findByRole('alert')).toHaveTextContent('The browser did not allow copying.');
   });
 });
 

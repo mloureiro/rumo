@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { claudeFailureReason } from '../src/worker/engines/claude/failure.js';
 import { failureNote, homeRelative, staleNote } from '../src/worker/failure-note.js';
 
 const base = {
@@ -7,6 +8,7 @@ const base = {
   logPath: '/srv/ana/.local/state/rumo/logs/taskAAAA.log',
   homedir: '/srv/ana',
   exitCode: 1,
+  reason: claudeFailureReason,
 };
 const ending =
   'The full log is in the Transcript and on studio at ~/.local/state/rumo/logs/taskAAAA.log.';

@@ -6,9 +6,8 @@ import {
   contextWindowsFile,
   knownContextWindow,
   recordContextWindows,
-  reportedWindows,
-  runModel,
 } from '../src/worker/context-window.js';
+import { reportedWindows, runModel } from '../src/worker/engines/claude/translate.js';
 import { tmpDir } from './support/files.js';
 
 const SEEN = new Date('2026-01-01T00:00:00.000Z');

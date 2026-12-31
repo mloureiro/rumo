@@ -3,39 +3,20 @@ import path from 'node:path';
 
 import { isRecord } from '../domain/values.js';
 import { SECRET_MODE, writeAtomic } from '../profile/files.js';
-import type { StreamLine } from './stream.js';
 
-const EXTENDED_SUFFIX = /\[1m\]$/i;
+export const EXTENDED_SUFFIX = /\[1m\]$/i;
 
 interface StoredWindow {
   readonly window: number;
   readonly seenAt: string;
 }
 
-function isWindow(value: unknown): value is number {
+export function isWindow(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0;
 }
 
 export function contextWindowsFile(stateDir: string): string {
   return path.join(stateDir, 'context-windows.json');
-}
-
-export function runModel(initModel: string | null, messageModel: string | null): string | null {
-  if (messageModel === null) return initModel;
-  const extended =
-    initModel !== null &&
-    EXTENDED_SUFFIX.test(initModel) &&
-    initModel.replace(EXTENDED_SUFFIX, '') === messageModel;
-  return extended ? initModel : messageModel;
-}
-
-export function reportedWindows(event: StreamLine): ReadonlyMap<string, number> {
-  const reported = new Map<string, number>();
-  if (event.type !== 'result' || !isRecord(event.modelUsage)) return reported;
-  for (const [model, usage] of Object.entries(event.modelUsage)) {
-    if (isRecord(usage) && isWindow(usage.contextWindow)) reported.set(model, usage.contextWindow);
-  }
-  return reported;
 }
 
 function readWindows(stateDir: string): Map<string, StoredWindow> {

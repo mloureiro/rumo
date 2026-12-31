@@ -350,7 +350,7 @@ describe('a proposal dropped on Todo', () => {
     expect(cardsIn(columnNamed(TODO))).toEqual(['Proposed one', 'Queued']);
   });
 
-  it('[web-763] says a started proposal with open blockers is in Blocked', async () => {
+  it('[web-771] says a started proposal with open blockers is in Blocked', async () => {
     await seedProposal();
     world.features = ['dependencies'];
     await world.seed({ id: 'r1', title: 'The blocker', status: 'running' });
@@ -389,7 +389,7 @@ describe('moving to and from Blocked', () => {
     world.dependencies.set('t1', ['r1']);
   };
 
-  it('[web-762] writes nothing for a card dropped on Blocked or a blocked card dropped on Todo', async () => {
+  it('[web-770] writes nothing for a card dropped on Blocked or a blocked card dropped on Todo', async () => {
     await seedBlocked();
     openBoard();
     await screen.findByRole('link', { name: 'Waits' });
@@ -404,7 +404,7 @@ describe('moving to and from Blocked', () => {
     expect(cardsIn(columnNamed(TODO))).toEqual(['Free']);
   });
 
-  it('[web-762] takes a blocked card dropped on Backlog', async () => {
+  it('[web-770] takes a blocked card dropped on Backlog', async () => {
     await seedBlocked();
     openBoard();
     await screen.findByRole('link', { name: 'Waits' });
@@ -415,7 +415,7 @@ describe('moving to and from Blocked', () => {
     expect(world.moves).toEqual([expect.objectContaining({ id: 't1', status: 'backlog' })]);
   });
 
-  it('[web-763] says a Backlog card with open blockers dropped on Todo lands in Blocked, and offers Undo', async () => {
+  it('[web-771] says a Backlog card with open blockers dropped on Todo lands in Blocked, and offers Undo', async () => {
     await seedBlocked();
     await world.seed({ id: 'b1', title: 'Parked', status: 'backlog' });
     world.dependencies.set('b1', ['r1']);
@@ -430,7 +430,7 @@ describe('moving to and from Blocked', () => {
     await waitFor(() => expect(cardsIn(columnNamed(BLOCKED))).toContain('Parked'));
   });
 
-  it('[web-764] names the box in the grip menu of a blocked card and offers no place moves and no Todo', async () => {
+  it('[web-772] names the box in the grip menu of a blocked card and offers no place moves and no Todo', async () => {
     await seedBlocked();
     const { user } = openBoard();
     await screen.findByRole('link', { name: 'Waits' });
@@ -446,7 +446,7 @@ describe('moving to and from Blocked', () => {
     ).toEqual(['Backlog', 'Needs me', 'Done', 'Closed']);
   });
 
-  it('[web-764] offers no Undo for a repeating blocked task moved to Done', async () => {
+  it('[web-772] offers no Undo for a repeating blocked task moved to Done', async () => {
     await seedBlocked({ scheduleId: 's1' });
     const { user } = openBoard();
     await screen.findByRole('link', { name: 'Waits' });
@@ -458,7 +458,7 @@ describe('moving to and from Blocked', () => {
     expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
   });
 
-  it('[web-764] Undo of a blocked task moved to Backlog puts it back at its place among the blocked tasks', async () => {
+  it('[web-772] Undo of a blocked task moved to Backlog puts it back at its place among the blocked tasks', async () => {
     await seedBlocked();
     await world.seed({ id: 't3', title: 'Also waits', status: 'todo' });
     world.dependencies.set('t3', ['r1']);
@@ -475,7 +475,7 @@ describe('moving to and from Blocked', () => {
     await waitFor(() => expect(cardsIn(columnNamed(BLOCKED))).toEqual(['Waits', 'Also waits']));
   });
 
-  it('[web-764] offers no Undo for a paused blocked task moved to Backlog', async () => {
+  it('[web-772] offers no Undo for a paused blocked task moved to Backlog', async () => {
     await seedBlocked({ paused: true });
     const { user } = openBoard();
     await screen.findByRole('link', { name: 'Waits' });

@@ -159,7 +159,7 @@ describe('groups', () => {
     }
   });
 
-  it('[web-765] puts a task waiting on another in the Blocked group after Todo, with its chip, and no other', async () => {
+  it('[web-773] puts a task waiting on another in the Blocked group after Todo, with its chip, and no other', async () => {
     world.features = ['proposal-seen', 'dependencies'];
     await world.seed({ id: 'r1', title: 'The blocker', status: 'running' });
     await world.seed({ id: 't1', title: 'Waits', status: 'todo' });
@@ -179,7 +179,7 @@ describe('groups', () => {
     expect(labels.slice(0, 5)).toEqual(['All', 'Proposals', 'Backlog', 'Todo1', 'Blocked1']);
   });
 
-  it('[web-765] hides Blocked while nothing is blocked, unless its chip is on, and then says so', async () => {
+  it('[web-773] hides Blocked while nothing is blocked, unless its chip is on, and then says so', async () => {
     world.features = ['proposal-seen', 'dependencies'];
     await world.seed({ id: 't2', title: 'Free', status: 'todo' });
     const { user } = openList();

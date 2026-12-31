@@ -40,11 +40,11 @@ describe('the box of a card', () => {
       blockers: WAITS,
       box: 'running',
     },
-  ])('[web-760] puts $name in $box', ({ task, blockers, box }) => {
+  ])('[web-768] puts $name in $box', ({ task, blockers, box }) => {
     expect(boxOf(card(task, blockers))).toBe(box);
   });
 
-  it('[web-761] leaves Blocked out while it holds nothing and keeps it beside Todo otherwise', () => {
+  it('[web-769] leaves Blocked out while it holds nothing and keeps it beside Todo otherwise', () => {
     const tracks = [
       ['todo', 'blocked'],
       ['running', 'waiting'],

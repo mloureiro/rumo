@@ -189,7 +189,7 @@ describe('moving a card by the keyboard', () => {
 });
 
 describe('lifting a blocked card by the keyboard', () => {
-  it('[web-764] names its place in Blocked without a refusal, and the arrows up and down say Blocked has no places', async () => {
+  it('[web-772] names its place in Blocked without a refusal, and the arrows up and down say Blocked has no places', async () => {
     world.features = ['dependencies'];
     await world.seed({ id: 'r1', title: 'The blocker', status: 'running' });
     await world.seed({ id: 't1', title: 'First', status: 'todo' });

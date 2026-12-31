@@ -18,7 +18,7 @@ test.describe('blocked box', () => {
     auth: 'no-login',
   });
 
-  test('[web-760] a task that waits for another sits in Blocked until that task is Done, then moves into Todo without a reload', async ({
+  test('[web-768] a task that waits for another sits in Blocked until that task is Done, then moves into Todo without a reload', async ({
     page,
   }) => {
     const account = await seedAccount(harness.board);
