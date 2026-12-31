@@ -207,6 +207,11 @@ describe('the Claude engine translator', () => {
       ],
     ],
     [
+      'a result that is not a string ends the turn with no reply',
+      [JSON.stringify({ type: 'result', is_error: false, result: 42 })],
+      [{ kind: 'windows' }, { kind: 'drafts' }, { kind: 'turn-ended', text: '', isError: false }],
+    ],
+    [
       'a replayed user line is taken',
       [JSON.stringify({ type: 'user', isReplay: true, uuid: 'u-1', message: { content: [] } })],
       [{ kind: 'taken', id: 'u-1' }],
