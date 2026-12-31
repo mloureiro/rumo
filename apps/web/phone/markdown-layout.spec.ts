@@ -134,3 +134,81 @@ for (const [name, first] of FIRST_BLOCKS) {
     expect(open.sentinelBottom).toBeLessThanOrEqual(open.bottom);
   });
 }
+
+const CLIPPED_SOURCE = `\`\`\`sh\npnpm install\n\`\`\`\n\nRead [the guide](https://example.com/guide) first.\n\n\`\`\`ts\nconst clipped = 1;\n\`\`\`\n\n${TABLE}\n\n${TAIL}`;
+const MAX_TABS = 40;
+const macWebkitStop = (page: Page): boolean =>
+  process.platform === 'darwin' && page.context().browser()?.browserType().name() === 'webkit';
+
+interface Stop {
+  readonly inBody: boolean;
+  readonly isShow: boolean;
+  readonly label: string;
+  readonly wholeInside: boolean;
+  readonly scrollTop: number;
+}
+
+const focusedStop = (body: Locator): Promise<Stop> =>
+  body.evaluate((element) => {
+    const active = document.activeElement;
+    const rect = active?.getBoundingClientRect();
+    const box = element.getBoundingClientRect();
+    return {
+      inBody: active !== null && element.contains(active),
+      isShow: active?.getAttribute('aria-controls') === element.id,
+      label: active?.getAttribute('aria-label') ?? active?.textContent ?? '',
+      wholeInside:
+        rect !== undefined &&
+        rect.top >= box.top - 0.5 &&
+        rect.bottom <= box.bottom + 0.5 &&
+        rect.left >= box.left - 0.5 &&
+        rect.right <= box.right + 0.5,
+      scrollTop: element.scrollTop,
+    };
+  });
+
+async function tabThroughCollapsed(page: Page, body: Locator): Promise<readonly Stop[]> {
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  const inside: Stop[] = [];
+  for (let press = 0; press < MAX_TABS; press += 1) {
+    await page.keyboard.press(macWebkitStop(page) ? 'Alt+Tab' : 'Tab');
+    const stop = await focusedStop(body);
+    if (stop.inBody) inside.push(stop);
+    if (stop.isShow) return inside;
+  }
+  throw new Error('Tab never reached the Show button');
+}
+
+async function expectFocusStaysInsideBox(page: Page, body: Locator, show: Locator): Promise<void> {
+  const stops = await tabThroughCollapsed(page, body);
+  expect(stops.some((stop) => stop.label === 'Copy code')).toBe(true);
+  for (const stop of stops) {
+    expect(stop.wholeInside).toBe(true);
+    expect(stop.scrollTop).toBe(0);
+  }
+  await expect(body.locator('[data-clipped-tabindex]').first()).toBeAttached();
+
+  await show.click();
+  await expect(body.locator('[data-clipped-tabindex]')).toHaveCount(0);
+  await expect(body.getByRole('link', { name: 'the guide' })).not.toHaveAttribute('tabindex');
+  await expect(body.locator('pre').last()).toHaveAttribute('tabindex', '0');
+  await expect(body.getByRole('region', { name: 'Table' })).toHaveAttribute('tabindex', '0');
+}
+
+test('[web-760] Tab in a collapsed prompt never lands on a control outside its visible box', async ({
+  page,
+}) => {
+  await openPrompt(page, CLIPPED_SOURCE);
+  const show = page.getByRole('button', { name: 'Show full prompt' });
+  await expect(show).toBeVisible();
+  await expectFocusStaysInsideBox(page, page.locator('.rumo-task-prompt-body'), show);
+});
+
+test('[web-760] Tab in a collapsed List message never lands on a control outside its visible box', async ({
+  page,
+}) => {
+  const panel = await openList(page, CLIPPED_SOURCE);
+  const show = panel.getByRole('button', { name: 'Show full message' });
+  await expect(show).toBeVisible();
+  await expectFocusStaysInsideBox(page, panel.locator('.rumo-task-prompt-body'), show);
+});
