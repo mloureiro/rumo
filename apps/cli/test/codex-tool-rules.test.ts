@@ -117,11 +117,11 @@ describe('the tool rules of a Codex agent', () => {
       mcpServers: ['github'],
       disallowedTools: ['Bash(rm ~/x)', 'Edit'],
     };
-    expect(toolRulesOf({ name: 'coder', definition }, '/home/me')).toEqual({
+    expect(toolRulesOf({ name: 'coder', definition }, '/srv/me')).toEqual({
       agent: 'coder',
       tools: ['Bash'],
       mcpServers: ['github'],
-      disallowed: ['Bash(rm /home/me/x)', 'Edit'],
+      disallowed: ['Bash(rm /srv/me/x)', 'Edit'],
     });
     expect(() =>
       toolRulesOf({ name: 'coder', definition: { ...definition, disallowedTools: ['--x'] } }, '/h'),
@@ -214,7 +214,7 @@ describe('the rules file of a run', () => {
     const bin = tmpDir();
     writeFileSync(path.join(bin, 'codex'), '#!/bin/sh\n', { mode: 0o755 });
     const host = {
-      rt: { env: {}, homedir: '/home/me', exec: () => Promise.reject(new Error('no')) },
+      rt: { env: {}, homedir: '/srv/me', exec: () => Promise.reject(new Error('no')) },
       configDir: runDir,
       stateDir: runDir,
     };
@@ -232,7 +232,7 @@ describe('the rules file of a run', () => {
       effort: null,
       rules: '',
       hookCommand: "'rumo' 'internal' 'hook' '/run' 'taskAAAA'",
-      home: '/home/me',
+      home: '/srv/me',
       ...(withAgent ? { agent } : {}),
     };
     return createCodexEngine(host).prepare(input);

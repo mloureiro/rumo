@@ -270,7 +270,7 @@ function runInput(fields: Partial<EngineRunInput> = {}): EngineRunInput {
     effort: null,
     rules: 'BOARD RULES',
     hookCommand: "'rumo' 'internal' 'hook'",
-    home: '/home/ana',
+    home: '/srv/ana',
     ...fields,
   };
 }

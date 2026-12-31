@@ -12,7 +12,7 @@ import { useRig } from './support/harness.ts';
 type Exec = EngineHost['rt']['exec'];
 
 function hostWith(exec: Exec, stateDir = tmpDir()): EngineHost {
-  return { rt: { env: {}, homedir: '/home/me', exec }, configDir: tmpDir(), stateDir };
+  return { rt: { env: {}, homedir: '/srv/me', exec }, configDir: tmpDir(), stateDir };
 }
 
 const prints =
