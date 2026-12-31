@@ -63,8 +63,8 @@ Other preparation:
    rename `<resources>/api/version` and reopen the app, the line reads `API unknown`; rename it back.
 5. Quit the app. In a terminal run `nc -l <port>` (this holds the port), then open the app. The menu-bar icon switches
    to the attention icon (the same mark with a disc at the top right, no `!`), and hovering it shows the API row's text
-   (the port is in use). Stop `nc` with Ctrl-C and choose Maintenance, then Restart server. The row reads
-   `API: Running` again and the icon returns to the plain mark.
+   (the port is in use). Stop `nc` with Ctrl-C. Within a minute, or at once after Maintenance, then Restart server, the
+   row reads `API: Running` again and the icon returns to the plain mark.
 6. Switch the menu bar between a light and a dark appearance (System Settings › Appearance, or a dark wallpaper under a
    transparent bar). Both icons, the plain mark and the attention icon, follow the bar: dark on light, light on dark.
    The disc stays readable in both and does not lose its gap from the mark.

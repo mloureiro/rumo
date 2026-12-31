@@ -585,7 +585,9 @@ The bundled page reaches its servers only through named Rust commands:
 
 - A tray-only Tauri app supervising the API executable and the CLI's listener, watcher and dispatch tick. The API
   binds `127.0.0.1:<port>` directly; there is no front.
-- The API is given up after three quick restarts; the worker never is. The app reads the worker pair on a thread of its
+- After three quick restarts the API is shown as down and is started again every 60 s until it is healthy, except
+  during a backup; a port in use is looked at again at the same pace. A slow API is not a broken one: a health probe
+  waits 60 s for its answer and a start has 5 minutes. The app reads the worker pair on a thread of its
   own, and a worker that is not up 30 s after the API is healthy is published as stopped, with a reason: Keychain
   access, the credentials command, a crash or a preparation that failed. It is tried again every 60 s, and an open
   dialog of that read is left open. `init` and the worker's processes each read the pair again, so each of their starts
