@@ -42,6 +42,9 @@ export const accountDataHandlers: HandlerSet = ({ services }) => ({
     );
     const refused = [
       ...(input.table === 'task' && !isTrue(input.withFollowUpStart) ? ['startsFollowUps'] : []),
+      ...((input.table === 'task' || input.table === 'schedule') && !isTrue(input.withEngine)
+        ? ['engine']
+        : []),
       ...(input.table === 'transcript_run' && !isTrue(input.withRunDirectory)
         ? ['directoryId']
         : []),

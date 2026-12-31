@@ -8,6 +8,7 @@ import {
   isoTime,
   laneName,
   machineName,
+  engineName,
   modelName,
   noteId,
   projectId,
@@ -159,6 +160,7 @@ export const uiTaskCreate = z
     title: sealedField('title'),
     input: sealedField('input'),
     priority: priority.optional(),
+    engine: engineName.nullable().optional(),
     model: modelName.nullable().optional(),
     effort: effort.nullable().optional(),
     lane: laneName.optional(),
@@ -186,6 +188,7 @@ export const uiTaskCreate = z
 
 const configureFields = {
   priority: priority.optional(),
+  engine: engineName.nullable().optional(),
   model: modelName.nullable().optional(),
   effort: effort.nullable().optional(),
   lane: laneName.nullable().optional(),

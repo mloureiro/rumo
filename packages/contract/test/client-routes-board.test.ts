@@ -454,6 +454,12 @@ describe('client routes: keys, passkeys, machines, feeds, documents, account, pr
     expect(parse(request, { table: 'task', withFollowUpStart: 'yes' }).success).toBe(false);
   });
 
+  it('[contract-043] the account export takes an optional flag that asks for the engine', () => {
+    const { request } = route('client.account.export');
+    expect(parse(request, { table: 'task', withEngine: 'true' }).success).toBe(true);
+    expect(parse(request, { table: 'schedule', withEngine: 'yes' }).success).toBe(false);
+  });
+
   it('[contract-030] a run list and an account export take an optional flag that asks for the directory of a run', () => {
     expect(FEATURES).toContain('run-directory');
     const runs = route('client.transcript.runs').request;

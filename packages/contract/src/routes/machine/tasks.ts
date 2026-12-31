@@ -1,7 +1,8 @@
 import { z } from 'zod';
 
 import { fencedTaskRef, taskRef } from '../../schemas/common.js';
-import { machineName, projectId, runId } from '../../schemas/ids.js';
+import { MAX_ENGINES } from '../../engines.js';
+import { engineName, machineName, projectId, runId } from '../../schemas/ids.js';
 import {
   promptEdit,
   taskConfig,
@@ -21,13 +22,20 @@ export const listTasksRoute = machineCommand('list-tasks', {
       all: z.boolean().optional(),
       projectId: projectId.optional(),
       withoutInput: z.boolean().optional(),
+      withEngine: z.literal(true).optional(),
     })
     .strict(),
   response: z.object({ tasks: z.array(wireTaskListItem) }).strict(),
 });
 
 export const getTaskRoute = machineCommand('get-task', {
-  request: z.object({ ...taskRef, withFollowUpStart: z.literal(true).optional() }).strict(),
+  request: z
+    .object({
+      ...taskRef,
+      withFollowUpStart: z.literal(true).optional(),
+      withEngine: z.literal(true).optional(),
+    })
+    .strict(),
   response: wireTask,
   errors: ['not-found'],
 });
@@ -71,7 +79,13 @@ export const editPromptRoute = machineCommand('edit-prompt', {
 });
 
 export const claimTaskRoute = machineCommand('claim-task', {
-  request: z.object({ ...taskRef, machine: machineName }).strict(),
+  request: z
+    .object({
+      ...taskRef,
+      machine: machineName,
+      engines: z.array(engineName).min(1).max(MAX_ENGINES).optional(),
+    })
+    .strict(),
   response: wireTask,
   errors: ['not-found', 'conflict', 'forbidden'],
 });

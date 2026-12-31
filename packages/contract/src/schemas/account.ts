@@ -37,6 +37,7 @@ export const accountExportQuery = z
     withRunDirectory: queryBoolean.optional(),
     withEpicRoot: queryBoolean.optional(),
     withRunDefaults: queryBoolean.optional(),
+    withEngine: queryBoolean.optional(),
   })
   .strict();
 

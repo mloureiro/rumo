@@ -18,7 +18,7 @@ const ruleOf = (when: Repeating): Partial<ScheduleDraft> => {
 };
 
 export const draftOfRepeating = (create: UiTaskCreate, when: Repeating): NewSchedule => {
-  const { id, title, input, priority, model, effort, lane, autoDone, projectId } = create;
+  const { id, title, input, priority, engine, model, effort, lane, autoDone, projectId } = create;
   const { agent, icon, labels, place } = create;
   const startAt = 'at' in when ? when.at : undefined;
   return {
@@ -26,6 +26,7 @@ export const draftOfRepeating = (create: UiTaskCreate, when: Repeating): NewSche
     title,
     input,
     ...(priority === undefined ? {} : { priority }),
+    ...(engine == null ? {} : { engine }),
     ...(model === undefined ? {} : { model }),
     ...(effort === undefined ? {} : { effort }),
     ...(lane === undefined ? {} : { lane }),

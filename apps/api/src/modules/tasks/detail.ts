@@ -5,13 +5,18 @@ import { note, task } from '../../db/schema/index.js';
 import type { ScopedDatabase } from '../database/index.js';
 import { dependenciesOf } from '../dependencies/queries.js';
 import { toThreadNote } from './notes.js';
-import { presentUiTasks } from './present.js';
+import { presentUiTasks, withEngines } from './present.js';
 import { getTask } from './queries.js';
 
 export const taskDetail = async (
   tx: ScopedDatabase,
   id: string,
-  options: { withEpic?: boolean; withWaitsFor?: boolean; withFollowUpStart?: boolean } = {},
+  options: {
+    withEpic?: boolean;
+    withWaitsFor?: boolean;
+    withFollowUpStart?: boolean;
+    withEngine?: boolean;
+  } = {},
 ): Promise<UiTaskDetail> => {
   const current = await getTask(tx, id);
   const followUps = await tx
@@ -25,16 +30,17 @@ export const taskDetail = async (
     .from(note)
     .where(eq(note.taskId, id))
     .orderBy(asc(note.createdAt), asc(note.id));
-  const shown = await presentUiTasks(tx, [
-    current,
-    ...(parent === undefined ? [] : [parent]),
-    ...followUps,
-  ]);
+  const shownRows = [current, ...(parent === undefined ? [] : [parent]), ...followUps];
+  const presented = await presentUiTasks(tx, shownRows);
+  const shown = options.withEngine === true ? withEngines(presented, shownRows) : presented;
   const firstFollowUp = parent === undefined ? 1 : 2;
+  const blockerRows = options.withWaitsFor === true ? await dependenciesOf(tx, id) : undefined;
   const blockers =
-    options.withWaitsFor === true
-      ? await presentUiTasks(tx, await dependenciesOf(tx, id))
-      : undefined;
+    blockerRows === undefined
+      ? undefined
+      : options.withEngine === true
+        ? withEngines(await presentUiTasks(tx, blockerRows), blockerRows)
+        : await presentUiTasks(tx, blockerRows);
   return {
     task: shown[0]!,
     thread: thread.map(toThreadNote),

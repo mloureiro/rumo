@@ -49,6 +49,7 @@ export const listClientTasksRoute = clientQuery('tasks/list', {
       withEpic: queryBoolean.optional(),
       withWaitsFor: queryBoolean.optional(),
       withServerNote: queryBoolean.optional(),
+      withEngine: queryBoolean.optional(),
     })
     .strict(),
   response: z.object({ tasks: z.array(uiTaskListItem) }).strict(),
@@ -62,6 +63,7 @@ export const getClientTaskRoute = clientQuery('tasks/get', {
       withEpic: queryBoolean.optional(),
       withWaitsFor: queryBoolean.optional(),
       withFollowUpStart: queryBoolean.optional(),
+      withEngine: queryBoolean.optional(),
     })
     .strict(),
   response: uiTaskDetail,

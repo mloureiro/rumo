@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 
-import { emptyResult, routeByName, routes, scheduleId } from '../src/index.js';
+import {
+  emptyResult,
+  FEATURE_LABELS,
+  FEATURES,
+  routeByName,
+  routes,
+  scheduleId,
+} from '../src/index.js';
 
 const sealed = `abe1.${'A'.repeat(38)}`;
 const blind = `abh1.${'A'.repeat(43)}`;
@@ -329,5 +336,47 @@ describe('follow-up start on the machine API', () => {
     const response = routeByName('machine.get-task')!.response as z.ZodType;
     expect(response.safeParse(wireTask).success).toBe(true);
     expect(response.safeParse({ ...wireTask, startsFollowUps: false }).success).toBe(true);
+  });
+});
+
+describe('engines on the machine API', () => {
+  const parse = (name: Parameters<typeof routeByName>[0], request: unknown) =>
+    (routeByName(name)!.request as z.ZodType).safeParse(request).success;
+  const draft = { id: task, title: sealed, input: sealed };
+  const engines = (count: number) => Array.from({ length: count }, (_, index) => `e${index}`);
+
+  it('[contract-042] engines is a feature and claim-task takes a list of one to 32 engines or none', () => {
+    expect(FEATURES).toContain('engines');
+    expect(FEATURE_LABELS.engines.length).toBeGreaterThan(0);
+    const claim = { id: task, machine: 'laptop' };
+    expect(parse('machine.claim-task', claim)).toBe(true);
+    expect(parse('machine.claim-task', { ...claim, engines: ['claude'] })).toBe(true);
+    expect(parse('machine.claim-task', { ...claim, engines: engines(32) })).toBe(true);
+    expect(parse('machine.claim-task', { ...claim, engines: [] })).toBe(false);
+    expect(parse('machine.claim-task', { ...claim, engines: engines(33) })).toBe(false);
+    expect(parse('machine.claim-task', { ...claim, engines: ['Codex'] })).toBe(false);
+  });
+
+  it('[contract-042] add-task takes an engine and configure-task an engine or null, and neither needs one', () => {
+    expect(parse('machine.add-task', draft)).toBe(true);
+    expect(parse('machine.add-task', { ...draft, engine: 'codex' })).toBe(true);
+    expect(parse('machine.add-task', { ...draft, engine: null })).toBe(false);
+    expect(parse('machine.configure-task', { id: task, engine: null })).toBe(true);
+    expect(parse('machine.configure-task', { id: task, engine: 'claude:kimi' })).toBe(true);
+    expect(parse('machine.configure-task', { id: task, engine: 'Codex' })).toBe(false);
+  });
+
+  it('[contract-043] a machine read asks for the engine with a flag, and a task carries it or not', () => {
+    expect(parse('machine.list-tasks', { withEngine: true })).toBe(true);
+    expect(parse('machine.list-tasks', { withEngine: false })).toBe(false);
+    expect(parse('machine.get-task', { id: task, withEngine: true })).toBe(true);
+    expect(parse('machine.get-task', { id: task, withEngine: false })).toBe(false);
+    expect(parse('machine.list-schedules', { withEngine: true })).toBe(true);
+    expect(parse('machine.list-schedules', { withEngine: false })).toBe(false);
+    const response = routeByName('machine.get-task')!.response as z.ZodType;
+    expect(response.safeParse(wireTask).success).toBe(true);
+    expect(response.safeParse({ ...wireTask, engine: null }).success).toBe(true);
+    expect(response.safeParse({ ...wireTask, engine: 'codex' }).success).toBe(true);
+    expect(response.safeParse({ ...wireTask, engine: 'Codex' }).success).toBe(false);
   });
 });

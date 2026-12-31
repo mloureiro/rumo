@@ -608,6 +608,39 @@ describe('client routes: tasks, schedules, transcript, me, revision, events', ()
     ).toBe(false);
   });
 
+  it('[contract-042] tasks and schedules take an engine on the browser routes, or none to keep it', () => {
+    const create = route('client.tasks.create').request;
+    const draft = { id: task, title: sealed, input: sealed };
+    expect(parse(create, draft).success).toBe(true);
+    expect(parse(create, { ...draft, engine: 'codex' }).success).toBe(true);
+    expect(parse(create, { ...draft, engine: null }).success).toBe(true);
+    expect(parse(create, { ...draft, engine: 'Codex' }).success).toBe(false);
+    const configure = route('client.tasks.configure').request;
+    expect(parse(configure, { id: task, engine: null }).success).toBe(true);
+    expect(parse(configure, { id: task, engine: 'claude:kimi' }).success).toBe(true);
+    const update = route('client.schedules.update').request;
+    expect(parse(update, scheduleUpdate).success).toBe(true);
+    expect(parse(update, { ...scheduleUpdate, engine: 'codex' }).success).toBe(true);
+    expect(parse(update, { ...scheduleUpdate, engine: null }).success).toBe(true);
+    expect(parse(update, { ...scheduleUpdate, engine: 'Codex' }).success).toBe(false);
+  });
+
+  it('[contract-043] the browser reads ask for the engine with a flag, and a task or schedule carries it or not', () => {
+    for (const name of ['client.tasks.list', 'client.tasks.get', 'client.schedules.list']) {
+      const { request } = route(name);
+      const base = name === 'client.tasks.get' ? { id: task } : {};
+      expect(parse(request, { ...base, withEngine: 'true' }).success, name).toBe(true);
+      expect(parse(request, { ...base, withEngine: 'yes' }).success, name).toBe(false);
+    }
+    const detail = route('client.tasks.get').response;
+    const opened = { thread: [], followUps: [], parent: null };
+    expect(parse(detail, { task: uiTask, ...opened }).success).toBe(true);
+    expect(parse(detail, { task: { ...uiTask, engine: 'codex' }, ...opened }).success).toBe(true);
+    expect(parse(detail, { task: { ...uiTask, engine: null }, ...opened }).success).toBe(true);
+    const list = route('client.schedules.list').response;
+    expect(parse(list, { schedules: [{ ...wireSchedule, engine: 'codex' }] }).success).toBe(true);
+  });
+
   it('[contract-003] schedule routes carry the scheduling module and the schedules feature', () => {
     for (const entry of clientRoutes.filter((candidate) =>
       candidate.path.includes('/schedules/'),

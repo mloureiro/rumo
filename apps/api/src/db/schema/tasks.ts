@@ -27,7 +27,7 @@ import {
 } from './enums.js';
 import { owner } from './owner.js';
 import { project } from './projects.js';
-import { envelopeCondition, sealedChecks, tenantPolicy } from './tenancy.js';
+import { engineNameCondition, envelopeCondition, sealedChecks, tenantPolicy } from './tenancy.js';
 import { maxLengthOf } from '../sealed-columns.js';
 
 export const task = pgTable(
@@ -39,6 +39,7 @@ export const task = pgTable(
     input: text('input').notNull(),
     status: taskStatus('status').notNull().default('todo'),
     priority: taskPriority('priority').notNull().default('normal'),
+    engine: text('engine'),
     model: text('model'),
     effort: taskEffort('effort'),
     requestedLane: text('requested_lane'),
@@ -94,6 +95,7 @@ export const task = pgTable(
   (t) => [
     primaryKey({ columns: [t.owner, t.id] }),
     unique('task_owner_dedupe_key_unique').on(t.owner, t.dedupeKey),
+    check('task_engine_shape', engineNameCondition(t.engine)),
     check('task_watch_stops_count', sql`cardinality(${t.watchStops}) <= 256`),
     foreignKey({
       name: 'task_project_fk',

@@ -16,7 +16,7 @@ import {
 import { taskEffort, taskPriority } from './enums.js';
 import { owner } from './owner.js';
 import { project } from './projects.js';
-import { sealedChecks, tenantPolicy } from './tenancy.js';
+import { engineNameCondition, sealedChecks, tenantPolicy } from './tenancy.js';
 
 export const schedule = pgTable(
   'schedule',
@@ -26,6 +26,7 @@ export const schedule = pgTable(
     title: text('title').notNull(),
     input: text('input').notNull(),
     priority: taskPriority('priority').notNull().default('normal'),
+    engine: text('engine'),
     model: text('model'),
     effort: taskEffort('effort'),
     requestedLane: text('requested_lane'),
@@ -58,6 +59,7 @@ export const schedule = pgTable(
   },
   (t) => [
     primaryKey({ columns: [t.owner, t.id] }),
+    check('schedule_engine_shape', engineNameCondition(t.engine)),
     check(
       'schedule_one_rule',
       sql`(${t.everyMs} is not null)::int + (${t.cron} is not null)::int + (${t.afterScheduleId} is not null)::int = 1`,

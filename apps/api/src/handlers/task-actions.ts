@@ -245,6 +245,7 @@ export const createTaskActionHandlers =
             withEpic: isTrue(input.withEpic),
             withWaitsFor: isTrue(input.withWaitsFor),
             withFollowUpStart: isTrue(input.withFollowUpStart),
+            withEngine: isTrue(input.withEngine),
           });
           requireKnown(vocabulary, contractOf(request), [
             detail.task,
