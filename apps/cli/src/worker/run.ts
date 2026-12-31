@@ -42,7 +42,7 @@ import { autoTitle, type TitleWriter } from './auto-title.js';
 import { failureNote } from './failure-note.js';
 import { knownContextWindow, recordContextWindows } from './context-window.js';
 import type { Engine, EngineEvent, PreparedRun, ProcessStarter } from './engines/engine.js';
-import { selectEngine, titleWriterFor } from './engines/registry.js';
+import { engineHost, selectEngine, titleWriterFor } from './engines/registry.js';
 import {
   LANE_PAUSE_NOTICE,
   NOT_MARKED_DONE,
@@ -162,7 +162,7 @@ export async function runWorker(
   const locks = createWorktreeLocks(ctx.dirs.state, ctx.rt.exec);
   const watches = new WatchStore(ctx.dirs.state);
   const config = loadDispatchConfig(ctx.dirs.config);
-  const host = { rt: ctx.rt, stateDir: ctx.dirs.state, start: deps.startClaude };
+  const host = engineHost(ctx, deps.startClaude);
   const engine = deps.engine ?? selectEngine(null, host);
   const clock = deps.now ?? ((): number => clockNow(ctx.rt.env));
   const logFile = workerLogFile(ctx, task);
@@ -768,7 +768,7 @@ export async function runWorker(
           homedir: ctx.rt.homedir,
           result: turn === null ? null : { text: turn.text },
           exitCode: code,
-          reason: engine.failureReason,
+          reason: (input) => engine.failureReason(input),
         }),
       );
       outcome = 1;

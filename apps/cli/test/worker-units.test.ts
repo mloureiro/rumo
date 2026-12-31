@@ -225,6 +225,7 @@ describe('the Claude engine translator', () => {
 describe('the engine registry', () => {
   const host = {
     rt: { env: {}, homedir: '/srv/ana', exec: execFileText },
+    configDir: '/tmp/config',
     stateDir: '/tmp/state',
   };
 

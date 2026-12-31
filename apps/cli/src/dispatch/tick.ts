@@ -38,7 +38,7 @@ import {
   reachedWindows,
   sendUsage,
 } from './usage.js';
-import { selectEngine } from '../worker/engines/registry.js';
+import { engineHost, selectEngine } from '../worker/engines/registry.js';
 import { releaseFinishedWorktrees } from './worktrees.js';
 import { applyWatchStops, dropFinishedWatches, wakeDue } from './waits.js';
 import { workerAlive } from './sweep.js';
@@ -144,7 +144,7 @@ export interface TickResult {
 
 export async function runTick(env: TickEnv): Promise<TickResult> {
   const { ctx, s, config, records, log } = env;
-  const host = { rt: ctx.rt, stateDir: ctx.dirs.state };
+  const host = engineHost(ctx);
   const start = env.now();
   const previous = records.lastTick();
   const afterGap = previous !== null && start.getTime() - previous.getTime() > SLEEP_GAP_MS;

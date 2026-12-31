@@ -14,6 +14,7 @@ export type ProcessStarter = (
 
 export interface EngineHost {
   readonly rt: Pick<Runtime, 'env' | 'homedir' | 'exec'>;
+  readonly configDir: string;
   readonly stateDir: string;
   readonly start?: ProcessStarter | undefined;
 }

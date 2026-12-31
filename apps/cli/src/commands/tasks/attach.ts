@@ -7,7 +7,7 @@ import { CliError, ReportedFailure, UsageError } from '../../errors.js';
 import { plain } from '../../domain/rules.js';
 import { readLocalDirectories } from '../../directories/local.js';
 import { ApiError } from '../../transport/errors.js';
-import { selectEngine } from '../../worker/engines/registry.js';
+import { engineHost, selectEngine } from '../../worker/engines/registry.js';
 import type { Context } from '../context.js';
 import { refuseInRun, resolveTask, session } from './support.js';
 
@@ -44,7 +44,7 @@ export async function runAttach(
     }
     throw error;
   }
-  const engine = selectEngine(null, { rt: ctx.rt, stateDir: ctx.dirs.state });
+  const engine = selectEngine(null, engineHost(ctx));
   if (wire.sessionId === null) {
     throw new UsageError(`${id} has no ${engine.labels.session} to attach to`);
   }
