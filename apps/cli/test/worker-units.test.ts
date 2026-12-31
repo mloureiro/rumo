@@ -18,10 +18,10 @@ import {
   checkTitle,
   matchTitleRule,
   parseTitleRules,
-  smallModelTitleWriter,
-  titleArguments,
   titleQuestion,
 } from '../src/worker/auto-title.js';
+import { smallModelTitleWriter, titleArguments } from '../src/worker/engines/claude/title.js';
+import { probeClaude } from '../src/worker/engines/claude/probe.js';
 import { parseHookInput, runHook } from '../src/worker/hook.js';
 import {
   AGENT_PERMISSION_MODE,
@@ -223,13 +223,31 @@ describe('the Claude engine translator', () => {
 });
 
 describe('the engine registry', () => {
-  const host = { stateDir: '/tmp/state' };
+  const host = {
+    rt: { env: {}, homedir: '/home/me', exec: execFileText },
+    stateDir: '/tmp/state',
+  };
 
   it.each([
     ['null', null],
     ['claude', 'claude'],
   ])('[cli-147] %s picks Claude Code', (_, value) => {
     expect(selectEngine(value, host).value).toBe('claude');
+  });
+
+  it.each([
+    ['2.1.3 (Claude Code)\n', 0, { installed: true, version: '2.1.3' }],
+    ['', 0, { installed: true, version: null }],
+    ['command failed', 1, { installed: false, version: null }],
+  ])('[cli-149] probes the program: %j exit %i', async (stdout, code, expected) => {
+    expect(await probeClaude(async () => ({ code, stdout }))).toEqual(expected);
+  });
+
+  it('[cli-149] probes a program that is not installed as absent', async () => {
+    const missing = async (): Promise<never> => {
+      throw Object.assign(new Error('spawn claude ENOENT'), { code: 'ENOENT' });
+    };
+    expect(await probeClaude(missing)).toEqual({ installed: false, version: null });
   });
 
   it.each([

@@ -38,11 +38,11 @@ import { openSession, type Session } from '../transport/session.js';
 import { WatchStore } from '../watch/store.js';
 import { eventText } from '../watch/wake.js';
 import { keepAwake } from './awake.js';
-import { autoTitle, smallModelTitleWriter, type TitleWriter } from './auto-title.js';
+import { autoTitle, type TitleWriter } from './auto-title.js';
 import { failureNote } from './failure-note.js';
 import { knownContextWindow, recordContextWindows } from './context-window.js';
 import type { Engine, EngineEvent, PreparedRun, ProcessStarter } from './engines/engine.js';
-import { selectEngine } from './engines/registry.js';
+import { selectEngine, titleWriterFor } from './engines/registry.js';
 import {
   LANE_PAUSE_NOTICE,
   NOT_MARKED_DONE,
@@ -162,8 +162,8 @@ export async function runWorker(
   const locks = createWorktreeLocks(ctx.dirs.state, ctx.rt.exec);
   const watches = new WatchStore(ctx.dirs.state);
   const config = loadDispatchConfig(ctx.dirs.config);
-  const engine =
-    deps.engine ?? selectEngine(null, { stateDir: ctx.dirs.state, start: deps.startClaude });
+  const host = { rt: ctx.rt, stateDir: ctx.dirs.state, start: deps.startClaude };
+  const engine = deps.engine ?? selectEngine(null, host);
   const clock = deps.now ?? ((): number => clockNow(ctx.rt.env));
   const logFile = workerLogFile(ctx, task);
   mkdirSync(path.dirname(logFile), { recursive: true, mode: 0o700 });
@@ -647,7 +647,7 @@ export async function runWorker(
     s,
     task: opened,
     cwd,
-    write: deps.titleWriter ?? smallModelTitleWriter(ctx.rt.exec),
+    write: deps.titleWriter ?? titleWriterFor(host),
     signal: titling.signal,
     log,
   });

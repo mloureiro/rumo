@@ -35,11 +35,10 @@ import {
   describeReached,
   earliestReset,
   isBelowPriority,
-  readStoredUsage,
   reachedWindows,
   sendUsage,
 } from './usage.js';
-import { usageFile } from '../worker/engines/claude/engine.js';
+import { selectEngine } from '../worker/engines/registry.js';
 import { releaseFinishedWorktrees } from './worktrees.js';
 import { applyWatchStops, dropFinishedWatches, wakeDue } from './waits.js';
 import { workerAlive } from './sweep.js';
@@ -145,6 +144,7 @@ export interface TickResult {
 
 export async function runTick(env: TickEnv): Promise<TickResult> {
   const { ctx, s, config, records, log } = env;
+  const host = { rt: ctx.rt, stateDir: ctx.dirs.state };
   const start = env.now();
   const previous = records.lastTick();
   const afterGap = previous !== null && start.getTime() - previous.getTime() > SLEEP_GAP_MS;
@@ -214,7 +214,7 @@ export async function runTick(env: TickEnv): Promise<TickResult> {
     else if (task.wire.notBefore !== null) delayed.push(new Date(task.wire.notBefore));
   }
 
-  const usage = readStoredUsage(usageFile(ctx.dirs.state));
+  const usage = selectEngine(null, host).usage?.read() ?? {};
   const reached =
     config.usageLimits === null
       ? []
@@ -397,7 +397,7 @@ export async function runTick(env: TickEnv): Promise<TickResult> {
   }
   try {
     const paths = readLocalDirectories(ctx.dirs.config).entries.map((entry) => entry.path);
-    if (await sendCatalog(s, ctx.rt, paths, config.lanes)) log('CATALOG sent');
+    if (await sendCatalog(s, host, paths, config.lanes)) log('CATALOG sent');
   } catch (error) {
     log(`WARN sending the catalog failed: ${message(error)}`);
   }

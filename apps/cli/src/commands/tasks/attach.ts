@@ -7,6 +7,7 @@ import { CliError, ReportedFailure, UsageError } from '../../errors.js';
 import { plain } from '../../domain/rules.js';
 import { readLocalDirectories } from '../../directories/local.js';
 import { ApiError } from '../../transport/errors.js';
+import { selectEngine } from '../../worker/engines/registry.js';
 import type { Context } from '../context.js';
 import { refuseInRun, resolveTask, session } from './support.js';
 
@@ -43,7 +44,10 @@ export async function runAttach(
     }
     throw error;
   }
-  if (wire.sessionId === null) throw new UsageError(`${id} has no Claude session to attach to`);
+  const engine = selectEngine(null, { rt: ctx.rt, stateDir: ctx.dirs.state });
+  if (wire.sessionId === null) {
+    throw new UsageError(`${id} has no ${engine.labels.session} to attach to`);
+  }
   let workdir: string | null = null;
   if (wire.directoryId !== null) {
     workdir =
@@ -71,24 +75,25 @@ export async function runAttach(
         : `the directory of ${id} is not there: ${plain(workdir)}`,
     );
   }
-  const args = [
-    ...(options.desktop === true ? ['--desktop'] : []),
-    '--resume',
-    wire.sessionId,
-    ...(options.fork === true ? ['--fork-session'] : []),
-  ];
+  const command = engine.attachCommand(wire.sessionId, {
+    fork: options.fork === true,
+    desktop: options.desktop === true,
+  });
+  if ('refused' in command) throw new UsageError(command.refused);
   if (ctx.dryRun) {
-    ctx.out(`DRY claude ${args.join(' ')}  (in ${plain(workdir)})`);
+    ctx.out(`DRY ${command.program} ${command.args.join(' ')}  (in ${plain(workdir)})`);
     return;
   }
   let code: number;
   try {
-    code = await ctx.rt.spawnInteractive('claude', args, { cwd: workdir });
+    code = await ctx.rt.spawnInteractive(command.program, command.args, { cwd: workdir });
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-      throw new CliError('claude is not on the PATH: install Claude Code to attach to a session');
+      throw new CliError(
+        `${command.program} is not on the PATH: install ${engine.labels.name} to attach to a session`,
+      );
     }
     throw error;
   }
-  if (code !== 0) throw new ReportedFailure(code, `claude exited with code ${code}`);
+  if (code !== 0) throw new ReportedFailure(code, `${command.program} exited with code ${code}`);
 }

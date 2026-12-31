@@ -5,8 +5,9 @@ import { setCatalogRoute } from '@rumo/contract';
 import { bindings, blindIndex, seal } from '@rumo/sealing';
 import { parse } from 'yaml';
 
-import type { Runtime } from '../runtime.js';
 import type { Session } from '../transport/session.js';
+import type { EngineHost } from '../worker/engines/engine.js';
+import { selectEngine } from '../worker/engines/registry.js';
 import type { Lane } from './config.js';
 
 export interface CatalogSkill {
@@ -54,20 +55,18 @@ export function readSkills(root: string): CatalogSkill[] {
 }
 
 export function catalogDocument(
-  rt: Pick<Runtime, 'env' | 'homedir'>,
+  host: EngineHost,
   directories: readonly string[],
   lanes: readonly Lane[],
 ): string {
-  const configured = rt.env.CLAUDE_CONFIG_DIR;
-  const root =
-    configured !== undefined && configured !== '' ? configured : path.join(rt.homedir, '.claude');
+  const roots = selectEngine(null, host).skillRoots();
   const dirs: Record<string, CatalogSkill[]> = {};
   for (const directory of directories) {
-    const skills = readSkills(path.join(directory, '.claude'));
+    const skills = readSkills(roots.project(directory));
     if (skills.length > 0) dirs[directory] = skills;
   }
   return JSON.stringify({
-    skills: readSkills(root),
+    skills: readSkills(roots.user),
     dirs,
     lanes: lanes.map(({ name, default: isDefault }) => ({ name, default: isDefault })),
   });
@@ -75,12 +74,12 @@ export function catalogDocument(
 
 export async function sendCatalog(
   s: Session,
-  rt: Pick<Runtime, 'env' | 'homedir'>,
+  host: EngineHost,
   directories: readonly string[],
   lanes: readonly Lane[],
 ): Promise<boolean> {
   if (s.dryRun) return false;
-  const document = catalogDocument(rt, directories, lanes);
+  const document = catalogDocument(host, directories, lanes);
   const index = await blindIndex(s.keys, `catalog:${s.machine}:${document}`);
   if (index === s.info.catalogIndex) return false;
   await s.command(setCatalogRoute, {

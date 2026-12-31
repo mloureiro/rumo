@@ -14,12 +14,14 @@ import type {
   PreparedRun,
   ProcessStarter,
 } from '../engine.js';
+import { claudeAttachArguments } from './attach.js';
 import { openChannel } from './channel.js';
 import { claudeFailureReason } from './failure.js';
 import { claudeArguments } from './invocation.js';
+import { probeClaude } from './probe.js';
+import { CLAUDE_PROGRAM as PROGRAM } from './program.js';
+import { claudeSkillRoots } from './skills.js';
 import { createClaudeTranslator } from './translate.js';
-
-const PROGRAM = 'claude';
 
 export const usageFile = (stateDir: string): string => path.join(stateDir, 'usage.json');
 
@@ -102,8 +104,14 @@ export function createClaudeEngine(host: EngineHost): Engine {
     value: 'claude',
     labels: { name: 'Claude Code', program: PROGRAM, session: 'Claude session' },
     usage: fileUsageStore(usageFile(host.stateDir)),
+    probe: () => probeClaude(host.rt.exec),
     newSessionId: () => randomUUID(),
     prepare: (input) => prepareRun(input, host),
     failureReason: claudeFailureReason,
+    attachCommand: (sessionId, options) => ({
+      program: PROGRAM,
+      args: claudeAttachArguments(sessionId, options),
+    }),
+    skillRoots: () => claudeSkillRoots(host.rt),
   };
 }

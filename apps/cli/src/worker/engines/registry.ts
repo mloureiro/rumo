@@ -1,5 +1,7 @@
 import { CliError } from '../../errors.js';
+import type { TitleWriter } from '../auto-title.js';
 import { claudeFamily } from './claude/family.js';
+import { smallModelTitleWriter } from './claude/title.js';
 import type { Engine, EngineFamily, EngineHost } from './engine.js';
 
 const ENGINE_VALUE = /^([a-z][a-z0-9-]{0,15})(?::([a-z0-9][a-z0-9-]{0,31}))?$/;
@@ -12,6 +14,10 @@ export function parseEngineValue(value: string | null): { family: string; option
   if (parts?.[1] === undefined)
     throw new CliError(`the engine ${JSON.stringify(value)} is not valid`);
   return { family: parts[1], option: parts[2] ?? null };
+}
+
+export function titleWriterFor(host: EngineHost): TitleWriter {
+  return smallModelTitleWriter(host.rt.exec);
 }
 
 export function selectEngine(value: string | null, host: EngineHost): Engine {

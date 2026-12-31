@@ -2,6 +2,7 @@ import type { ChildProcess } from 'node:child_process';
 
 import type { AgentDefinition } from '../../agents/definition.js';
 import type { StoredUsage } from '../../dispatch/usage.js';
+import type { Runtime } from '../../runtime.js';
 import type { RunPlan } from '../plan.js';
 import type { RateLimitReading } from '../rate-limit.js';
 import type { ContextReading, Draft } from '../stream.js';
@@ -12,6 +13,7 @@ export type ProcessStarter = (
 ) => ChildProcess;
 
 export interface EngineHost {
+  readonly rt: Pick<Runtime, 'env' | 'homedir' | 'exec'>;
   readonly stateDir: string;
   readonly start?: ProcessStarter | undefined;
 }
@@ -42,9 +44,30 @@ export interface Engine {
   readonly value: string;
   readonly labels: EngineLabels;
   readonly usage: UsageStore | null;
+  probe(): Promise<EngineProbe>;
   newSessionId(): string | null;
   prepare(input: EngineRunInput): PreparedRun;
   failureReason(input: FailureReasonInput): string;
+  attachCommand(sessionId: string, options: AttachOptions): AttachCommand;
+  skillRoots(): SkillRoots;
+}
+
+export interface EngineProbe {
+  readonly installed: boolean;
+  readonly version: string | null;
+}
+
+export interface AttachOptions {
+  readonly fork: boolean;
+  readonly desktop: boolean;
+}
+
+export type AttachCommand =
+  { readonly program: string; readonly args: readonly string[] } | { readonly refused: string };
+
+export interface SkillRoots {
+  readonly user: string;
+  readonly project: (directory: string) => string;
 }
 
 export interface EngineRunInput {

@@ -1479,8 +1479,11 @@ describe('a run on an engine that picks its own session id', () => {
       value: 'fake',
       labels: { name: 'Fake', program: 'fake', session: 'Fake session' },
       usage: null,
+      probe: async () => ({ installed: true, version: null }),
       newSessionId: () => null,
       failureReason: () => 'failed',
+      attachCommand: () => ({ refused: 'not attachable' }),
+      skillRoots: () => ({ user: '/fake', project: (directory) => `${directory}/.fake` }),
       prepare: () => ({
         cleanup: () => undefined,
         start: (onEvent) => {
