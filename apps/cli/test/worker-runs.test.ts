@@ -844,15 +844,25 @@ describe('the engine of a task', () => {
     },
   );
 
-  it('[cli-162] fails the start of a task on an engine this worker does not have, naming the engine and the machine', async () => {
-    const { stub, context, fast, entries } = await setup('hello');
-    stub.patch(TASK, { engine: 'codex' });
-    expect(await runWorker(context, TASK, fast)).toBe(1);
-    expect(entries()).toEqual([]);
-    expect(await plain(stub, String(stub.bodies('fail')[0]?.body))).toBe(
-      'The worker could not start: Codex is not installed on test-machine.',
-    );
-  });
+  it.each([
+    {
+      engine: 'codex',
+      note: 'The worker could not start: Codex is not installed on test-machine.',
+    },
+    {
+      engine: 'claude:kimi',
+      note: 'The worker could not start: endpoint profile kimi is not on this machine',
+    },
+  ])(
+    '[cli-162] fails the start of a task on $engine, which this worker does not have, with a note',
+    async (row) => {
+      const { stub, context, fast, entries } = await setup('hello');
+      stub.patch(TASK, { engine: row.engine });
+      expect(await runWorker(context, TASK, fast)).toBe(1);
+      expect(entries()).toEqual([]);
+      expect(await plain(stub, String(stub.bodies('fail')[0]?.body))).toBe(row.note);
+    },
+  );
 });
 
 describe('an agent that cannot be started', () => {

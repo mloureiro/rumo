@@ -57,10 +57,15 @@ describe('what a tick asks for and claims by engine', () => {
     expect(cli.stdout()).toContain('SKIP codexAAA runs on codex, which this machine does not have');
   });
 
-  it('[cli-160] claims a task of an engine the machine reports, sending it in the claim list', async () => {
-    reported.extra = [CODEX];
+  it('[cli-160] claims a skipped task on a later tick once the machine reports its engine, sending it in the claim list', async () => {
+    reported.extra = [];
     const { stub, cli } = await rig({ env: PROCESS });
     await stub.addTask({ id: 'codexAAA', status: 'todo', engine: 'codex' });
+    expect(await cli.run('internal', 'dispatch')).toBe(0);
+    expect(cli.stdout()).toContain('SKIP codexAAA runs on codex, which this machine does not have');
+    expect(stub.tasks.get('codexAAA')?.status).toBe('todo');
+    expect(claimed(stub)).toEqual([]);
+    reported.extra = [CODEX];
     expect(await cli.run('internal', 'dispatch')).toBe(0);
     expect(claimed(stub)).toEqual(['codexAAA']);
     expect(stub.bodies('claim-task')[0]?.engines).toEqual(['claude', 'codex']);
