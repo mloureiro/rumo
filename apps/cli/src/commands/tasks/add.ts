@@ -260,7 +260,7 @@ export async function runAdd(ctx: Context, options: AddOptions): Promise<void> {
   if (waitsForInputs.length > 0) s.require('dependencies');
   if (engine !== undefined) {
     s.require('engines');
-    await noteMissingEngine(ctx, engine, ctx.err);
+    noteMissingEngine(ctx, engine, ctx.err);
   }
   const parent =
     options.parent === undefined ? undefined : await fetchParent(ctx, s, options.parent);

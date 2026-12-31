@@ -43,21 +43,12 @@ export function missingEngine(value: string | null): string | null {
   return family.charAt(0).toUpperCase() + family.slice(1);
 }
 
-export async function localEngines(host: EngineHost): Promise<CatalogEngine[]> {
-  return Promise.all(
-    FAMILIES.map(async (family) => {
-      const engine = family.select(null, host);
-      const probe = await engine.probe();
-      return {
-        id: engine.value,
-        version: probe.version?.slice(0, 64) ?? null,
-        supported: probe.installed,
-        ...(probe.installed
-          ? {}
-          : { problem: `${engine.labels.program} was not found on this machine` }),
-      };
-    }),
-  );
+export function localEngines(host: EngineHost): CatalogEngine[] {
+  return FAMILIES.map((family) => ({
+    id: family.select(null, host).value,
+    version: null,
+    supported: true,
+  }));
 }
 
 export function claimableEngines(engines: readonly CatalogEngine[]): string[] {

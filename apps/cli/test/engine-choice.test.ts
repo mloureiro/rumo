@@ -11,8 +11,8 @@ vi.mock('../src/worker/engines/registry.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../src/worker/engines/registry.js')>();
   return {
     ...actual,
-    localEngines: async (host: Parameters<typeof actual.localEngines>[0]) => [
-      ...(await actual.localEngines(host)),
+    localEngines: (host: Parameters<typeof actual.localEngines>[0]) => [
+      ...actual.localEngines(host),
       ...reported.extra,
     ],
   };
@@ -21,10 +21,6 @@ vi.mock('../src/worker/engines/registry.js', async (importOriginal) => {
 const rig = useRig();
 const PROCESS = { RUMO_WORKER_SPAWN: 'process' } as const;
 const WITHOUT_ENGINES = FEATURES.filter((feature) => feature !== 'engines');
-const installed = (version: () => string) => (file: string) =>
-  file === 'claude'
-    ? Promise.resolve({ code: 0, stdout: `${version()} (Claude Code)` })
-    : Promise.reject(new Error('exec is not available'));
 const CODEX: CatalogEngine = { id: 'codex', version: '0.9.0', supported: true };
 
 function claimed(stub: ApiStub): string[] {
@@ -93,22 +89,17 @@ describe('the engines in the machine catalog', () => {
       ],
     };
     reported.extra = [fake];
-    let version = '2.1.3';
-    const { stub, cli } = await rig({ env: PROCESS, exec: installed(() => version) });
+    const { stub, cli } = await rig({ env: PROCESS });
     expect(await cli.run('internal', 'dispatch')).toBe(0);
     expect((await published(stub, 0)).engines).toEqual([
-      { id: 'claude', version: '2.1.3', supported: true },
+      { id: 'claude', version: null, supported: true },
       fake,
     ]);
     expect(await cli.run('internal', 'dispatch')).toBe(0);
     expect(stub.bodies('set-catalog')).toHaveLength(1);
-    version = '2.2.0';
+    reported.extra = [{ ...fake, version: '0.9.1' }];
     expect(await cli.run('internal', 'dispatch')).toBe(0);
     expect(stub.bodies('set-catalog')).toHaveLength(2);
-    expect((await published(stub, 1)).engines[0]).toEqual({
-      id: 'claude',
-      version: '2.2.0',
-      supported: true,
-    });
+    expect((await published(stub, 1)).engines[1]).toMatchObject({ id: 'codex', version: '0.9.1' });
   });
 });

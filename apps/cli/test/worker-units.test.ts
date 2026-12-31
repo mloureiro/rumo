@@ -256,28 +256,26 @@ describe('the engine registry', () => {
     expect(await probeClaude(missing)).toEqual({ installed: false, version: null });
   });
 
-  it('[cli-158] reports the engines of this machine from the probe and claims Claude Code even when its program is missing', async () => {
-    const found = {
+  it('[cli-158] reports the engines of this machine without running any program and claims Claude Code always', () => {
+    const spawned: string[] = [];
+    const watched = {
       ...host,
-      rt: { ...host.rt, exec: async () => ({ code: 0, stdout: '2.1.3 (Claude Code)' }) },
-    };
-    const lost = { ...host, rt: { ...host.rt, exec: async () => ({ code: 1, stdout: '' }) } };
-    const present = await localEngines(found);
-    const absent = await localEngines(lost);
-    expect(present).toEqual([{ id: 'claude', version: '2.1.3', supported: true }]);
-    expect(absent).toEqual([
-      {
-        id: 'claude',
-        version: null,
-        supported: false,
-        problem: 'claude was not found on this machine',
+      rt: {
+        ...host.rt,
+        exec: async (file: string) => {
+          spawned.push(file);
+          return { code: 0, stdout: '' };
+        },
       },
-    ]);
-    expect(claimableEngines(present)).toEqual(['claude']);
-    expect(claimableEngines(absent)).toEqual(['claude']);
+    };
+    const listed = localEngines(watched);
+    expect(listed).toEqual([{ id: 'claude', version: null, supported: true }]);
+    expect(spawned).toEqual([]);
+    expect(claimableEngines(listed)).toEqual(['claude']);
+    expect(claimableEngines([])).toEqual(['claude']);
     expect(
       claimableEngines([
-        ...present,
+        ...listed,
         { id: 'codex', version: '0.9.0', supported: true },
         { id: 'other', version: null, supported: false },
       ]),

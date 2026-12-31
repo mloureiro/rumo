@@ -405,7 +405,7 @@ export async function runSchedule(
   const s = await session(ctx);
   if (args.engine !== undefined) {
     s.require('engines');
-    await noteMissingEngine(ctx, args.engine, ctx.err);
+    noteMissingEngine(ctx, args.engine, ctx.err);
   }
   if (args.everyMs !== undefined || args.crons.length > 0 || args.after !== undefined) {
     s.require('schedules');

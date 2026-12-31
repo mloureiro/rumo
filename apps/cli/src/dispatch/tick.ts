@@ -180,7 +180,7 @@ export async function runTick(env: TickEnv): Promise<TickResult> {
     log(`WARN delivering kept messages failed: ${message(error)}`);
   }
 
-  const engines = await localEngines(host);
+  const engines = localEngines(host);
   const claimable = s.supports('engines') ? claimableEngines(engines) : null;
   const listed = await Promise.all(
     (

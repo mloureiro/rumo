@@ -217,7 +217,7 @@ async function engineChange(
       `${id} resumes its ${effectiveEngine(wire.engine)} session; a session never moves to another engine. Add --drop-session to start fresh on ${shown} at its next run.`,
     );
   }
-  if (engine !== null) await noteMissingEngine(ctx, engine, ctx.out);
+  if (engine !== null) noteMissingEngine(ctx, engine, ctx.out);
   return {
     config: { engine },
     done: `${id} runs on ${shown} from its next run on${dropsSession ? '; its session was dropped' : ''}`,

@@ -189,7 +189,7 @@ async function changeSettings(
         ? null
         : checkedEngine(options.engine);
   if (engine !== undefined) s.require('engines');
-  if (typeof engine === 'string') await noteMissingEngine(ctx, engine, ctx.err);
+  if (typeof engine === 'string') noteMissingEngine(ctx, engine, ctx.err);
 
   const crons = options.cron === undefined ? undefined : checkedCrons(options.cron);
   const repeatFlags = [
