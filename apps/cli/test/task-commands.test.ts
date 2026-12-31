@@ -1563,6 +1563,9 @@ describe('rumo task set and unset', () => {
           "taskAAAA is a fork of taskBBBB: a fork runs on its parent's engine",
         );
       }
+      cli.reset();
+      expect(await cli.run('task', 'taskAAAA', 'set', 'engine', 'claude')).toBe(0);
+      expect(cli.stdout()).toContain('taskAAAA already runs on claude');
     }
     expect(stub.bodies('configure-task')).toEqual([]);
   });
