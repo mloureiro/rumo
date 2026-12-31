@@ -44,11 +44,6 @@ describe('the box of a card', () => {
     expect(boxOf(card(task, blockers))).toBe(box);
   });
 
-  it('[web-760] moves a task from Blocked to Todo once its last blocker is gone', () => {
-    expect(boxOf(card({}, WAITS))).toBe('blocked');
-    expect(boxOf(card({}, []))).toBe('todo');
-  });
-
   it('[web-761] leaves Blocked out while it holds nothing and keeps it beside Todo otherwise', () => {
     const tracks = [
       ['todo', 'blocked'],

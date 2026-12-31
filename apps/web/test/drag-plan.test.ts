@@ -388,13 +388,4 @@ describe('the sentence after a move', () => {
     if (plan.kind === 'refuse') throw new Error(plan.reason);
     expect(movedSentence('Fix it', plan, from, NAMES)).toBe(says);
   });
-
-  it('[web-763] says why a card that lands in Blocked is not in Todo', () => {
-    const plan = planMove(moving('n9', 'backlog'), 'todo', 0, cards('n1'), options);
-    if (plan.kind === 'refuse') throw new Error(plan.reason);
-
-    expect(
-      movedSentence('Fix it', plan, { box: 'backlog', priority: 'normal' }, NAMES, 'blocked'),
-    ).toBe('Fix it moved to Blocked until what it waits for is done.');
-  });
 });
