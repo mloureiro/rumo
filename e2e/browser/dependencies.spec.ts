@@ -55,7 +55,10 @@ test.describe('dependencies', () => {
     await account.user.ok('client.tasks.move', { id: waiter, status: 'todo' });
 
     await openBoard(page, account);
-    const waiting = cardIn(page, 'todo', waiterTitle);
+    const waiting = page
+      .getByRole('region', { name: /^blocked/i })
+      .getByRole('article')
+      .filter({ hasText: waiterTitle });
     await expect(waiting).toBeVisible({ timeout: UI_TIMEOUT_MS });
     await expect(waiting).toContainText(`Waits for ${blockerTitle}`);
 
