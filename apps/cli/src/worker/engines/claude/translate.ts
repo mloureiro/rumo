@@ -238,7 +238,7 @@ export function createClaudeTranslator(): (line: string) => EngineEvent[] {
     if (event.type === 'result') {
       events.push({
         kind: 'turn-ended',
-        text: String(event.result ?? ''),
+        text: typeof event.result === 'string' ? event.result : '',
         isError: event.is_error === true,
       });
     }
