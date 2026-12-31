@@ -1,4 +1,4 @@
-import { NO_DIRECTORY_IN_PROJECT } from '@rumo/contract';
+import { DEFAULT_ENGINE, effectiveEngine, NO_DIRECTORY_IN_PROJECT } from '@rumo/contract';
 import { and, asc, count, eq, inArray, ne, sql } from 'drizzle-orm';
 
 import { systemClock } from '../../clock.js';
@@ -39,6 +39,7 @@ const refusal = async (
   current: TaskRow,
   machine: string,
   now: Date,
+  engines: readonly string[],
 ): Promise<string | undefined> => {
   if (current.status !== 'todo') return `the task is ${current.status}, not todo`;
   if (current.closed) return 'the task is closed';
@@ -46,6 +47,8 @@ const refusal = async (
   if (current.notBefore !== null && current.notBefore.getTime() > now.getTime())
     return 'the task is not due yet';
   if ((await unmetOf(tx, [current.id])).has(current.id)) return 'the task waits for another task';
+  if (!engines.includes(effectiveEngine(current.engine)))
+    return `the task runs on ${effectiveEngine(current.engine)}, which this machine does not report`;
   const pinnedElsewhere =
     current.machine !== null &&
     current.machine !== machine &&
@@ -82,10 +85,11 @@ export const claimTask = async (
   id: string,
   machine: string,
   options: TaskOptions = {},
+  engines: readonly string[] = [DEFAULT_ENGINE],
 ): Promise<TaskRow> => {
   const current = await lockTask(tx, id);
   const now = (options.clock ?? systemClock).now();
-  const refused = await refusal(tx, current, machine, now);
+  const refused = await refusal(tx, current, machine, now, engines);
   if (refused !== undefined) throw new ApiError('conflict', refused);
   const set: TaskValues = { machine };
   if (current.directoryId === null)

@@ -145,6 +145,33 @@ describe.each(TARGETS)('board import on $name', (target) => {
       for (const row of projects) expect(row).toEqual(stored);
     });
 
+    it('[api-197] imports the engine of a task and a schedule, and a row written before engines imports with none', async () => {
+      const owner = 'engine-import';
+      const records = syntheticRecords({ owner }).map((record) => {
+        if (record.table === 'task' && record.row.id === 't-beta')
+          return { ...record, row: { ...record.row, engine: 'codex' } } as BoardExportRecord;
+        if (record.table === 'schedule' && record.row.id === 's-base')
+          return { ...record, row: { ...record.row, engine: 'claude:kimi' } } as BoardExportRecord;
+        return record;
+      });
+      await importFrom(database, records);
+
+      const [tasks, schedules] = await database.withOwner(owner, async (tx) => [
+        await tx.select({ id: schema.task.id, engine: schema.task.engine }).from(schema.task),
+        await tx
+          .select({ id: schema.schedule.id, engine: schema.schedule.engine })
+          .from(schema.schedule),
+      ]);
+      expect(tasks.find((row) => row.id === 't-beta')?.engine).toBe('codex');
+      expect(schedules.find((row) => row.id === 's-base')?.engine).toBe('claude:kimi');
+      const others = [
+        ...tasks.filter((row) => row.id !== 't-beta'),
+        ...schedules.filter((row) => row.id !== 's-base'),
+      ];
+      expect(others.length).toBeGreaterThan(0);
+      expect(others.map((row) => row.engine)).toEqual(others.map(() => null));
+    });
+
     it('[api-123] imports every owner in one run and reports per-table, per-owner counts that match the file', async () => {
       const alice = syntheticRecords({ owner: 'alice-import' });
       const bob = syntheticRecords({ owner: 'bob-import', machines: ['solo'] });
@@ -431,7 +458,11 @@ describe.each(TARGETS)('account export and import on $name', (target) => {
       snapshot?: string,
       asked: Partial<
         Record<
-          'withFollowUpStart' | 'withRunDirectory' | 'withEpicRoot' | 'withRunDefaults',
+          | 'withFollowUpStart'
+          | 'withRunDirectory'
+          | 'withEpicRoot'
+          | 'withRunDefaults'
+          | 'withEngine',
           'true'
         >
       > = {},
@@ -631,6 +662,36 @@ describe.each(TARGETS)('account export and import on $name', (target) => {
             .set({ defaultModel: null, defaultEffort: null })
             .where(eq(schema.project.id, PROJECT_SIDE)),
         );
+      }
+    });
+
+    it('[api-197] task and schedule rows carry their engine only when the export asks for it', async () => {
+      await source.database.withOwner(owner, async (tx) => {
+        await tx.update(schema.task).set({ engine: 'codex' }).where(eq(schema.task.id, 't-parent'));
+        await tx
+          .update(schema.schedule)
+          .set({ engine: 'claude:kimi' })
+          .where(eq(schema.schedule.id, 's-base'));
+      });
+      try {
+        for (const [table, id, engine] of [
+          ['task', 't-parent', 'codex'],
+          ['schedule', 's-base', 'claude:kimi'],
+        ] as const) {
+          const plain = (await exportAll(sourceApp, table)) as Record<string, unknown>[];
+          expect(plain.length).toBeGreaterThan(0);
+          expect(plain.filter((row) => 'engine' in row)).toEqual([]);
+          const full = (await exportAll(sourceApp, table, undefined, {
+            withEngine: 'true',
+          })) as Record<string, unknown>[];
+          expect(full.find((row) => row.id === id)?.engine).toBe(engine);
+          expect(full.filter((row) => !('engine' in row))).toEqual([]);
+        }
+      } finally {
+        await source.database.withOwner(owner, async (tx) => {
+          await tx.update(schema.task).set({ engine: null });
+          await tx.update(schema.schedule).set({ engine: null });
+        });
       }
     });
 

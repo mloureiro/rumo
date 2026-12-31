@@ -82,6 +82,9 @@ export async function buildAccountExport(
           ...(table === 'project' && page.features.includes(RUN_DEFAULTS_FEATURE)
             ? { withRunDefaults: 'true' as const }
             : {}),
+          ...((table === 'task' || table === 'schedule') && page.features.includes('engines')
+            ? { withEngine: 'true' as const }
+            : {}),
         });
         rows.push(...answer.rows);
         cursor = answer.next ?? undefined;

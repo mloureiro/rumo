@@ -16,6 +16,7 @@ import {
   isoTime,
   laneName,
   machineName,
+  engineName,
   modelName,
   prId,
   projectId,
@@ -50,6 +51,7 @@ export const wireTask = z
     status: taskStatus,
     createdBy: z.enum(TASK_CREATORS),
     priority,
+    engine: engineName.nullable().optional(),
     model: modelName.nullable(),
     effort: effort.nullable(),
     requestedLane: laneName.nullable(),
@@ -106,6 +108,7 @@ export const taskDraft = z
     input: sealedField('input'),
     status: z.enum(DRAFT_STATUSES).optional(),
     priority: priority.optional(),
+    engine: engineName.optional(),
     model: modelName.optional(),
     effort: effort.optional(),
     lane: laneName.optional(),
@@ -146,6 +149,7 @@ export type TaskPatch = z.infer<typeof taskPatch>;
 export const taskConfig = z
   .object({
     priority: priority.optional(),
+    engine: engineName.nullable().optional(),
     model: modelName.nullable().optional(),
     effort: effort.nullable().optional(),
     lane: laneName.nullable().optional(),
