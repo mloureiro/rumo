@@ -219,6 +219,10 @@ export function registerTaskCommands(program: Command, withContext: WithContext)
       )
       .option('--priority <priority>', 'urgent, high, normal or low (default normal)')
       .option('--lane <name>', 'the lane the task asks for once you start it')
+      .option(
+        '--engine <engine>',
+        "the engine that runs it: claude, codex or claude:<profile> (default: the parent's, else claude)",
+      )
       .option('--icon <icon>', 'an emoji or ph:<name>, shown at the left of the title')
       .option('--label <label>', 'a label shown on the board card; repeatable', collect)
       .option('--project <id>', "the project of the task (default: the parent's)")
@@ -243,13 +247,17 @@ export function registerTaskCommands(program: Command, withContext: WithContext)
     program
       .command('task')
       .description(
-        `Show a task's settings, or change them: set <key> <value>, unset <key> (priority, model, effort, lane, auto-done, icon, labels, dir, project, prompt; models: ${MODEL_ALIASES.map((alias) => alias.value).join(', ')})`,
+        `Show a task's settings, or change them: set <key> <value>, unset <key> (priority, engine, model, effort, lane, auto-done, icon, labels, dir, project, prompt; engines: claude, codex, claude:<profile>; models: ${MODEL_ALIASES.map((alias) => alias.value).join(', ')})`,
       )
       .usage('[options] <task> [set <key> <value> | unset <key>]')
       .argument('<task>', TASK_ARGUMENT)
       .argument('[action...]', 'set <key> <value...> or unset <key>')
       .option('--title <title>', 'with set prompt: the new title (default: keep the current one)')
       .option('--file <path>', 'with set prompt: the prompt from a regular file in /tmp')
+      .option(
+        '--drop-session',
+        'with set or unset engine: drop the session the task would resume and start fresh on the new engine',
+      )
       .option('--json', 'print the task as JSON (no action)'),
   ).action(async (input: string, words: string[], options: SettingsOptions, command: Command) => {
     await runTaskSettings(withContext(command), input, words, options);

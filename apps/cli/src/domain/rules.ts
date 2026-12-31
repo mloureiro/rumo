@@ -3,6 +3,7 @@ import {
   PRIORITIES,
   SEALED_LIMITS,
   TASK_STATUSES,
+  engineName,
   isIconInput,
   laneName,
   modelName,
@@ -64,6 +65,15 @@ export function checkedModel(value: string): string {
   if (!modelName.safeParse(value).success) {
     throw new UsageError(
       `"${value.slice(0, 40)}" is not a model name: use an alias such as opus, or a full model id`,
+    );
+  }
+  return value;
+}
+
+export function checkedEngine(value: string): string {
+  if (!engineName.safeParse(value).success) {
+    throw new UsageError(
+      `"${value.slice(0, 40)}" is not an engine name: use claude, codex or claude:<profile>`,
     );
   }
   return value;

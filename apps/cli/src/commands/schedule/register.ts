@@ -21,6 +21,7 @@ export function registerSchedule(program: Command, withContext: WithContext): vo
       .passThroughOptions()
       .argument('<prompt...>', 'the prompt, as you would type it into Claude Code')
       .option('--priority <priority>', `${PRIORITIES.join(', ')} (default normal)`)
+      .option('--engine <engine>', 'the engine that runs it: claude, codex or claude:<profile>')
       .option(
         '--model <model>',
         `a model alias such as ${MODEL_ALIASES.map((alias) => alias.value).join(', ')}, or a full name`,
@@ -70,6 +71,7 @@ export function registerSchedule(program: Command, withContext: WithContext): vo
       .option('--title <title>', 'edit: the new title')
       .option('--file <path>', 'edit: read the new prompt from this file')
       .option('--priority <priority>', 'edit: the priority')
+      .option('--engine <engine>', 'edit: claude, codex or claude:<profile>, or default')
       .option('--model <model>', 'edit: a model, or default')
       .option('--effort <level>', 'edit: an effort level, or default')
       .option('--icon <icon>', 'edit: an emoji or ph:<name>, or none')

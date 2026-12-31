@@ -1,11 +1,18 @@
 import { realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
 
-import { configureTaskRoute, editPromptRoute, type TaskConfig } from '@rumo/contract';
+import {
+  configureTaskRoute,
+  editPromptRoute,
+  effectiveEngine,
+  sameEngine,
+  type TaskConfig,
+} from '@rumo/contract';
 import { bindings, seal } from '@rumo/sealing';
 
 import { UsageError } from '../../errors.js';
 import {
+  checkedEngine,
   checkedIcon,
   checkedLabels,
   checkedLane,
@@ -25,12 +32,14 @@ import {
 import { textOf } from '../../input/text.js';
 import type { Session } from '../../transport/session.js';
 import type { Context } from '../context.js';
+import { noteMissingEngine } from './engine.js';
 import { UNREADABLE_TEXT, taskJson, inputBinding, type OpenTask } from './open.js';
 import { sealedNote } from './notes.js';
 import { confirm, fetchTask, refuseInRun, resolveTask, session } from './support.js';
 
 export const SETTING_KEYS = [
   'priority',
+  'engine',
   'model',
   'effort',
   'lane',
@@ -46,6 +55,7 @@ export type SettingKey = (typeof SETTING_KEYS)[number];
 export interface SettingsOptions {
   readonly title?: string;
   readonly file?: string;
+  readonly dropSession?: boolean;
   readonly json?: boolean;
 }
 
@@ -74,6 +84,10 @@ export function formatSettings(ctx: Context, task: OpenTask): string[] {
   const rows: [string, string][] = [
     ['status', `${wire.status}${wire.closed ? ' (closed)' : ''}`],
     ['priority', wire.priority],
+    [
+      'engine',
+      wire.engine === undefined || wire.engine === null ? 'claude (default)' : plain(wire.engine),
+    ],
     ['model', wire.model === null ? 'default' : plain(wire.model)],
     ['effort', wire.effort ?? 'default'],
     ['lane', wire.requestedLane === null ? 'default' : plain(wire.requestedLane)],
@@ -176,6 +190,38 @@ function simpleChange(
       };
     }
   }
+}
+
+async function engineChange(
+  ctx: Context,
+  s: Session,
+  task: OpenTask,
+  value: string | undefined,
+  dropSession: boolean,
+): Promise<Change> {
+  const { wire, id } = task;
+  s.require('engines');
+  const engine = value === undefined ? null : checkedEngine(value);
+  const shown = effectiveEngine(engine);
+  if (sameEngine(wire.engine, engine)) {
+    return { config: {}, done: '', already: `${id} already runs on ${shown}` };
+  }
+  if (wire.status === 'running' || wire.status === 'waiting') {
+    throw new UsageError(
+      `${id} is ${wire.status}: stop it first, then change its engine; its session is held by the run`,
+    );
+  }
+  const dropsSession = wire.next === 'resume' && wire.sessionId !== null;
+  if (dropsSession && !dropSession) {
+    throw new UsageError(
+      `${id} resumes its ${effectiveEngine(wire.engine)} session; a session never moves to another engine. Add --drop-session to start fresh on ${shown} at its next run.`,
+    );
+  }
+  if (engine !== null) await noteMissingEngine(ctx, engine, ctx.out);
+  return {
+    config: { engine },
+    done: `${id} runs on ${shown} from its next run on${dropsSession ? '; its session was dropped' : ''}`,
+  };
 }
 
 async function sealedChange(
@@ -397,6 +443,9 @@ export async function runTaskSettings(
   ) {
     throw new UsageError('--title and --file belong to rumo task <task> set prompt');
   }
+  if (options.dropSession === true && !(action !== undefined && key === 'engine')) {
+    throw new UsageError('--drop-session belongs to rumo task <task> set engine or unset engine');
+  }
   if (action !== undefined && options.json === true) {
     throw new UsageError('--json only prints the settings of a task');
   }
@@ -438,6 +487,17 @@ export async function runTaskSettings(
     if (value === undefined || rest.length > 1)
       throw new UsageError('rumo task set project takes one project id');
     change = await projectChange(ctx, s, task, value);
+  } else if (key === 'engine') {
+    const [value] = rest;
+    if (action === 'set' && (value === undefined || rest.length > 1))
+      throw new UsageError('rumo task set engine takes one engine');
+    change = await engineChange(
+      ctx,
+      s,
+      task,
+      action === 'unset' ? undefined : value,
+      options.dropSession === true,
+    );
   } else if (key === 'icon' || key === 'labels') {
     if (action === 'set') {
       if (rest.length === 0) {

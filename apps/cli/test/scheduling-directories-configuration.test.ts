@@ -1,6 +1,7 @@
 import { existsSync, lstatSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
+import { FEATURES } from '@rumo/contract';
 import { bindings } from '@rumo/sealing';
 import { parse } from 'yaml';
 import { describe, expect, it } from 'vitest';
@@ -454,9 +455,12 @@ describe('rumo projects', () => {
 });
 
 describe('rumo schedules', () => {
-  async function seeded() {
+  async function seeded(features?: readonly string[]) {
     const work = tmpDir();
-    const made = await rig({ cwd: work });
+    const made = await rig({
+      cwd: work,
+      ...(features === undefined ? {} : { board: { features } }),
+    });
     await made.cli.run('dirs', 'add', '--no-repo');
     expect(
       await made.cli.run('schedule', '--every', '2h', '--title', 'nightly', 'run the checks'),
@@ -563,6 +567,28 @@ describe('rumo schedules', () => {
     expect(await cli.run('schedules', 'edit', first, '--dir', work)).toBe(0);
     expect(stub.schedules.get(first)?.directoryId).not.toBeNull();
     expect(await cli.run('schedules', 'edit', first, '--dir', tmpDir())).toBe(2);
+  });
+
+  it('[cli-168] edit --engine sends the engine, default sends null, and no flag leaves it out', async () => {
+    const { stub, cli, first } = await seeded();
+    const sent = () =>
+      stub.bodies('edit-schedule').map((body) => body.settings as { engine?: unknown });
+    expect(await cli.run('schedules', 'edit', first, '--engine', 'codex')).toBe(0);
+    expect(await cli.run('schedules', 'edit', first, '--engine', 'default')).toBe(0);
+    expect(await cli.run('schedules', 'edit', first, '--priority', 'low')).toBe(0);
+    const [codex, cleared, kept] = sent();
+    expect(codex?.engine).toBe('codex');
+    expect(cleared).toHaveProperty('engine', null);
+    expect(kept).not.toHaveProperty('engine');
+    expect(await cli.run('schedules', 'edit', first, '--engine', 'Not An Engine')).toBe(2);
+    expect(sent()).toHaveLength(3);
+  });
+
+  it('[cli-167] edit --engine fails with the missing-feature message and sends nothing on a server without engines', async () => {
+    const { stub, cli, first } = await seeded(FEATURES.filter((feature) => feature !== 'engines'));
+    expect(await cli.run('schedules', 'edit', first, '--engine', 'codex')).toBe(1);
+    expect(cli.stderr()).toContain('lacks the feature "engines"');
+    expect(stub.bodies('edit-schedule')).toEqual([]);
   });
 
   it('[cli-037] edit refuses conflicting flags and changes are refused inside a run', async () => {

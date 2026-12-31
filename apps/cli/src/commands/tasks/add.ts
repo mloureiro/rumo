@@ -11,6 +11,7 @@ import { bindings, seal } from '@rumo/sealing';
 
 import { CliError, UsageError } from '../../errors.js';
 import {
+  checkedEngine,
   checkedIcon,
   checkedLabels,
   checkedLane,
@@ -29,6 +30,7 @@ import { readNoteFile } from '../../input/note-file.js';
 import type { Session } from '../../transport/session.js';
 import type { Context } from '../context.js';
 import { attemptOnce, isUnanswered, type AttemptKind } from './attempt.js';
+import { noteMissingEngine } from './engine.js';
 import { checkedProject } from './list.js';
 import {
   backlogLink,
@@ -48,6 +50,7 @@ export interface AddOptions {
   readonly waitsFor?: readonly string[];
   readonly priority?: string;
   readonly lane?: string;
+  readonly engine?: string;
   readonly icon?: string;
   readonly label?: readonly string[];
   readonly project?: string;
@@ -140,6 +143,7 @@ interface Card {
   readonly waitsFor: readonly string[];
   readonly priority: TaskDraft['priority'];
   readonly lane: string | undefined;
+  readonly engine: string | undefined;
   readonly projectId: string | undefined;
   readonly directoryId: string | null;
   readonly icon: string | undefined;
@@ -155,6 +159,7 @@ function contentOf(ctx: Context, card: Card): readonly unknown[] {
     card.waitsFor.length === 0 ? null : card.waitsFor,
     card.priority ?? null,
     card.lane ?? null,
+    card.engine ?? null,
     card.projectId ?? null,
     card.directoryId,
     card.icon ?? null,
@@ -163,7 +168,7 @@ function contentOf(ctx: Context, card: Card): readonly unknown[] {
 }
 
 async function draftOf(s: Session, id: string, card: Card): Promise<TaskDraft> {
-  const { parentId, waitsFor, priority, lane, projectId, directoryId, icon, labels } = card;
+  const { parentId, waitsFor, priority, lane, engine, projectId, directoryId, icon, labels } = card;
   return {
     id,
     title: await seal(s.keys, bindings.title({ task: id }), card.title),
@@ -184,6 +189,7 @@ async function draftOf(s: Session, id: string, card: Card): Promise<TaskDraft> {
     ...(waitsFor.length === 0 ? {} : { waitsFor: [...waitsFor] }),
     ...(priority === undefined ? {} : { priority }),
     ...(lane === undefined ? {} : { lane }),
+    ...(engine === undefined ? {} : { engine }),
     ...(projectId === undefined ? {} : { projectId }),
     ...(directoryId === null ? {} : { directoryId }),
     ...(icon === undefined ? {} : { icon: await seal(s.keys, bindings.icon({ task: id }), icon) }),
@@ -235,6 +241,7 @@ export async function runAdd(ctx: Context, options: AddOptions): Promise<void> {
   if (title === '') throw new UsageError('--title needs a title');
   const priority = options.priority === undefined ? undefined : parsePriority(options.priority);
   const lane = options.lane === undefined ? undefined : checkedLane(options.lane);
+  const engine = options.engine === undefined ? undefined : checkedEngine(options.engine);
   const icon = options.icon === undefined ? undefined : checkedIcon(options.icon);
   const labels = options.label === undefined ? undefined : checkedLabels(options.label);
   const requestedProject =
@@ -251,6 +258,10 @@ export async function runAdd(ctx: Context, options: AddOptions): Promise<void> {
   const s = await session(ctx);
   if (requestedProject !== undefined) s.require('projects');
   if (waitsForInputs.length > 0) s.require('dependencies');
+  if (engine !== undefined) {
+    s.require('engines');
+    await noteMissingEngine(ctx, engine, ctx.err);
+  }
   const parent =
     options.parent === undefined ? undefined : await fetchParent(ctx, s, options.parent);
   const waitsFor: string[] = [];
@@ -273,6 +284,7 @@ export async function runAdd(ctx: Context, options: AddOptions): Promise<void> {
     waitsFor,
     priority,
     lane,
+    engine,
     projectId: project,
     directoryId,
     icon,
