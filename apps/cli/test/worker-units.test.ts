@@ -212,7 +212,7 @@ describe('the Claude engine translator', () => {
       [{ kind: 'taken', id: 'u-1' }],
     ],
     ['an unreadable line gives nothing', ['not json', '[]'], []],
-  ])('[cli-146] %s', (_, lines, expected) => {
+  ])('[cli-151] %s', (_, lines, expected) => {
     const translate = createClaudeTranslator();
     const events = lines.flatMap((line) => translate(line));
     expect(events).toHaveLength(expected.length);
@@ -232,7 +232,7 @@ describe('the engine registry', () => {
   it.each([
     ['null', null],
     ['claude', 'claude'],
-  ])('[cli-147] %s picks Claude Code', (_, value) => {
+  ])('[cli-152] %s picks Claude Code', (_, value) => {
     expect(selectEngine(value, host).value).toBe('claude');
   });
 
@@ -255,7 +255,7 @@ describe('the engine registry', () => {
     ['an endpoint profile', 'claude:kimi', /kimi/],
     ['an unknown engine', 'codex', /codex/],
     ['a value outside the grammar', 'Bad', /not valid/],
-  ])('[cli-147] refuses %s', (_, value, message) => {
+  ])('[cli-152] refuses %s', (_, value, message) => {
     expect(() => selectEngine(value, host)).toThrow(message);
   });
 });

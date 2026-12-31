@@ -13,6 +13,7 @@ export const LOCK_STALE_MS = TICK_LIMIT_MS + TICK_GRACE_MS + 60_000;
 
 export const TASK_FILES_KEEP_MS = 14 * 24 * 60 * 60 * 1000;
 export const TASK_LOOKUPS_PER_TICK = 20;
+export const OUTBOX_BUDGET_MS = 30_000;
 export const WATCH_DROP_BUDGET_MS = 15_000;
 export const PR_REFRESH_INTERVAL_MS = 10 * 60_000;
 export const PR_LOOKUP_TIMEOUT_MS = 30_000;

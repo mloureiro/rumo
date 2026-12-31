@@ -2,21 +2,16 @@ import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { appendFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 
 import {
   ackMessagesRoute,
-  addNoteRoute,
-  failRoute,
   getTaskRoute,
   heartbeatRoute,
   MAX_ACK_MESSAGES,
-  pauseRoute,
   readNotesRoute,
   runInboxRoute,
-  stoppedRoute,
   updateTaskRoute,
-  waitRoute,
-  type WireTask,
 } from '@rumo/contract';
 
 import { localAgents } from '../agents/shared.js';
@@ -40,7 +35,9 @@ import { eventText } from '../watch/wake.js';
 import { keepAwake } from './awake.js';
 import { autoTitle, type TitleWriter } from './auto-title.js';
 import { failureNote } from './failure-note.js';
+import { createLastStartStore } from './last-start.js';
 import { knownContextWindow, recordContextWindows } from './context-window.js';
+import { deliverKept, type DeliverDeps, type Delivery } from './deliver.js';
 import type { Engine, EngineEvent, PreparedRun, ProcessStarter } from './engines/engine.js';
 import { engineHost, selectEngine, titleWriterFor } from './engines/registry.js';
 import {
@@ -51,7 +48,7 @@ import {
   inboxMessageText,
   lanePauseReport,
 } from './messages.js';
-import { parkPlan } from './park.js';
+import { createOutbox, createRunOutbox, type KeptEnd } from './outbox.js';
 import { planRun, type ForkParent, type RunPlan } from './plan.js';
 import { boardRules } from './rules.js';
 import { alreadySaid, clearSaid, readSaid, replyText, splitSuggestion } from './said.js';
@@ -69,6 +66,7 @@ export const OUTPUT_DRAIN_MS = 3_000;
 export const LEFT_RUNNING_GRACE_MS = 30_000;
 export const LANE_PAUSE_GRACE_MS = 2 * 60_000;
 export const CLOCK_JUMP_MS = 60_000;
+export const END_RETRY_MS = 5_000;
 export const CONTEXT_FEATURE = 'context-usage';
 
 export type ClaudeStarter = ProcessStarter;
@@ -81,6 +79,7 @@ export interface WorkerDeps {
   readonly heartbeatMs?: number;
   readonly tickMs?: number;
   readonly uploadMs?: number;
+  readonly endRetryMs?: number;
   readonly lanePauseGraceMs?: number;
   readonly stopKillMs?: number;
   readonly leftRunningGraceMs?: number;
@@ -158,6 +157,7 @@ export async function runWorker(
   const files = createRunFiles(ctx.dirs.run);
   const records = createRunRecords(ctx.dirs.run);
   const sessions = createSessionStore(ctx.dirs.state);
+  const lastStarts = createLastStartStore(ctx.dirs.state);
   const endedIn = createEndedInStore(ctx.dirs.state);
   const locks = createWorktreeLocks(ctx.dirs.state, ctx.rt.exec);
   const watches = new WatchStore(ctx.dirs.state);
@@ -189,14 +189,58 @@ export async function runWorker(
   const record = records.read(task);
   const lane = record?.lane ?? defaultLane(config.lanes).name;
 
-  const report = async (kind: 'fail' | 'pause' | 'stopped', text: string): Promise<void> => {
-    const note = await sealedNote(s.keys, task, 'system', 'event', text);
-    const route = kind === 'fail' ? failRoute : kind === 'pause' ? pauseRoute : stoppedRoute;
-    await s.command(route, { id: task, ...fence, body: note.body, preview: note.preview });
+  const outbox = createRunOutbox(createOutbox(ctx.dirs.state), log);
+  const delivery: DeliverDeps = { session: s, outbox, watches, now: clock, log };
+  const stamped = (): { at: string; run?: string } => ({
+    at: new Date(clock()).toISOString(),
+    ...fence,
+  });
+  const keepReport = async (how: 'fail' | 'pause' | 'stopped', text: string): Promise<void> => {
+    const report = await sealedNote(s.keys, task, 'system', 'event', text);
+    outbox.add(task, { kind: 'end', ...stamped(), how, report });
+  };
+  const keepFinish = async (): Promise<void> => {
+    const notDone = wire.autoDone
+      ? {
+          ...(await sealedNote(s.keys, task, 'system', 'comment', NOT_MARKED_DONE)),
+          noteId: randomUUID(),
+        }
+      : undefined;
+    const end: KeptEnd = {
+      kind: 'end',
+      ...stamped(),
+      how: 'finish',
+      ...(notDone === undefined ? {} : { notDone }),
+    };
+    outbox.add(task, end);
+  };
+  const deliverEnd = async (hurry?: AbortSignal): Promise<Delivery> => {
+    let delivered = await deliverKept(delivery, task);
+    if (delivered.left > 0) {
+      await delay(deps.endRetryMs ?? END_RETRY_MS, undefined, {
+        ...(hurry === undefined ? {} : { signal: hurry }),
+      }).catch(() => undefined);
+      const again = await deliverKept(delivery, task);
+      delivered = {
+        ...again,
+        task: again.task ?? delivered.task,
+        end: again.end ?? delivered.end,
+      };
+    }
+    if (delivered.left > 0) {
+      const lost = outbox.list(task).filter((entry) => entry.file === null).length;
+      const kept = delivered.left - lost;
+      if (kept > 0) log(`KEPT ${kept} message(s) for ${task}: sent when the server answers`);
+      if (lost > 0) {
+        log(`WARN ${lost} message(s) for ${task} lost: they could not be kept on disk`);
+      }
+    }
+    return delivered;
   };
   const startFailure = async (reason: string): Promise<number> => {
     log(`FAILED ${reason}`);
-    await report('fail', `The worker could not start: ${reason}`);
+    await keepReport('fail', `The worker could not start: ${reason}`);
+    await deliverEnd();
     records.clear(task);
     files.clear(task);
     return 1;
@@ -235,6 +279,7 @@ export async function runWorker(
       input: prompt,
       notes,
       sessions,
+      lastStart: lastStarts.read(task),
       parent,
       newSessionId: deps.newSessionId ?? (() => engine.newSessionId()),
       session: engine.labels.session,
@@ -316,7 +361,9 @@ export async function runWorker(
   )();
 
   let lastTurn: { text: string; isError: boolean } | null = null;
+  let written: Promise<void> = Promise.resolve();
   let replies: Promise<void> = Promise.resolve();
+  let delivering = 0;
   let ending: Ending | null = null;
   let lanePauseTold = false;
   let leftRunning = false;
@@ -434,6 +481,30 @@ export async function runWorker(
     if (sent === 0) channel.closeInput();
   };
 
+  const promptUuid = randomUUID();
+  const rememberStart = (): void => {
+    if (wire.runStartedAt === null) return;
+    try {
+      lastStarts.record(task, wire.runStartedAt);
+    } catch (error) {
+      log(`WARN the start of the run was not recorded: ${describe(error)}`);
+    }
+  };
+
+  const queueDelivery = (): void => {
+    delivering += 1;
+    replies = Promise.all([replies, written])
+      .then(async () => {
+        await deliverKept(delivery, task, { unfinishedRun: { run: wire.run } });
+      })
+      .catch((error: unknown) => {
+        log(`WARN the kept messages were not sent: ${describe(error)}`);
+      })
+      .finally(() => {
+        delivering -= 1;
+      });
+  };
+
   const onEvent = (event: EngineEvent): void => {
     switch (event.kind) {
       case 'output':
@@ -451,6 +522,7 @@ export async function runWorker(
         }
         return;
       case 'taken': {
+        if (event.id === promptUuid) rememberStart();
         const ids = awaiting.get(event.id);
         if (ids !== undefined) {
           awaiting.delete(event.id);
@@ -498,7 +570,7 @@ export async function runWorker(
           clearSaid(ctx.dirs.run, task);
           const { body, suggestion } = splitSuggestion(reply);
           if (!alreadySaid(said, body)) {
-            replies = replies.then(async () => {
+            written = written.then(async () => {
               try {
                 const note = await sealedNote(s.keys, task, 'agent', 'comment', replyText(body));
                 let sealedReply: string | undefined;
@@ -510,18 +582,19 @@ export async function runWorker(
                     log('WARN the suggested reply was too long and was left out');
                   }
                 }
-                await s.command(addNoteRoute, {
-                  id: task,
+                outbox.add(task, {
+                  kind: 'note',
+                  at: new Date(clock()).toISOString(),
+                  noteId: randomUUID(),
                   author: 'agent',
-                  kind: 'comment',
-                  body: note.body,
-                  preview: note.preview,
+                  ...note,
                   ...(sealedReply === undefined ? {} : { suggestion: sealedReply }),
                 });
               } catch (error) {
                 log(`WARN the reply was not posted: ${describe(error)}`);
               }
             });
+            queueDelivery();
           }
         }
         void replies.then(endTurn).catch(() => channel.closeInput());
@@ -540,9 +613,8 @@ export async function runWorker(
   const lockLine = await locks.hold(task, cwd).catch(() => undefined);
   if (lockLine !== undefined) log(lockLine);
 
-  if (plan.kind === 'fork') channel.send(prompt as string);
+  if (plan.kind === 'fork') channel.send(prompt as string, promptUuid);
   else {
-    const promptUuid = randomUUID();
     if (channel.send(plan.prompt.text, promptUuid)) {
       dropHandedEvents(plan.prompt.boardNoteIds);
       if (plan.prompt.noteIds.length > 0 && s.supports('run-inbox')) {
@@ -579,9 +651,10 @@ export async function runWorker(
         log(`the clock jumped ${Math.round((at - lastTick) / 1000)} s: the idle time starts over`);
       }
       lastTick = at;
-      if (transcribe && Date.now() - lastUpload >= (deps.uploadMs ?? TRANSCRIPT_UPLOAD_MS)) {
+      if (Date.now() - lastUpload >= (deps.uploadMs ?? TRANSCRIPT_UPLOAD_MS)) {
         lastUpload = Date.now();
-        void transcript.flush();
+        if (transcribe) void transcript.flush();
+        if (delivering === 0 && outbox.list(task).length > 0) queueDelivery();
       }
       const requestedAt = records.pauseRequestedAt(task);
       if (requestedAt !== null && ending === null) {
@@ -625,10 +698,10 @@ export async function runWorker(
   ticker.unref();
 
   let agentExited = false;
-  const titling = new AbortController();
+  const pauseSignalled = new AbortController();
   const processRef = deps.signals ?? process;
   const onPause = (): void => {
-    titling.abort();
+    pauseSignalled.abort();
     if (agentExited || ending !== null) return;
     ending = { kind: 'shutdown' };
     const deadline = files.shutdownDeadline(task)?.getTime() ?? clock() + 5_000;
@@ -648,7 +721,7 @@ export async function runWorker(
     task: opened,
     cwd,
     write: deps.titleWriter ?? titleWriterFor(host),
-    signal: titling.signal,
+    signal: pauseSignalled.signal,
     log,
   });
 
@@ -663,32 +736,7 @@ export async function runWorker(
   ]);
   clearInterval(beat);
   clearInterval(ticker);
-  if (transcribe) await transcript.flush();
-  await replies;
-  await acks;
-
-  const park = async (): Promise<boolean> => {
-    const plan = parkPlan(watches.list(task).defs, new Date(clock()));
-    const note = await sealedNote(s.keys, task, 'agent', 'comment', plan.text);
-    try {
-      await s.command(waitRoute, {
-        id: task,
-        ...fence,
-        body: note.body,
-        preview: note.preview,
-        wakeAt: plan.wakeAt.toISOString(),
-        check: plan.check,
-      });
-    } catch (error) {
-      if (error instanceof ApiError && (error.status === 400 || error.status === 409)) {
-        log(`WARN the board did not park the task on its watches: ${error.message}`);
-        return false;
-      }
-      throw error;
-    }
-    log(`the task waits for its watches: ${plan.text}`);
-    return true;
-  };
+  await written;
 
   const settleEndedIn = async (): Promise<string> => {
     const last = records.lastCwd(task);
@@ -710,12 +758,12 @@ export async function runWorker(
         'comment',
         `The agent ended in ${plain(last)}, which is not a listed directory on ${s.machine}. The next resume starts in ${plain(listedDir)}.`,
       );
-      await s.command(addNoteRoute, {
-        id: task,
+      outbox.add(task, {
+        kind: 'note',
+        at: new Date(clock()).toISOString(),
+        noteId: randomUUID(),
         author: 'system',
-        kind: 'comment',
-        body: note.body,
-        preview: note.preview,
+        ...note,
       });
     } catch (error) {
       log(`WARN could not add the note: ${describe(error)}`);
@@ -733,34 +781,29 @@ export async function runWorker(
   let finished = false;
   let paused = false;
   try {
-    const after: WireTask | null = await s.query(getTaskRoute, { id: task }).catch(() => null);
-    const taken =
-      after !== null && (after.closed || (after.status === 'running' && after.run !== wire.run));
-    const reported = after !== null && after.status !== 'running';
     const pauseRequested = records.pauseRequestedAt(task) !== null;
     const why = ending as Ending | null;
     const turn = lastTurn as { text: string; isError: boolean } | null;
-    if (taken || reported) {
-      finished = after?.status === 'done' || after?.closed === true;
-    } else if (why?.kind === 'shutdown') {
+    if (why?.kind === 'shutdown') {
       paused = true;
-      await report('pause', SHUTDOWN_PAUSE_REPORT);
+      await keepReport('pause', SHUTDOWN_PAUSE_REPORT);
     } else if (why?.kind === 'stop') {
-      await report('stopped', 'Stopped by you.');
+      await keepReport('stopped', 'Stopped by you.');
     } else if (
       why?.kind === 'lane-pause' ||
       (why === null && pauseRequested && spawnError === null)
     ) {
       paused = true;
-      await report('pause', lanePauseReport(s.machine, lane));
+      await keepReport('pause', lanePauseReport(s.machine, lane));
     } else if (why?.kind === 'limit') {
-      await report('fail', why.message);
       outcome = 1;
+      await keepReport('fail', why.message);
     } else if (spawnError !== null) {
-      await report('fail', `The agent could not be started: ${spawnError.message}`);
       outcome = 1;
+      await keepReport('fail', `The agent could not be started: ${spawnError.message}`);
     } else if (turn === null || turn.isError) {
-      await report(
+      outcome = 1;
+      await keepReport(
         'fail',
         failureNote({
           machine: s.machine,
@@ -771,32 +814,25 @@ export async function runWorker(
           reason: (input) => engine.failureReason(input),
         }),
       );
-      outcome = 1;
     } else {
-      const watching = watches.list(task).defs.length > 0 || watches.events(task).length > 0;
-      if (!(watching && (await park()))) {
-        if (wire.autoDone) {
-          try {
-            const note = await sealedNote(s.keys, task, 'system', 'comment', NOT_MARKED_DONE);
-            await s.command(addNoteRoute, {
-              id: task,
-              author: 'system',
-              kind: 'comment',
-              body: note.body,
-              preview: note.preview,
-            });
-          } catch (error) {
-            log(`WARN the auto-done note was not posted: ${describe(error)}`);
-          }
-        }
-        await s.command(updateTaskRoute, { id: task, ...fence, status: 'needs-me' });
-      }
+      await keepFinish();
     }
+    if (transcribe) await transcript.flush();
+    await replies;
+    await acks;
+    const delivered = await deliverEnd(pauseSignalled.signal);
+    if (delivered.left === 0 && delivered.end === 'superseded') {
+      outcome = 0;
+      paused = false;
+    } else if (delivered.left === 0 && delivered.end === 'refused') outcome = 1;
+    finished =
+      delivered.left === 0 &&
+      (delivered.task?.status === 'done' || delivered.task?.closed === true);
   } catch (error) {
     log(`WARN reporting the end failed: ${describe(error)}`);
     outcome = 1;
   } finally {
-    if (paused) titling.abort();
+    if (paused) pauseSignalled.abort();
     await autoTitled;
     processRef.off(PAUSE_SIGNAL, onPause);
     stopAwake();

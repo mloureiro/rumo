@@ -577,6 +577,47 @@ describe('listener', () => {
     }
   }, 240_000);
 
+  it('[cli-147] a run that ends while the API is down has its reply and end delivered by the next tick', async () => {
+    const board = harness.board;
+    const { user, key } = await ownerOf(board);
+    const proxy = await startVersionProxy({ target: board.url });
+    const refusing = await startRefusingServer();
+    const worker = await enrolWorker(board, user, key, { url: proxy.url });
+    try {
+      const task = await createWorkerTask(user, key, { prompt: '#stub: sleep 5\n#stub: done' });
+      const listener = worker.listen();
+      await waitForStatus(user, task.id, 'running');
+      const start = await pollUntil(() => startEntries(worker.entries())[0], {
+        what: 'the stub start',
+      });
+      const workerPid = Number(
+        spawnSync('ps', ['-o', 'ppid=', '-p', String(pidOf(start))], {
+          encoding: 'utf8',
+        }).stdout.trim(),
+      );
+      expect(workerPid).toBeGreaterThan(1);
+      await listener.stop();
+      proxy.retarget(refusing.url);
+
+      await pollUntil(() => !isAlive(workerPid), { timeoutMs: 60_000, what: 'the worker to end' });
+      expect((await getTask(user, task.id)).task.status).toBe('running');
+
+      proxy.retarget(board.url);
+      requireOk(await worker.machine.cli(['internal', 'dispatch']), 'internal dispatch');
+
+      expect((await getTask(user, task.id)).task.status).toBe('needs-me');
+      const bodies = (await openThread(user, key, task.id)).map((note) => note.body);
+      const reply = bodies.indexOf('done');
+      expect(bodies.filter((body) => body === 'done')).toHaveLength(1);
+      expect(bodies.findIndex((body) => body.includes('without marking'))).toBeGreaterThan(reply);
+      expect(bodies.join('\n')).not.toContain('no longer running');
+    } finally {
+      await worker.dispose();
+      await proxy.stop();
+      await refusing.stop();
+    }
+  }, 150_000);
+
   it('[cli-065] the listener exits 1 once the server no longer serves its token', async () => {
     const board = harness.board;
     const { user, key } = await ownerOf(board);

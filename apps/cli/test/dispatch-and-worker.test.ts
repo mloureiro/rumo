@@ -7,6 +7,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs';
 import os from 'node:os';
@@ -17,6 +18,7 @@ import { bindings } from '@rumo/sealing';
 import { describe, expect, it, vi } from 'vitest';
 
 import { buildContext } from '../src/commands/context.js';
+import { sealedNote } from '../src/commands/tasks/notes.js';
 import { stampLines } from '../src/commands/stamped.js';
 import { loadDispatchConfig } from '../src/dispatch/config.js';
 import type { TickEnv } from '../src/dispatch/env.js';
@@ -41,6 +43,7 @@ import { runWatchUnit } from '../src/watch/run.js';
 import { scanWatches, touchHeartbeat, type ScanDeps } from '../src/watch/scan.js';
 import { WatchStore, type WatchDef, type WatchEvent } from '../src/watch/store.js';
 import { NOT_MARKED_DONE } from '../src/worker/messages.js';
+import { createOutbox } from '../src/worker/outbox.js';
 import { runWorker } from '../src/worker/run.js';
 import type { ApiStub } from './support/api-stub.js';
 import { useRig, type Rig } from './support/harness.js';
@@ -793,6 +796,151 @@ describe('dispatch tick', () => {
     expect(state.paused).toBe(true);
     expect(state.runRequestedAt).toBeDefined();
     expect(stub.bodies('ack-feed-requests')).toHaveLength(1);
+  });
+});
+
+describe('what a finished run left for the tick', () => {
+  const RUN = 'runAAAAAAAAAAAAAA';
+  const LOST = 'The worker is no longer running.';
+
+  async function leftBehind(
+    rigged: Rig,
+    id: string,
+    { end = true, at = new Date().toISOString() } = {},
+  ) {
+    const { stub } = rigged;
+    const ctx = contextOf(rigged);
+    await stub.addTask({ id, status: 'running', machine: 'test-machine' });
+    stub.patch(id, { run: RUN });
+    const { keys } = await openSession({ rt: ctx.rt, dirs: ctx.dirs, dryRun: false });
+    const outbox = createOutbox(ctx.dirs.state);
+    outbox.add(id, {
+      kind: 'note',
+      at,
+      noteId: `reply-${id}`,
+      author: 'agent',
+      ...(await sealedNote(keys, id, 'agent', 'comment', 'the reply')),
+    });
+    if (end) {
+      const notDone = await sealedNote(keys, id, 'system', 'comment', NOT_MARKED_DONE);
+      outbox.add(id, {
+        kind: 'end',
+        at,
+        run: RUN,
+        how: 'finish',
+        notDone: { ...notDone, noteId: `not-done-${id}` },
+      });
+    }
+    return outbox;
+  }
+
+  it('[cli-147] delivers the reply and the end before the sweep looks at the task', async () => {
+    const rigged = await rig({ env: PROCESS });
+    const { stub, cli } = rigged;
+    const outbox = await leftBehind(rigged, 'keptAAAA');
+    expect(await cli.run('internal', 'dispatch')).toBe(0);
+    expect(stub.tasks.get('keptAAAA')?.status).toBe('needs-me');
+    expect(await noteTexts(stub, 'keptAAAA')).toEqual(['the reply', NOT_MARKED_DONE]);
+    expect(cli.stdout()).toContain('DELIVERED keptAAAA 2');
+    expect(cli.stdout()).not.toContain('KEPT-END');
+    expect(outbox.tasks()).toEqual([]);
+  });
+
+  it.each([
+    { answer: 'no answer', fail: 'loseAnswerOnce', tried: 1 },
+    { answer: 'a 500', fail: 'failOnce', tried: 3 },
+  ] as const)(
+    '[cli-147] leaves a task with a kept end running after $answer and delivers it next tick',
+    async ({ fail, tried }) => {
+      const rigged = await rig({ env: PROCESS });
+      const { stub, cli } = rigged;
+      await leftBehind(rigged, 'keptAAAA');
+      await leftBehind(rigged, 'keptBBBB');
+      stub[fail]('add-note');
+      expect(await cli.run('internal', 'dispatch')).toBe(0);
+      expect(stub.tasks.get('keptAAAA')?.status).toBe('running');
+      expect(stub.bodies('add-note')).toHaveLength(tried);
+      expect(cli.stdout()).toContain('KEPT-END keptAAAA waits for the server');
+      expect(await cli.run('internal', 'dispatch')).toBe(0);
+      for (const id of ['keptAAAA', 'keptBBBB']) {
+        expect(stub.tasks.get(id)?.status).toBe('needs-me');
+        expect(await noteTexts(stub, id)).toEqual(['the reply', NOT_MARKED_DONE]);
+      }
+    },
+  );
+
+  it('[cli-147] delivers a kept reply with no end and still fails the task whose worker is gone', async () => {
+    const rigged = await rig({ env: PROCESS });
+    const { stub, cli } = rigged;
+    await leftBehind(rigged, 'keptAAAA', { end: false });
+    expect(await cli.run('internal', 'dispatch')).toBe(0);
+    expect(stub.tasks.get('keptAAAA')?.status).toBe('needs-me');
+    const notes = await noteTexts(stub, 'keptAAAA');
+    expect(notes).toHaveLength(2);
+    expect(notes[0]).toBe('the reply');
+    expect(notes[1]).toContain(LOST);
+  });
+
+  it('[cli-147] leaves what a live worker kept to that worker', async () => {
+    const rigged = await rig({ env: PROCESS });
+    const { stub, cli } = rigged;
+    const outbox = await leftBehind(rigged, 'keptAAAA');
+    createRunFiles(contextOf(rigged).dirs.run).writeId('keptAAAA', 'pid', process.pid);
+    expect(await cli.run('internal', 'dispatch')).toBe(0);
+    expect(stub.commands()).not.toContain('add-note');
+    expect(outbox.list('keptAAAA')).toHaveLength(2);
+  });
+
+  it('[cli-147] sends and drops nothing on --dry-run', async () => {
+    const rigged = await rig({ env: PROCESS });
+    const { stub, cli } = rigged;
+    const old = new Date(Date.now() - 15 * 86_400_000).toISOString();
+    const outbox = await leftBehind(rigged, 'keptAAAA', { at: old });
+    expect(await cli.run('internal', 'dispatch', '--dry-run')).toBe(0);
+    expect(cli.stdout()).toContain('DRY deliver keptAAAA 2');
+    expect(stub.commands()).not.toContain('add-note');
+    expect(outbox.list('keptAAAA')).toHaveLength(2);
+  });
+
+  it('[cli-147] drops what was kept for more than 14 days and then sweeps the task', async () => {
+    const rigged = await rig({ env: PROCESS });
+    const { stub, cli } = rigged;
+    const old = new Date(Date.now() - 15 * 86_400_000);
+    await leftBehind(rigged, 'keptAAAA', { at: old.toISOString() });
+    const folder = path.join(contextOf(rigged).dirs.state, 'outbox', 'keptAAAA');
+    for (const name of ['000003.json', '000004.json.tmp-1-ab']) {
+      writeFileSync(path.join(folder, name), 'torn');
+      utimesSync(path.join(folder, name), old, old);
+    }
+    expect(await cli.run('internal', 'dispatch')).toBe(0);
+    expect(cli.stdout()).toContain('DROP-KEPT keptAAAA');
+    expect(existsSync(folder)).toBe(false);
+    const notes = await noteTexts(stub, 'keptAAAA');
+    expect(notes).toHaveLength(1);
+    expect(notes[0]).toContain(LOST);
+  });
+
+  it('[cli-147] warns about a folder it cannot read and goes on to the next task', async () => {
+    const rigged = await rig({ env: PROCESS });
+    const { stub, cli } = rigged;
+    await leftBehind(rigged, 'keptBBBB');
+    await stub.addTask({ id: 'keptAAAA', status: 'running', machine: 'test-machine' });
+    writeFileSync(path.join(contextOf(rigged).dirs.state, 'outbox', 'keptAAAA'), '');
+    expect(await cli.run('internal', 'dispatch')).toBe(0);
+    expect(cli.stdout()).toMatch(/WARN .*keptAAAA/);
+    expect((await noteTexts(stub, 'keptAAAA'))[0]).toContain(LOST);
+    expect(await noteTexts(stub, 'keptBBBB')).toEqual(['the reply', NOT_MARKED_DONE]);
+  });
+
+  it('[cli-147] fails a task whose only kept end is of an earlier run', async () => {
+    const rigged = await rig({ env: PROCESS });
+    const { stub, cli } = rigged;
+    await leftBehind(rigged, 'keptAAAA');
+    stub.patch('keptAAAA', { run: 'runBBBBBBBBBBBBBB' });
+    stub.failOnce('add-note');
+    expect(await cli.run('internal', 'dispatch')).toBe(0);
+    expect(stub.tasks.get('keptAAAA')?.status).toBe('needs-me');
+    expect((await noteTexts(stub, 'keptAAAA')).join()).toContain(LOST);
   });
 });
 

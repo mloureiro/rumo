@@ -192,3 +192,76 @@ describe('the prompt of a fresh run', () => {
     expect(freshPrompt(TASK, 'do it', [agent('a'), owner(null)]).unreadable).toBe(true);
   });
 });
+
+describe('the prompt after a note that arrived late', () => {
+  const START = '2026-01-01T10:00:00.000Z';
+  const EARLIER = '2026-01-01T09:00:00.000Z';
+  const DURING = '2026-01-01T11:00:00.000Z';
+  const late = () => agent('the late reply');
+  const thread = () => [
+    owner('seen by the last run', { createdAt: EARLIER }),
+    owner('handed during the run', { createdAt: DURING, deliveredAt: 'then' }),
+    owner('use the other library', { createdAt: DURING }),
+    late(),
+  ];
+
+  it.each<{
+    name: string;
+    notes: () => OpenNote[];
+    text: string;
+    ids: number[];
+    boardIds: number[];
+  }>([
+    {
+      name: 'carries the owner words no run received',
+      notes: thread,
+      text: `${REPLY}\n\nuse the other library\n\n${THEN}`,
+      ids: [2],
+      boardIds: [],
+    },
+    {
+      name: 'carries a wake note written since the last run started',
+      notes: () => [note('system', 'event', WAKE, { createdAt: DURING }), late()],
+      text: WAKE,
+      ids: [],
+      boardIds: [0],
+    },
+    {
+      name: 'does not call a question dismissed for words written before it',
+      notes: () => [
+        owner('before the question', { createdAt: DURING }),
+        note('agent', 'question', 'which?'),
+      ],
+      text: `${REPLY}\n\nbefore the question\n\n${THEN}`,
+      ids: [0],
+      boardIds: [],
+    },
+    {
+      name: 'still calls a question dismissed when an older answer is carried',
+      notes: () => [
+        note('user', 'answer', '1. Yes', { createdAt: DURING }),
+        note('agent', 'question', 'which?'),
+        owner('neither', { createdAt: DURING }),
+      ],
+      text: `${DISMISSED}\n\nAnswers:\n1. Yes\n\nneither\n\n${THEN}`,
+      ids: [0, 2],
+      boardIds: [],
+    },
+  ])('[cli-101] $name', ({ notes: make, text, ids, boardIds }) => {
+    const notes = make();
+    expect(resumePrompt(TASK, notes, START)).toEqual({
+      text,
+      noteIds: ids.map((index) => notes[index]?.id),
+      boardNoteIds: boardIds.map((index) => notes[index]?.id),
+      unreadable: false,
+    });
+  });
+
+  it('[cli-102] gives a fresh run the same words once', () => {
+    const notes = thread();
+    expect(freshPrompt(TASK, 'do it', notes, START)).toMatchObject({
+      text: `do it\n\nThe user wrote on task ${TASK} since its last run:\n\nuse the other library\n\nEarlier notes are on the thread: run \`rumo show ${TASK}\` to read them.`,
+      noteIds: [notes[2]?.id],
+    });
+  });
+});
