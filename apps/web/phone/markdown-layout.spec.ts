@@ -188,25 +188,63 @@ async function expectFocusStaysInsideBox(page: Page, body: Locator, show: Locato
   }
   await expect(body.locator('[data-clipped-tabindex]').first()).toBeAttached();
 
+  const head = body.locator('.markdown-code-head').first();
+  await head.getByRole('button', { name: 'Copy code' }).click();
+  await expect(head.getByRole('status')).toHaveText('Copied.');
+
   await show.click();
   await expect(body.locator('[data-clipped-tabindex]')).toHaveCount(0);
   await expect(body.getByRole('link', { name: 'the guide' })).not.toHaveAttribute('tabindex');
   await expect(body.locator('pre').last()).toHaveAttribute('tabindex', '0');
   await expect(body.getByRole('region', { name: 'Table' })).toHaveAttribute('tabindex', '0');
+
+  await page.getByRole('button', { name: 'Show less' }).click();
+  await expect(body.locator('[data-clipped-tabindex]').first()).toBeAttached();
+  await expect(body.getByRole('link', { name: 'the guide' })).toHaveAttribute('tabindex', '-1');
+}
+
+async function allowCopy(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: () => Promise.resolve() },
+      configurable: true,
+    });
+  });
 }
 
 test('[web-760] Tab in a collapsed prompt never lands on a control outside its visible box', async ({
   page,
 }) => {
+  await allowCopy(page);
   await openPrompt(page, CLIPPED_SOURCE);
   const show = page.getByRole('button', { name: 'Show full prompt' });
   await expect(show).toBeVisible();
   await expectFocusStaysInsideBox(page, page.locator('.rumo-task-prompt-body'), show);
 });
 
+test('[web-760] Tab in a collapsed prompt of plain paragraphs skips a link below the two-line cut', async ({
+  page,
+}) => {
+  await openPrompt(
+    page,
+    `First line of the prompt.\n\nSecond line of the prompt.\n\nRead [the guide](https://example.com/guide) next.\n\n${TAIL}`,
+  );
+  const show = page.getByRole('button', { name: 'Show full prompt' });
+  await expect(show).toBeVisible();
+  const body = page.locator('.rumo-task-prompt-body');
+  expect(await tabThroughCollapsed(page, body)).toEqual([]);
+  await expect(body.getByRole('link', { name: 'the guide' })).toHaveAttribute('tabindex', '-1');
+  expect((await focusedStop(body)).scrollTop).toBe(0);
+
+  await show.click();
+  await expect(body.locator('[data-clipped-tabindex]')).toHaveCount(0);
+  await expect(body.getByRole('link', { name: 'the guide' })).not.toHaveAttribute('tabindex');
+});
+
 test('[web-760] Tab in a collapsed List message never lands on a control outside its visible box', async ({
   page,
 }) => {
+  await allowCopy(page);
   const panel = await openList(page, CLIPPED_SOURCE);
   const show = panel.getByRole('button', { name: 'Show full message' });
   await expect(show).toBeVisible();
