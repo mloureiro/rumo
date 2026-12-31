@@ -1,10 +1,35 @@
 import { z } from 'zod';
 
+import { MAX_ENGINES } from '../engines.js';
+import { EFFORTS } from '../enums.js';
 import { blindIndexString, keyIdString, sealedField } from '../limits.js';
-import { feedRequest, isoTime, machineName } from './ids.js';
+import { engineName, feedRequest, isoTime, machineName, modelName } from './ids.js';
 
 export const MAX_FEED_REQUEST_ACKS = 150;
 export const MAX_SHARED_VERSION = 2_147_483_647;
+
+export const MAX_ENGINE_MODELS = 64;
+
+const catalogEngineModel = z
+  .object({
+    id: modelName,
+    name: z.string().min(1).max(128),
+    efforts: z.array(z.enum(EFFORTS)).max(EFFORTS.length),
+    default: z.literal(true).optional(),
+  })
+  .strict();
+
+export const catalogEngine = z
+  .object({
+    id: engineName,
+    version: z.string().min(1).max(64).nullable(),
+    supported: z.boolean(),
+    problem: z.string().min(1).max(512).optional(),
+    models: z.array(catalogEngineModel).max(MAX_ENGINE_MODELS).optional(),
+  })
+  .strict();
+
+export const catalogEngines = z.array(catalogEngine).max(MAX_ENGINES);
 
 export const machineSummary = z
   .object({ name: machineName, lastSeenAt: isoTime.nullable(), current: z.boolean() })
@@ -48,5 +73,6 @@ export const sharedDocument = (field: 'agents.shared' | 'titles') =>
     })
     .strict();
 
+export type CatalogEngine = z.infer<typeof catalogEngine>;
 export type MachineSummary = z.infer<typeof machineSummary>;
 export type VersionAnswer = z.infer<typeof versionAnswer>;

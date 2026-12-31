@@ -705,6 +705,35 @@ describe('machine commands: handshake, documents, directories, schedules, user-a
     expect(MACHINE_EVENT_DEBOUNCE_MS).toBe(500);
   });
 
+  it('[contract-042] a schedule takes an engine on add and edit, answers one and still parses without', () => {
+    const draft = { id: schedule, title: sealed, input: sealed };
+    const settings = {
+      place: null,
+      priority: 'normal',
+      model: null,
+      autoDone: false,
+      repeat: { everyMs: 60_000 },
+      runsLeft: null,
+      until: null,
+      maxConcurrent: null,
+    };
+    const added = { ...draft, everyMs: 60_000 };
+    expect(accepts('add-schedule', added)).toBe(true);
+    expect(accepts('add-schedule', { ...added, engine: 'codex' })).toBe(true);
+    expect(accepts('add-schedule', { ...added, engine: null })).toBe(false);
+    expect(accepts('edit-schedule', { ...draft, settings })).toBe(true);
+    expect(accepts('edit-schedule', { ...draft, settings: { ...settings, engine: null } })).toBe(
+      true,
+    );
+    expect(accepts('edit-schedule', { ...draft, settings: { ...settings, engine: 'Codex' } })).toBe(
+      false,
+    );
+    const answer = route('list-schedules').response as z.ZodType;
+    expect(parse(answer, { schedules: [wireSchedule] }).success).toBe(true);
+    expect(parse(answer, { schedules: [{ ...wireSchedule, engine: 'codex' }] }).success).toBe(true);
+    expect(parse(answer, { schedules: [{ ...wireSchedule, engine: null }] }).success).toBe(true);
+  });
+
   it('[contract-003] commands that name a directory refuse a path that is not a uuid', () => {
     expect(
       accepts('convert-legacy-dirs', {
