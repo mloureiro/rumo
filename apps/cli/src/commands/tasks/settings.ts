@@ -212,6 +212,11 @@ async function engineChange(
     );
   }
   const dropsSession = wire.next === 'resume' && wire.sessionId !== null;
+  if (wire.forkOf !== undefined && !dropsSession) {
+    throw new UsageError(
+      `${id} is a fork of ${wire.forkOf} and continues its session: a fork runs on its parent's engine`,
+    );
+  }
   if (dropsSession && !dropSession) {
     throw new UsageError(
       `${id} resumes its ${effectiveEngine(wire.engine)} session; a session never moves to another engine. Add --drop-session to start fresh on ${shown} at its next run.`,

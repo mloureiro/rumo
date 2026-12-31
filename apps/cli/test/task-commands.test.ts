@@ -1552,6 +1552,22 @@ describe('rumo task set and unset', () => {
     expect(stub.bodies('configure-task')).toEqual([{ id: 'taskAAAA', engine: 'codex' }]);
   });
 
+  it('[cli-166] refuses an engine change on a fork that has not run yet, even with --drop-session', async () => {
+    const { stub, cli } = await settled();
+    stub.patch('taskAAAA', { forkOf: 'taskBBBB' });
+    for (const extra of [[], ['--drop-session']]) {
+      cli.reset();
+      expect(await cli.run('task', 'taskAAAA', 'set', 'engine', 'codex', ...extra)).toBe(2);
+      expect(cli.stderr()).toContain(
+        "taskAAAA is a fork of taskBBBB and continues its session: a fork runs on its parent's engine",
+      );
+    }
+    expect(stub.bodies('configure-task')).toEqual([]);
+    stub.patch('taskAAAA', { next: 'resume', sessionId: uuid(31) });
+    expect(await cli.run('task', 'taskAAAA', 'set', 'engine', 'codex', '--drop-session')).toBe(0);
+    expect(stub.bodies('configure-task')).toEqual([{ id: 'taskAAAA', engine: 'codex' }]);
+  });
+
   it('[cli-166] --drop-session belongs to set and unset engine only', async () => {
     const { stub, cli } = await settled();
     expect(await cli.run('task', 'taskAAAA', 'set', 'model', 'opus', '--drop-session')).toBe(2);
