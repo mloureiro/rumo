@@ -28,6 +28,7 @@ import { isAgentName } from '../../agents/definition.js';
 import { readLocalDirectories } from '../../directories/index.js';
 import type { Context } from '../context.js';
 import { place } from '../tasks/add.js';
+import { noteMissingEngine } from '../tasks/engine.js';
 import { sealedNote } from '../tasks/notes.js';
 import { openTask } from '../tasks/open.js';
 import { confirm, newTaskId, refuseInRun, session, taskLink } from '../tasks/support.js';
@@ -141,6 +142,7 @@ async function scheduleRepeat(
     ...(directoryId === null ? {} : { directoryId }),
     ...(projectId === undefined ? {} : { projectId }),
     ...(args.priority === undefined ? {} : { priority: args.priority }),
+    ...(args.engine === undefined ? {} : { engine: args.engine }),
     ...(args.model === undefined ? {} : { model: args.model }),
     ...(args.effort === undefined ? {} : { effort: args.effort }),
     ...(args.lane === undefined ? {} : { lane: args.lane }),
@@ -202,6 +204,7 @@ function baseDraft(
     ...(placed.directoryId === null ? {} : { directoryId: placed.directoryId }),
     ...(placed.projectId === undefined ? {} : { projectId: placed.projectId }),
     ...(args.priority === undefined ? {} : { priority: args.priority }),
+    ...(args.engine === undefined ? {} : { engine: args.engine }),
     ...(args.model === undefined ? {} : { model: args.model }),
     ...(args.effort === undefined ? {} : { effort: args.effort }),
     ...(args.lane === undefined ? {} : { lane: args.lane }),
@@ -355,6 +358,7 @@ async function scheduleOnce(
       prompt: polishPrompt({ id, title }),
       title: `Polish: ${title}`,
       agent: undefined,
+      engine: undefined,
       model: undefined,
       effort: undefined,
       icon: undefined,
@@ -399,6 +403,10 @@ export async function runSchedule(
   const args = parseScheduleArgs(flags, words, new Date());
   const fields = checkedFields(args);
   const s = await session(ctx);
+  if (args.engine !== undefined) {
+    s.require('engines');
+    noteMissingEngine(ctx, args.engine, ctx.err);
+  }
   if (args.everyMs !== undefined || args.crons.length > 0 || args.after !== undefined) {
     s.require('schedules');
     await scheduleRepeat(ctx, s, args, fields);

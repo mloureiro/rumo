@@ -10,6 +10,7 @@ import { bindings, seal } from '@rumo/sealing';
 
 import { isAgentName } from '../../agents/definition.js';
 import {
+  checkedEngine,
   checkedIcon,
   checkedLabels,
   checkedLane,
@@ -34,6 +35,7 @@ import { describeRepeat } from '../../scheduling/describe.js';
 import { openSchedule, type OpenSchedule } from '../../scheduling/open.js';
 import type { Session } from '../../transport/session.js';
 import type { Context } from '../context.js';
+import { noteMissingEngine } from '../tasks/engine.js';
 import { confirm, refuseInRun, session } from '../tasks/support.js';
 import path from 'node:path';
 
@@ -42,6 +44,7 @@ export interface SchedulesOptions {
   readonly title?: string;
   readonly file?: string;
   readonly priority?: string;
+  readonly engine?: string;
   readonly model?: string;
   readonly effort?: string;
   readonly icon?: string;
@@ -66,6 +69,7 @@ const EDIT_FLAGS = [
   'title',
   'file',
   'priority',
+  'engine',
   'model',
   'effort',
   'icon',
@@ -178,6 +182,15 @@ async function changeSettings(
   );
   if (touched.length === 0) return undefined;
 
+  const engine =
+    options.engine === undefined
+      ? undefined
+      : options.engine === 'default'
+        ? null
+        : checkedEngine(options.engine);
+  if (engine !== undefined) s.require('engines');
+  if (typeof engine === 'string') noteMissingEngine(ctx, engine, ctx.err);
+
   const crons = options.cron === undefined ? undefined : checkedCrons(options.cron);
   const repeatFlags = [
     options.every !== undefined,
@@ -282,6 +295,7 @@ async function changeSettings(
   const settings: ScheduleSettings = {
     place,
     priority: options.priority === undefined ? wire.priority : parsePriority(options.priority),
+    ...(engine === undefined ? {} : { engine }),
     model:
       options.model === undefined
         ? wire.model

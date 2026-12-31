@@ -1,3 +1,5 @@
+import { DEFAULT_ENGINE, type CatalogEngine } from '@rumo/contract';
+
 import { CliError } from '../../errors.js';
 import type { TitleWriter } from '../auto-title.js';
 import { claudeFamily } from './claude/family.js';
@@ -33,4 +35,24 @@ export function selectEngine(value: string | null, host: EngineHost): Engine {
   const found = FAMILIES.find((candidate) => candidate.id === family);
   if (found === undefined) throw new CliError(`the engine ${family} is not known to this worker`);
   return found.select(option, host);
+}
+
+export function missingEngine(value: string | null): string | null {
+  const { family } = parseEngineValue(value);
+  if (FAMILIES.some((candidate) => candidate.id === family)) return null;
+  return family.charAt(0).toUpperCase() + family.slice(1);
+}
+
+export function localEngines(host: EngineHost): CatalogEngine[] {
+  return FAMILIES.map((family) => ({
+    id: family.select(null, host).value,
+    version: null,
+    supported: true,
+  }));
+}
+
+export function claimableEngines(engines: readonly CatalogEngine[]): string[] {
+  return [
+    ...new Set([DEFAULT_ENGINE, ...engines.filter((entry) => entry.supported).map((e) => e.id)]),
+  ];
 }

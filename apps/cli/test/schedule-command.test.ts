@@ -1,3 +1,4 @@
+import { FEATURES } from '@rumo/contract';
 import { bindings, blindIndex } from '@rumo/sealing';
 import { describe, expect, it } from 'vitest';
 
@@ -10,9 +11,15 @@ const rig = useRig();
 const PROJECT = '00000000-0000-4000-8000-0000000000aa';
 const HOUR_MS = 3_600_000;
 
-async function placed(config?: string) {
+const WITHOUT_ENGINES = FEATURES.filter((feature) => feature !== 'engines');
+
+async function placed(config?: string, features?: readonly string[]) {
   const work = tmpDir();
-  const made = await rig({ cwd: work, ...(config === undefined ? {} : { config }) });
+  const made = await rig({
+    cwd: work,
+    ...(config === undefined ? {} : { config }),
+    ...(features === undefined ? {} : { board: { features } }),
+  });
   expect(await made.cli.run('dirs', 'add', '--no-repo')).toBe(0);
   made.cli.reset();
   return { ...made, work };
@@ -117,6 +124,29 @@ describe('rumo schedule', () => {
     const { stub, cli } = await placed();
     expect(await cli.run('schedule', '--hold', 'wait for me')).toBe(0);
     expect((await onlyTask(stub)).status).toBe('needs-me');
+  });
+
+  it('[cli-163] --engine goes on the one-off, keyed and repeating drafts but not on the polish task, and a value off the grammar is refused', async () => {
+    const { stub, cli } = await placed();
+    expect(await cli.run('schedule', '--engine', 'codex', '--polish', 'one-off')).toBe(0);
+    expect(stub.bodies('add-task').map((body) => body.engine)).toEqual(['codex', undefined]);
+    expect(await cli.run('schedule', '--engine', 'codex', '--key', 'k1', 'keyed')).toBe(0);
+    expect(stub.bodies('add-task').at(-1)?.engine).toBe('codex');
+    expect(await cli.run('schedule', '--engine', 'codex', '--every', '2h', 'repeating')).toBe(0);
+    expect(stub.bodies('add-schedule')[0]?.engine).toBe('codex');
+    expect(await cli.run('schedule', '--every', '3h', 'no engine')).toBe(0);
+    expect(stub.bodies('add-schedule')[1]).not.toHaveProperty('engine');
+    expect(await cli.run('schedule', '--engine', 'Not An Engine', 'prompt')).toBe(2);
+    expect(cli.stderr()).toContain('is not an engine name');
+  });
+
+  it('[cli-167] schedule --engine fails with the missing-feature message and sends nothing on a server without engines', async () => {
+    const { stub, cli } = await placed(undefined, WITHOUT_ENGINES);
+    expect(await cli.run('schedule', '--engine', 'codex', 'prompt')).toBe(1);
+    expect(await cli.run('schedule', '--engine', 'codex', '--every', '1h', 'prompt')).toBe(1);
+    expect(cli.stderr()).toContain('lacks the feature "engines"');
+    expect(stub.bodies('add-task')).toEqual([]);
+    expect(stub.bodies('add-schedule')).toEqual([]);
   });
 
   it('[cli-036] a repeating schedule is bound to this machine, the directory and the project', async () => {

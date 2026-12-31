@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 
-import { SEALED_LIMITS, setCatalogRoute } from '@rumo/contract';
+import { SEALED_LIMITS, catalogEngines, setCatalogRoute, type CatalogEngine } from '@rumo/contract';
 import { bindings, blindIndex, seal } from '@rumo/sealing';
 import { parse } from 'yaml';
 
@@ -99,6 +99,7 @@ export function catalogDocument(
   host: EngineHost,
   directories: readonly string[],
   lanes: readonly Lane[],
+  engines: readonly CatalogEngine[],
 ): string {
   const roots = selectEngine(null, host).skillRoots();
   const root = roots.user;
@@ -125,7 +126,8 @@ export function catalogDocument(
     if (listed.length > 0) dirs[directory] = listed;
   }
   const laneList = lanes.map(({ name, default: isDefault }) => ({ name, default: isDefault }));
-  const full = JSON.stringify({ skills, dirs, lanes: laneList });
+  const engineList = catalogEngines.parse(engines);
+  const full = JSON.stringify({ skills, dirs, lanes: laneList, engines: engineList });
   if (Buffer.byteLength(full, 'utf8') <= SEALED_LIMITS['machine.catalog']) return full;
   return JSON.stringify({
     skills: withoutDescriptions(skills),
@@ -133,6 +135,7 @@ export function catalogDocument(
       Object.entries(dirs).map(([directory, listed]) => [directory, withoutDescriptions(listed)]),
     ),
     lanes: laneList,
+    engines: engineList,
   });
 }
 
@@ -141,9 +144,10 @@ export async function sendCatalog(
   host: EngineHost,
   directories: readonly string[],
   lanes: readonly Lane[],
+  engines: readonly CatalogEngine[],
 ): Promise<boolean> {
   if (s.dryRun) return false;
-  const document = catalogDocument(host, directories, lanes);
+  const document = catalogDocument(host, directories, lanes, engines);
   const index = await blindIndex(s.keys, `catalog:${s.machine}:${document}`);
   if (index === s.info.catalogIndex) return false;
   await s.command(setCatalogRoute, {

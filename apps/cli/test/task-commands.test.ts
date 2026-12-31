@@ -22,6 +22,8 @@ import type { Cli } from './support/profile.js';
 
 const rig = useRig();
 
+const WITHOUT_ENGINES = FEATURES.filter((feature) => feature !== 'engines');
+
 const uuid = (n: number): string =>
   `00000000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`;
 
@@ -719,6 +721,47 @@ describe('rumo add', () => {
       2,
     );
     expect(cli.stderr()).toContain('give one emoji or ph:<name>');
+  });
+
+  it('[cli-163] add --engine sends the engine on the draft, sends none without it, and refuses a value off the grammar', async () => {
+    const { stub, cli } = await withDirectories();
+    expect(
+      await cli.run('add', '--title', 'one', '--file', tmpFile('b'), '--engine', 'codex'),
+    ).toBe(0);
+    expect(await cli.run('add', '--title', 'two', '--file', tmpFile('b'))).toBe(0);
+    const [withEngine, without] = stub.bodies('add-task');
+    expect(withEngine?.engine).toBe('codex');
+    expect(without).not.toHaveProperty('engine');
+    expect(
+      await cli.run('add', '--title', 'bad', '--file', tmpFile('b'), '--engine', 'Not An Engine'),
+    ).toBe(2);
+    expect(cli.stderr()).toContain('is not an engine name');
+    expect(stub.bodies('add-task')).toHaveLength(2);
+  });
+
+  it('[cli-167] add --engine fails with the missing-feature message and sends nothing on a server without engines', async () => {
+    const { stub, cli } = await withDirectories({ features: WITHOUT_ENGINES });
+    expect(
+      await cli.run('add', '--title', 'one', '--file', tmpFile('b'), '--engine', 'codex'),
+    ).toBe(1);
+    expect(cli.stderr()).toContain('lacks the feature "engines"');
+    expect(stub.bodies('add-task')).toEqual([]);
+  });
+
+  it('[cli-169] add --engine names an engine this machine lacks in one note line and still sends the task', async () => {
+    const { stub, cli } = await withDirectories();
+    expect(
+      await cli.run('add', '--title', 'one', '--file', tmpFile('b'), '--engine', 'codex'),
+    ).toBe(0);
+    expect(cli.stderr()).toContain(
+      'note: this machine has no codex; the task waits for a machine that has it',
+    );
+    expect(stub.bodies('add-task')).toHaveLength(1);
+    cli.reset();
+    expect(
+      await cli.run('add', '--title', 'two', '--file', tmpFile('b'), '--engine', 'claude'),
+    ).toBe(0);
+    expect(cli.stderr()).not.toContain('note:');
   });
 
   it('[cli-024] refuses a bad priority, lane, icon, label and an empty prompt', async () => {
@@ -1428,6 +1471,134 @@ describe('rumo task set and unset', () => {
       requestedLane: null,
       autoDone: false,
     });
+  });
+
+  it('[cli-164] shows the engine above the model, claude (default) for none, and carries it in JSON', async () => {
+    const { stub, cli } = await settled();
+    await stub.addTask({ id: 'codexAAA', status: 'todo', title: 'on codex', engine: 'codex' });
+    expect(await cli.run('task', 'taskAAAA')).toBe(0);
+    expect(cli.stdout()).toMatch(/engine\s+claude \(default\)\n\s+model/);
+    cli.reset();
+    expect(await cli.run('task', 'codexAAA')).toBe(0);
+    expect(cli.stdout()).toMatch(/engine\s+codex\n\s+model/);
+    cli.reset();
+    expect(await cli.run('task', '--json', 'codexAAA')).toBe(0);
+    expect(JSON.parse(cli.stdout())).toMatchObject({ engine: 'codex' });
+    expect(stub.bodies('get-task').every((body) => body.withEngine === true)).toBe(true);
+  });
+
+  it('[cli-164] asks for no engine from a server that does not announce engines', async () => {
+    const { stub, cli } = await rig({ board: { features: WITHOUT_ENGINES } });
+    await stub.addTask({ id: 'taskAAAA', status: 'todo', title: 'plain' });
+    expect(await cli.run('task', 'taskAAAA')).toBe(0);
+    expect(cli.stdout()).toMatch(/engine\s+claude \(default\)/);
+    expect(stub.bodies('get-task')[0]).not.toHaveProperty('withEngine');
+  });
+
+  it('[cli-165] sets and unsets the engine, leaves the model and effort, and says already for the engine it runs on', async () => {
+    const { stub, cli } = await settled();
+    stub.patch('taskAAAA', { model: 'opus', effort: 'high' });
+    expect(await cli.run('task', 'taskAAAA', 'set', 'engine', 'codex')).toBe(0);
+    expect(stub.bodies('configure-task')).toEqual([{ id: 'taskAAAA', engine: 'codex' }]);
+    expect(stub.tasks.get('taskAAAA')).toMatchObject({
+      engine: 'codex',
+      model: 'opus',
+      effort: 'high',
+    });
+    expect(cli.stdout()).toContain('taskAAAA runs on codex from its next run on');
+    cli.reset();
+    expect(await cli.run('task', 'taskAAAA', 'set', 'engine', 'codex')).toBe(0);
+    expect(cli.stdout()).toContain('taskAAAA already runs on codex');
+    expect(await cli.run('task', 'taskAAAA', 'set', 'engine', 'claude')).toBe(0);
+    expect(stub.bodies('configure-task').at(-1)).toEqual({ id: 'taskAAAA', engine: 'claude' });
+    cli.reset();
+    expect(await cli.run('task', 'taskAAAA', 'unset', 'engine')).toBe(0);
+    expect(cli.stdout()).toContain('taskAAAA already runs on claude');
+    expect(stub.bodies('configure-task')).toHaveLength(2);
+    stub.patch('taskAAAA', { engine: 'codex' });
+    expect(await cli.run('task', 'taskAAAA', 'unset', 'engine')).toBe(0);
+    expect(stub.bodies('configure-task').at(-1)).toEqual({ id: 'taskAAAA', engine: null });
+  });
+
+  it('[cli-165] refuses to change the engine of a running or waiting task and a value off the grammar', async () => {
+    const { stub, cli } = await settled();
+    for (const status of ['running', 'waiting'] as const) {
+      stub.patch('taskAAAA', { status });
+      cli.reset();
+      expect(await cli.run('task', 'taskAAAA', 'set', 'engine', 'codex')).toBe(2);
+      expect(cli.stderr()).toContain(
+        `taskAAAA is ${status}: stop it first, then change its engine`,
+      );
+    }
+    stub.patch('taskAAAA', { status: 'todo' });
+    expect(await cli.run('task', 'taskAAAA', 'set', 'engine', 'Not An Engine')).toBe(2);
+    expect(await cli.run('task', 'taskAAAA', 'set', 'engine')).toBe(2);
+    expect(stub.bodies('configure-task')).toEqual([]);
+  });
+
+  it('[cli-166] refuses an engine change that drops a session unless --drop-session is given', async () => {
+    const { stub, cli } = await settled();
+    stub.patch('taskAAAA', { next: 'resume', sessionId: uuid(30) });
+    expect(await cli.run('task', 'taskAAAA', 'set', 'engine', 'codex')).toBe(2);
+    expect(cli.stderr()).toContain(
+      'taskAAAA resumes its claude session; a session never moves to another engine. Add --drop-session to start fresh on codex at its next run.',
+    );
+    expect(stub.bodies('configure-task')).toEqual([]);
+    cli.reset();
+    expect(await cli.run('task', 'taskAAAA', 'set', 'engine', 'codex', '--drop-session')).toBe(0);
+    expect(cli.stdout()).toContain(
+      'taskAAAA runs on codex from its next run on; its session was dropped',
+    );
+    expect(stub.bodies('configure-task')).toEqual([{ id: 'taskAAAA', engine: 'codex' }]);
+  });
+
+  it('[cli-166] refuses every engine change on a fork, with or without a session of its own or --drop-session', async () => {
+    const { stub, cli } = await settled();
+    for (const own of [{}, { next: 'resume', sessionId: uuid(31) }] as const) {
+      stub.patch('taskAAAA', { forkOf: 'taskBBBB', ...own });
+      for (const extra of [[], ['--drop-session']]) {
+        cli.reset();
+        expect(await cli.run('task', 'taskAAAA', 'set', 'engine', 'codex', ...extra)).toBe(2);
+        expect(cli.stderr()).toContain(
+          "taskAAAA is a fork of taskBBBB: a fork runs on its parent's engine",
+        );
+      }
+      cli.reset();
+      expect(await cli.run('task', 'taskAAAA', 'set', 'engine', 'claude')).toBe(0);
+      expect(cli.stdout()).toContain('taskAAAA already runs on claude');
+    }
+    expect(stub.bodies('configure-task')).toEqual([]);
+  });
+
+  it('[cli-166] --drop-session belongs to set and unset engine only', async () => {
+    const { stub, cli } = await settled();
+    expect(await cli.run('task', 'taskAAAA', 'set', 'model', 'opus', '--drop-session')).toBe(2);
+    expect(cli.stderr()).toContain('--drop-session belongs to');
+    expect(await cli.run('task', 'taskAAAA', '--drop-session')).toBe(2);
+    expect(stub.bodies('configure-task')).toEqual([]);
+  });
+
+  it('[cli-167] set and unset engine fail with the missing-feature message and send nothing on a server without engines', async () => {
+    const { stub, cli } = await rig({ board: { features: WITHOUT_ENGINES } });
+    await stub.addTask({ id: 'taskAAAA', status: 'todo', title: 'plain' });
+    expect(await cli.run('task', 'taskAAAA', 'set', 'engine', 'codex')).toBe(1);
+    expect(cli.stderr()).toContain('lacks the feature "engines"');
+    cli.reset();
+    expect(await cli.run('task', 'taskAAAA', 'unset', 'engine')).toBe(1);
+    expect(cli.stderr()).toContain('lacks the feature "engines"');
+    expect(stub.bodies('configure-task')).toEqual([]);
+  });
+
+  it('[cli-169] set engine names an engine this machine lacks in one note line and still sends the change', async () => {
+    const { stub, cli } = await settled();
+    expect(await cli.run('task', 'taskAAAA', 'set', 'engine', 'codex')).toBe(0);
+    expect(cli.stdout()).toContain(
+      'note: this machine has no codex; the task waits for a machine that has it',
+    );
+    expect(stub.bodies('configure-task')).toHaveLength(1);
+    cli.reset();
+    expect(await cli.run('task', 'taskAAAA', 'set', 'engine', 'claude')).toBe(0);
+    expect(cli.stdout()).not.toContain('note:');
   });
 
   it('[cli-026] says so instead of writing when nothing changes, and prints DRY on --dry-run', async () => {

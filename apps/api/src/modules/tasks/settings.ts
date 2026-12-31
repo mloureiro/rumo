@@ -247,6 +247,8 @@ export const configureTask = async (
           'conflict',
           `the task is ${current.status}: stop it first, then change its engine`,
         );
+      if (current.forkOf !== null)
+        throw new ApiError('conflict', "the task is a fork: a fork runs on its parent's engine");
       if (current.sessionId !== null) Object.assign(set, { sessionId: null, next: 'fresh' });
     }
     set.engine = engine;

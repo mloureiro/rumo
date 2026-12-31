@@ -7,11 +7,18 @@ import {
 } from '@rumo/contract';
 
 import { UsageError } from '../errors.js';
-import { checkedModel, checkedSize, parseEffort, parsePriority } from '../domain/rules.js';
+import {
+  checkedEngine,
+  checkedModel,
+  checkedSize,
+  parseEffort,
+  parsePriority,
+} from '../domain/rules.js';
 import { formatDuration, parseDuration, parseStart } from '../domain/time.js';
 
 export interface ScheduleFlags {
   priority?: string;
+  engine?: string;
   model?: string;
   effort?: string;
   icon?: string;
@@ -42,6 +49,7 @@ export interface ScheduleArgs {
   readonly prompt: string;
   readonly title: string | undefined;
   readonly priority: ReturnType<typeof parsePriority> | undefined;
+  readonly engine: string | undefined;
   readonly model: string | undefined;
   readonly effort: ReturnType<typeof parseEffort> | undefined;
   readonly icon: string | undefined;
@@ -227,6 +235,7 @@ export function parseScheduleArgs(
     prompt,
     title: flags.title?.trim() === '' ? undefined : flags.title?.trim(),
     priority: flags.priority === undefined ? undefined : parsePriority(flags.priority),
+    engine: flags.engine === undefined ? undefined : checkedEngine(flags.engine),
     model: flags.model === undefined ? undefined : checkedModel(flags.model),
     effort: flags.effort === undefined ? undefined : parseEffort(flags.effort),
     icon: flags.icon,

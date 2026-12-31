@@ -827,6 +827,44 @@ describe('the limits of a run inside the worker', () => {
   });
 });
 
+describe('the engine of a task', () => {
+  it.each([
+    { server: 'with', features: FEATURES, asked: true },
+    {
+      server: 'without',
+      features: FEATURES.filter((feature) => feature !== 'engines'),
+      asked: undefined,
+    },
+  ])(
+    '[cli-162] reads the task $server engines with the engine key only on a server that has it',
+    async (row) => {
+      const { stub, context, fast } = await setup('hello', { features: row.features });
+      expect(await runWorker(context, TASK, fast)).toBe(0);
+      expect(stub.bodies('get-task')[0]?.withEngine).toBe(row.asked);
+    },
+  );
+
+  it.each([
+    {
+      engine: 'codex',
+      note: 'The worker could not start: Codex is not installed on test-machine.',
+    },
+    {
+      engine: 'claude:kimi',
+      note: 'The worker could not start: endpoint profile kimi is not on this machine',
+    },
+  ])(
+    '[cli-162] fails the start of a task on $engine, which this worker does not have, with a note',
+    async (row) => {
+      const { stub, context, fast, entries } = await setup('hello');
+      stub.patch(TASK, { engine: row.engine });
+      expect(await runWorker(context, TASK, fast)).toBe(1);
+      expect(entries()).toEqual([]);
+      expect(await plain(stub, String(stub.bodies('fail')[0]?.body))).toBe(row.note);
+    },
+  );
+});
+
 describe('an agent that cannot be started', () => {
   it('[cli-157] fails the task with a note naming the spawn error and ends the worker', async () => {
     const { stub, context, home, fast } = await setup('go');
@@ -1106,6 +1144,44 @@ describe('resuming and forking', () => {
     expect(await plain(stub, String(stub.bodies('fail')[0]?.body))).toContain(
       'forked from task parentAA',
     );
+  });
+
+  it('[cli-166] a fork whose parent runs on another engine is not started', async () => {
+    const { stub, context, fast, entries } = await setup('fork prompt', { forkOf: 'parentAA' });
+    await stub.addTask({
+      id: 'parentAA',
+      status: 'needs-me',
+      machine: 'test-machine',
+      sessionId: SESSION,
+      engine: 'codex',
+    });
+    createSessionStore(context.dirs.state).record('parentAA', SESSION);
+    expect(await runWorker(context, TASK, fast)).toBe(1);
+    expect(entries()).toHaveLength(0);
+    expect(stub.bodies('get-task').find((body) => body.id === 'parentAA')).toMatchObject({
+      withEngine: true,
+    });
+    expect(await plain(stub, String(stub.bodies('fail')[0]?.body))).toContain(
+      'which runs on codex while this task runs on claude',
+    );
+  });
+
+  it('[cli-166] a fork with a session of its own still starts on its parent engine after a refused change', async () => {
+    const { rigged, stub, context, fast, args } = await setup('fork prompt', {
+      forkOf: 'parentAA',
+    });
+    await stub.addTask({ id: 'parentAA', status: 'needs-me', machine: 'test-machine' });
+    createSessionStore(context.dirs.state).record(TASK, SESSION);
+    stub.patch(TASK, { status: 'needs-me', sessionId: SESSION, next: 'resume' });
+    expect(await rigged.cli.run('task', TASK, 'set', 'engine', 'codex', '--drop-session')).toBe(2);
+    expect(rigged.cli.stderr()).toContain("a fork runs on its parent's engine");
+    expect(stub.bodies('configure-task')).toEqual([]);
+    stub.patch(TASK, { status: 'running' });
+    expect(await runWorker(context, TASK, fast)).toBe(0);
+    expect(args().slice(args().indexOf('--resume'), args().indexOf('--resume') + 2)).toEqual([
+      '--resume',
+      SESSION,
+    ]);
   });
 });
 

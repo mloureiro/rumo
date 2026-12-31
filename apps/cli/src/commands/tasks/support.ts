@@ -34,7 +34,10 @@ export function resolveTask(ctx: Context, s: Session, input: string): Promise<st
 }
 
 export async function fetchTask(s: Session, id: string): Promise<OpenTask> {
-  return openTask(s.keys, await s.query(getTaskRoute, { id }));
+  return openTask(
+    s.keys,
+    await s.query(getTaskRoute, { id, ...(s.supports('engines') ? { withEngine: true } : {}) }),
+  );
 }
 
 export function confirm(ctx: Context, line: string): void {

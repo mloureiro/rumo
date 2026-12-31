@@ -32,7 +32,7 @@ import {
 import { MAX_PARK_MS, MIN_PARK_MS, PARK_GRACE_MS, parkPlan } from '../src/worker/park.js';
 import { planRun } from '../src/worker/plan.js';
 import { CONTINUE_PROMPT } from '../src/worker/prompt.js';
-import { selectEngine } from '../src/worker/engines/registry.js';
+import { claimableEngines, localEngines, selectEngine } from '../src/worker/engines/registry.js';
 import { fileUsageStore, sameReading } from '../src/worker/rate-limit.js';
 import { boardRules, SUGGESTED_REPLY_CLOSE, SUGGESTED_REPLY_OPEN } from '../src/worker/rules.js';
 import { createEndedInStore, listedCover } from '../src/worker/ended-in.js';
@@ -254,6 +254,32 @@ describe('the engine registry', () => {
       throw Object.assign(new Error('spawn claude ENOENT'), { code: 'ENOENT' });
     };
     expect(await probeClaude(missing)).toEqual({ installed: false, version: null });
+  });
+
+  it('[cli-158] reports the engines of this machine without running any program and claims Claude Code always', () => {
+    const spawned: string[] = [];
+    const watched = {
+      ...host,
+      rt: {
+        ...host.rt,
+        exec: async (file: string) => {
+          spawned.push(file);
+          return { code: 0, stdout: '' };
+        },
+      },
+    };
+    const listed = localEngines(watched);
+    expect(listed).toEqual([{ id: 'claude', version: null, supported: true }]);
+    expect(spawned).toEqual([]);
+    expect(claimableEngines(listed)).toEqual(['claude']);
+    expect(claimableEngines([])).toEqual(['claude']);
+    expect(
+      claimableEngines([
+        ...listed,
+        { id: 'codex', version: '0.9.0', supported: true },
+        { id: 'other', version: null, supported: false },
+      ]),
+    ).toEqual(['claude', 'codex']);
   });
 
   it.each([
@@ -642,6 +668,28 @@ describe('the run plan', () => {
         },
       );
     }
+  });
+
+  it('[cli-166] a fork whose parent runs on another engine is blocked naming both engines', () => {
+    const sessions = store([['parentAA', SESSION]]);
+    const plan = (engine: string | null | undefined, parentEngine: string | null | undefined) =>
+      planRun({
+        task: task({ forkOf: 'parentAA', engine }),
+        input: 'go',
+        notes: [],
+        sessions,
+        parent: { id: 'parentAA', sessionId: SESSION, engine: parentEngine },
+        newSessionId: () => OTHER_SESSION,
+      });
+    expect(plan('codex', null)).toEqual({
+      kind: 'blocked',
+      reason: expect.stringContaining(
+        'which runs on claude while this task runs on codex, and a session never moves to another engine',
+      ),
+    });
+    expect(plan(null, 'claude:kimi')).toMatchObject({ kind: 'blocked' });
+    expect(plan('claude', null)).toMatchObject({ kind: 'fork' });
+    expect(plan(undefined, undefined)).toMatchObject({ kind: 'fork' });
   });
 
   it('[cli-076] a fresh run gets a new session id', () => {
