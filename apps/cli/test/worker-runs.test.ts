@@ -1147,10 +1147,7 @@ describe('resuming and forking', () => {
   });
 
   it('[cli-166] a fork whose parent runs on another engine is not started', async () => {
-    const { stub, context, fast, entries } = await setup('fork prompt', {
-      forkOf: 'parentAA',
-      engine: 'claude',
-    });
+    const { stub, context, fast, entries } = await setup('fork prompt', { forkOf: 'parentAA' });
     await stub.addTask({
       id: 'parentAA',
       status: 'needs-me',
