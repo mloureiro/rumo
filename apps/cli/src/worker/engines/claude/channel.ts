@@ -1,15 +1,11 @@
 import type { ChildProcess } from 'node:child_process';
 
-import { userMessage } from './messages.js';
+import type { AgentChannel } from '../engine.js';
 
 export const STOP_KILL_MS = 30_000;
 
-export interface AgentChannel {
-  readonly open: boolean;
-  send(text: string, uuid?: string): boolean;
-  closeInput(): void;
-  stop(killAfterMs?: number): void;
-  killGroup(): void;
+export function userMessage(text: string): string {
+  return `${JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text }] } })}\n`;
 }
 
 function signalGroup(child: ChildProcess, signal: NodeJS.Signals): void {

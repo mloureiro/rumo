@@ -664,7 +664,7 @@ describe('the machine page on a phone', () => {
     expect(sheet.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
   });
 
-  it('[web-760] a token box says Copied. after a copy and shows when the browser refuses it', async () => {
+  it('[web-767] a token box says Copied. after a copy and shows when the browser refuses it', async () => {
     media.phone = true;
     await world.seedKeySetup();
     const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined);

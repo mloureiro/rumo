@@ -3,24 +3,12 @@ import { bindings, open, seal } from '@rumo/sealing';
 
 import type { OpenTask } from '../commands/tasks/open.js';
 import { isRecord } from '../domain/values.js';
-import type { Runtime } from '../runtime.js';
 import { defaultTitle } from '../scheduling/args.js';
 import type { Session } from '../transport/session.js';
 import { fenced } from '../dispatch/log-tail.js';
 
 export const MAX_TITLE_CHARS = 100;
 const MAX_PROMPT_CHARS = 4000;
-const TITLE_TIMEOUT_MS = 120_000;
-const TITLE_MAX_BYTES = 1024 * 1024;
-
-export const TITLE_MODEL = 'haiku';
-export const TITLE_TOOL_RULES = ['Bash(gh pr view:*)', 'Bash(gh issue view:*)'] as const;
-
-const TITLE_SCHEMA = {
-  type: 'object',
-  properties: { title: { type: 'string', maxLength: MAX_TITLE_CHARS } },
-  required: ['title'],
-};
 
 export interface TitleRule {
   readonly pattern: string;
@@ -80,26 +68,6 @@ export function titleQuestion(instruction: string, prompt: string): string {
   ].join('\n');
 }
 
-export function titleArguments(): string[] {
-  return [
-    '-p',
-    '--model',
-    TITLE_MODEL,
-    '--output-format',
-    'json',
-    '--json-schema',
-    JSON.stringify(TITLE_SCHEMA),
-    '--tools=Bash',
-    '--allowedTools',
-    ...TITLE_TOOL_RULES,
-    '--permission-mode',
-    'dontAsk',
-    '--setting-sources',
-    'user',
-    '--strict-mcp-config',
-  ];
-}
-
 export type TitleAnswer = { readonly title: string } | { readonly problem: string };
 
 export function checkTitle(text: string, defaultText: string): TitleAnswer {
@@ -113,45 +81,12 @@ export function checkTitle(text: string, defaultText: string): TitleAnswer {
   return { title };
 }
 
-export function parseTitleAnswer(stdout: string): TitleAnswer {
-  let outer: unknown;
-  try {
-    outer = JSON.parse(stdout);
-  } catch {
-    return { problem: 'the answer is not JSON' };
-  }
-  const structured = isRecord(outer) ? outer.structured_output : undefined;
-  const title = isRecord(structured) ? structured.title : undefined;
-  return typeof title === 'string' ? { title } : { problem: 'no title in the answer' };
-}
-
 export type TitleWriter = (request: {
   readonly instruction: string;
   readonly prompt: string;
   readonly cwd: string;
   readonly signal?: AbortSignal;
 }) => Promise<TitleAnswer>;
-
-export function smallModelTitleWriter(exec: Runtime['exec']): TitleWriter {
-  return async ({ instruction, prompt, cwd, signal }) => {
-    let result: { code: number; stdout: string };
-    try {
-      result = await exec('claude', titleArguments(), {
-        stdin: titleQuestion(instruction, prompt),
-        cwd,
-        timeoutMs: TITLE_TIMEOUT_MS,
-        maxBytes: TITLE_MAX_BYTES,
-        ...(signal === undefined ? {} : { signal }),
-      });
-    } catch (error) {
-      return { problem: error instanceof Error ? (error.message.split('\n')[0] ?? '') : 'failed' };
-    }
-    if (result.code !== 0) return { problem: `claude exited with ${result.code}` };
-    const answer = parseTitleAnswer(result.stdout);
-    if ('problem' in answer) return answer;
-    return checkTitle(answer.title, defaultTitle(prompt));
-  };
-}
 
 export interface AutoTitleDeps {
   readonly s: Session;

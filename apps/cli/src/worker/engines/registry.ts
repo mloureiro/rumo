@@ -1,0 +1,36 @@
+import { CliError } from '../../errors.js';
+import type { TitleWriter } from '../auto-title.js';
+import { claudeFamily } from './claude/family.js';
+import { smallModelTitleWriter } from './claude/title.js';
+import type { Context } from '../../commands/context.js';
+import type { Engine, EngineFamily, EngineHost, ProcessStarter } from './engine.js';
+
+const ENGINE_VALUE = /^([a-z][a-z0-9-]{0,15})(?::([a-z0-9][a-z0-9-]{0,31}))?$/;
+
+const FAMILIES: readonly EngineFamily[] = [claudeFamily];
+
+export function parseEngineValue(value: string | null): { family: string; option: string | null } {
+  if (value === null) return { family: claudeFamily.id, option: null };
+  const parts = ENGINE_VALUE.exec(value);
+  if (parts?.[1] === undefined)
+    throw new CliError(`the engine ${JSON.stringify(value)} is not valid`);
+  return { family: parts[1], option: parts[2] ?? null };
+}
+
+export function engineHost(
+  ctx: Pick<Context, 'rt' | 'dirs'>,
+  start?: ProcessStarter | undefined,
+): EngineHost {
+  return { rt: ctx.rt, configDir: ctx.dirs.config, stateDir: ctx.dirs.state, start };
+}
+
+export function titleWriterFor(host: EngineHost): TitleWriter {
+  return smallModelTitleWriter(host.rt.exec);
+}
+
+export function selectEngine(value: string | null, host: EngineHost): Engine {
+  const { family, option } = parseEngineValue(value);
+  const found = FAMILIES.find((candidate) => candidate.id === family);
+  if (found === undefined) throw new CliError(`the engine ${family} is not known to this worker`);
+  return found.select(option, host);
+}
