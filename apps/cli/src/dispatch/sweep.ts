@@ -12,6 +12,7 @@ import { workerLogFile } from './spawn.js';
 import { existsSync, readdirSync, rmSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { logDirectory } from '../units/layout.js';
+import { createOutbox, type Outbox } from '../worker/outbox.js';
 
 export function workerAlive(
   env: Pick<TickEnv, 'files' | 'records' | 'processes' | 'now'>,
@@ -33,16 +34,32 @@ export function stopWorker(env: TickEnv, task: string): void {
   if (pid !== null) env.processes.signal(pid, 'SIGTERM');
 }
 
+function hasKeptEnd(env: TickEnv, outbox: Outbox, task: OpenTask): boolean {
+  try {
+    return outbox.hasEnd(task.id, task.wire.run);
+  } catch (error) {
+    const why = error instanceof Error ? error.message : String(error);
+    env.log(`WARN the kept messages of ${task.id} cannot be read: ${why}`);
+    return false;
+  }
+}
+
 export async function sweepRunning(
   env: TickEnv,
   running: readonly OpenTask[],
   afterGap: boolean,
 ): Promise<void> {
   const { s, ctx, log } = env;
+  const outbox = createOutbox(ctx.dirs.state);
   for (const task of running) {
+    const alive = workerAlive(env, task.id);
+    if (!alive && hasKeptEnd(env, outbox, task)) {
+      log(`KEPT-END ${task.id} waits for the server`);
+      continue;
+    }
     const record = env.records.read(task.id);
     const decision = decideStale({
-      workerAlive: workerAlive(env, task.id),
+      workerAlive: alive,
       startedAt: record?.startedAt ?? parseTime(task.wire.runStartedAt),
       lastActive: env.records.lastActive(task.id) ?? parseTime(task.wire.lastActiveAt),
       now: env.now(),

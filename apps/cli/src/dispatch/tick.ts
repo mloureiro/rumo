@@ -21,6 +21,7 @@ import type { TickEnv } from './env.js';
 import { sendCatalog } from './catalog.js';
 import { SLEEP_GAP_MS, STOPPING_RECHECK_MS } from './limits.js';
 import { ownLane } from './config.js';
+import { deliverOutboxes } from './outbox.js';
 import {
   earliest,
   nextPauseAt,
@@ -150,6 +151,12 @@ export async function runTick(env: TickEnv): Promise<TickResult> {
   if (!ctx.dryRun) {
     records.markTick(start);
     records.writeNextDue(null);
+  }
+
+  try {
+    await deliverOutboxes(env);
+  } catch (error) {
+    log(`WARN delivering kept messages failed: ${message(error)}`);
   }
 
   const listed = await Promise.all(
