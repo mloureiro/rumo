@@ -348,6 +348,21 @@ describe('a proposal dropped on Todo', () => {
       { id: 'p1', status: 'todo', beforeId: 't1', startInput: expect.any(String) },
     ]);
     expect(cardsIn(columnNamed(TODO))).toEqual(['Proposed one', 'Queued']);
+  });
+
+  it('[web-763] says a started proposal with open blockers is in Blocked', async () => {
+    await seedProposal();
+    world.features = ['dependencies'];
+    await world.seed({ id: 'r1', title: 'The blocker', status: 'running' });
+    world.dependencies.set('p1', ['r1']);
+    const { user } = openBoard();
+    const dialog = await drop();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Start' }));
+
+    expect(await moveToast()).toHaveTextContent(
+      'Proposed one started. It is in Blocked until what it waits for is done.',
+    );
     expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
   });
 

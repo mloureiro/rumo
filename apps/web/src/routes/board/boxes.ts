@@ -34,6 +34,9 @@ export const boxOf = (card: BoardCard): BoardBox => {
   return isBlocked(card) ? 'blocked' : card.task.status;
 };
 
+export const todoLandingOf = (card: BoardCard): BoardBox =>
+  boxOf({ ...card, task: { ...card.task, status: 'todo', closed: false } });
+
 export function groupByBox(cards: readonly BoardCard[]): Record<BoardBox, BoardCard[]> {
   const groups: Record<BoardBox, BoardCard[]> = {
     proposals: [],

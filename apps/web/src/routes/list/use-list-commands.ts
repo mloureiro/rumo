@@ -18,12 +18,19 @@ import {
   TAKE_BACK_LEAD,
   useListActions,
 } from './list-actions.js';
-import { boxOf } from '../board/boxes.js';
+import { boxOf, todoLandingOf } from '../board/boxes.js';
 import type { ListKey } from './list-filter.js';
 import type { Anchors } from '../moving/drag-plan.js';
+import { UNTIL_UNBLOCKED } from '../moving/move-words.js';
 import { GROUP_WORDS } from './list-words.js';
 import { useMarkSeen } from './proposal-seen.js';
 import type { useListWrites, Leaving } from './use-list-writes.js';
+
+const movedToTodoText = (card: BoardCard): string => {
+  if (todoLandingOf(card) === 'blocked') return `moved to Blocked ${UNTIL_UNBLOCKED}.`;
+  if (card.task.next === 'resume') return 'moved to Todo. It is at the top of Todo, resuming.';
+  return 'moved to Todo.';
+};
 
 interface Pending {
   readonly card: BoardCard;
@@ -98,7 +105,10 @@ export function useListCommands(
           : await actions.move(source, { id: card.task.id, status: 'todo', startInput });
         if (failure === null) {
           announce(card, leaving, {
-            text: 'started. It is in Todo.',
+            text:
+              !anyway && todoLandingOf(card) === 'blocked'
+                ? `started. It is in Blocked ${UNTIL_UNBLOCKED}.`
+                : 'started. It is in Todo.',
             href: null,
             undo: () => actions.move(source, { id: card.task.id, status: 'backlog', ...anchors }),
           });
@@ -135,10 +145,7 @@ export function useListCommands(
       const failure = await actions.move(source, { id: card.task.id, status: 'todo' });
       if (failure === null) {
         announce(card, leaving, {
-          text:
-            card.task.next === 'resume'
-              ? 'moved to Todo. It is at the top of Todo, resuming.'
-              : 'moved to Todo.',
+          text: movedToTodoText(card),
           href: null,
           undo: () => actions.move(source, { id: card.task.id, status: 'backlog', ...anchors }),
         });

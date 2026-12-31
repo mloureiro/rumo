@@ -258,6 +258,44 @@ describe('a blocked proposal on the List', () => {
     expect(world.startedAnyway).toEqual([]);
   });
 
+  it('[web-763] Start of a blocked proposal says it is in Blocked until what it waits for is done', async () => {
+    const { user } = render('/list?status=proposals%2Cbacklog');
+    const dialog = await startDialog(user, 'Blocked proposal, not seen');
+    await user.click(within(dialog).getByRole('button', { name: 'Start' }));
+
+    expect(
+      await screen.findByText(
+        (_, element) =>
+          element?.tagName === 'LI' &&
+          element.textContent?.includes(
+            'Blocked proposal started. It is in Blocked until what it waits for is done.',
+          ) === true,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('[web-763] Move to Todo of a Backlog task with open blockers says it moved to Blocked', async () => {
+    await world.seed({ id: 'w9', title: 'Parked and waiting', status: 'backlog' });
+    world.dependencies.set('w9', ['b1']);
+    const { user } = render('/list?status=backlog');
+    await user.click(
+      within(await screen.findByRole('listitem', { name: 'Parked and waiting' })).getByRole(
+        'button',
+        { name: 'Move to Todo' },
+      ),
+    );
+
+    expect(
+      await screen.findByText(
+        (_, element) =>
+          element?.tagName === 'LI' &&
+          element.textContent?.includes(
+            'Parked and waiting moved to Blocked until what it waits for is done.',
+          ) === true,
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('[web-230] a refused Start anyway says so under the row and in a toast', async () => {
     world.failCommand = startAnywayClientTaskRoute.path;
     const { user } = render('/list?status=proposals%2Cbacklog');

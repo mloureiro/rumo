@@ -10,12 +10,11 @@ import { useCallback, useState } from 'react';
 import { callRoute } from '../../auth/api.js';
 import { failureSentence, useToasts, WHEN_RUNNING } from '../../components/index.js';
 import { usePromptOf, useTaskWrite, type BoardSource } from '../board/board-data.js';
-import { boxLabel, boxOf, type BoxGroups } from '../board/boxes.js';
+import { boxLabel, boxOf, todoLandingOf, type BoxGroups } from '../board/boxes.js';
 import { useMarkSeen } from '../list/proposal-seen.js';
 import { featuresOf, useServers } from '../../servers/index.js';
 import {
   cardUid,
-  isBlocked,
   sealPromptAsUser,
   type BoardCard,
   type OpenedPrompt,
@@ -33,7 +32,7 @@ import {
   type PlanCard,
   type TopPlan,
 } from './drag-plan.js';
-import { movedSentence, type MoveNames } from './move-words.js';
+import { movedSentence, startedSentence, type MoveNames } from './move-words.js';
 import { useKeepFocus, type KeptFocus } from './use-keep-focus.js';
 import { placedCards } from './placed-cards.js';
 
@@ -94,9 +93,7 @@ export function originAnchors(plan: Mover['plan'], card: BoardCard, boxes: BoxGr
 const queuedFrom = (box: MoveBox): boolean => box === 'todo' || box === 'blocked';
 
 const landingOf = (card: BoardCard, planned: PlacePlan | TopPlan): MoveBox =>
-  planned.box === 'todo' && isBlocked({ ...card, task: { ...card.task, status: 'todo' } })
-    ? 'blocked'
-    : planned.box;
+  planned.box === 'todo' ? todoLandingOf(card) : planned.box;
 
 const ENDS_WATCHES: readonly MoveBox[] = ['backlog', 'done', 'closed'];
 
@@ -403,11 +400,12 @@ export function useMove(context: MoveContext): Mover {
       report(sentenceOf(card.title, failed.cause, lead), cardUid(card));
       return;
     }
+    const landing = anyway ? 'todo' : todoLandingOf(card);
     await offerUndo(
       source,
       card.task.id,
-      `${card.title} started. It is in Todo.`,
-      { box: 'todo', priority: planned.priority },
+      startedSentence(card.title, landing),
+      { box: landing, priority: planned.priority },
       null,
     );
   };

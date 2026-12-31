@@ -48,6 +48,13 @@ export function labelOf(
   };
 }
 
+export const UNTIL_UNBLOCKED = 'until what it waits for is done';
+
+export const startedSentence = (title: string, landing: MoveBox): string =>
+  landing === 'blocked'
+    ? `${title} started. It is in Blocked ${UNTIL_UNBLOCKED}.`
+    : `${title} started. It is in Todo.`;
+
 export function movedSentence(
   title: string,
   plan: PlacePlan | TopPlan,
@@ -56,7 +63,7 @@ export function movedSentence(
   landing: MoveBox = plan.box,
 ): string {
   if (plan.box === 'closed') return `${title} closed.`;
-  if (landing === 'blocked') return `${title} moved to Blocked until what it waits for is done.`;
+  if (landing === 'blocked') return `${title} moved to Blocked ${UNTIL_UNBLOCKED}.`;
   if (plan.kind === 'top' || plan.box !== from.box) {
     return `${title} moved to ${boxLabel(plan.box)}.`;
   }
