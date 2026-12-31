@@ -333,7 +333,10 @@ fn server_app_254_a_port_in_use_is_looked_at_again_until_it_is_free() {
     durations.api_retry = ms(200);
     let supervisor = rig.start(rig.plan(false, durations));
     wait_for(&rig, &supervisor, "the port row", 10, || {
-        supervisor.status().api.state == RowState::Failed
+        let statuses = rig.statuses.lock().unwrap();
+        statuses
+            .last()
+            .is_some_and(|status| status.api.state == RowState::Failed)
     });
     let published = rig.statuses.lock().unwrap().len();
 
