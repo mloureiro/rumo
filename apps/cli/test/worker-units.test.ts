@@ -32,7 +32,7 @@ import {
 import { MAX_PARK_MS, MIN_PARK_MS, PARK_GRACE_MS, parkPlan } from '../src/worker/park.js';
 import { planRun } from '../src/worker/plan.js';
 import { CONTINUE_PROMPT } from '../src/worker/prompt.js';
-import { selectEngine } from '../src/worker/engines/registry.js';
+import { claimableEngines, localEngines, selectEngine } from '../src/worker/engines/registry.js';
 import { fileUsageStore, sameReading } from '../src/worker/rate-limit.js';
 import { boardRules, SUGGESTED_REPLY_CLOSE, SUGGESTED_REPLY_OPEN } from '../src/worker/rules.js';
 import { createEndedInStore, listedCover } from '../src/worker/ended-in.js';
@@ -254,6 +254,34 @@ describe('the engine registry', () => {
       throw Object.assign(new Error('spawn claude ENOENT'), { code: 'ENOENT' });
     };
     expect(await probeClaude(missing)).toEqual({ installed: false, version: null });
+  });
+
+  it('[cli-158] reports the engines of this machine from the probe and claims Claude Code even when its program is missing', async () => {
+    const found = {
+      ...host,
+      rt: { ...host.rt, exec: async () => ({ code: 0, stdout: '2.1.3 (Claude Code)' }) },
+    };
+    const lost = { ...host, rt: { ...host.rt, exec: async () => ({ code: 1, stdout: '' }) } };
+    const present = await localEngines(found);
+    const absent = await localEngines(lost);
+    expect(present).toEqual([{ id: 'claude', version: '2.1.3', supported: true }]);
+    expect(absent).toEqual([
+      {
+        id: 'claude',
+        version: null,
+        supported: false,
+        problem: 'claude was not found on this machine',
+      },
+    ]);
+    expect(claimableEngines(present)).toEqual(['claude']);
+    expect(claimableEngines(absent)).toEqual(['claude']);
+    expect(
+      claimableEngines([
+        ...present,
+        { id: 'codex', version: '0.9.0', supported: true },
+        { id: 'other', version: null, supported: false },
+      ]),
+    ).toEqual(['claude', 'codex']);
   });
 
   it.each([

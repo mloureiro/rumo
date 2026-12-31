@@ -39,7 +39,7 @@ import { createLastStartStore } from './last-start.js';
 import { knownContextWindow, recordContextWindows } from './context-window.js';
 import { deliverKept, type DeliverDeps, type Delivery } from './deliver.js';
 import type { Engine, EngineEvent, PreparedRun, ProcessStarter } from './engines/engine.js';
-import { engineHost, selectEngine, titleWriterFor } from './engines/registry.js';
+import { engineHost, missingEngine, selectEngine, titleWriterFor } from './engines/registry.js';
 import {
   LANE_PAUSE_NOTICE,
   NOT_MARKED_DONE,
@@ -163,7 +163,6 @@ export async function runWorker(
   const watches = new WatchStore(ctx.dirs.state);
   const config = loadDispatchConfig(ctx.dirs.config);
   const host = engineHost(ctx, deps.startClaude);
-  const engine = deps.engine ?? selectEngine(null, host);
   const clock = deps.now ?? ((): number => clockNow(ctx.rt.env));
   const logFile = workerLogFile(ctx, task);
   mkdirSync(path.dirname(logFile), { recursive: true, mode: 0o700 });
@@ -178,6 +177,7 @@ export async function runWorker(
   const wire = await s.query(getTaskRoute, {
     id: task,
     ...(s.supports('follow-up-start') ? { withFollowUpStart: true as const } : {}),
+    ...(s.supports('engines') ? { withEngine: true as const } : {}),
   });
   const opened = await openTask(s.keys, wire);
   if (wire.status !== 'running' || wire.machine !== s.machine) {
@@ -247,10 +247,15 @@ export async function runWorker(
   };
 
   const prompt = opened.input;
+  let engine: Engine;
   let cwd: string;
   let plan: RunPlan;
   let agent: { name: string; definition: ReturnType<typeof localAgents>[string] } | undefined;
   try {
+    const chosen = wire.engine ?? null;
+    const missing = missingEngine(chosen);
+    if (missing !== null) throw new CliError(`${missing} is not installed on ${s.machine}.`);
+    engine = deps.engine ?? selectEngine(chosen, host);
     if (prompt === null) throw new CliError('the prompt cannot be decrypted with this data key');
     cwd = workingDirectory(ctx, opened);
     if (opened.agent !== null) {

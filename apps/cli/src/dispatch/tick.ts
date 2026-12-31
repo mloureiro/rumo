@@ -1,6 +1,7 @@
 import {
   NO_DIRECTORY_IN_PROJECT,
   PRIORITIES,
+  effectiveEngine,
   addNoteRoute,
   claimTaskRoute,
   failRoute,
@@ -39,7 +40,12 @@ import {
   reachedWindows,
   sendUsage,
 } from './usage.js';
-import { engineHost, selectEngine } from '../worker/engines/registry.js';
+import {
+  claimableEngines,
+  engineHost,
+  localEngines,
+  selectEngine,
+} from '../worker/engines/registry.js';
 import { releaseFinishedWorktrees } from './worktrees.js';
 import { applyWatchStops, dropFinishedWatches, wakeDue } from './waits.js';
 import { workerAlive } from './sweep.js';
@@ -58,7 +64,12 @@ type Verdict =
   | { readonly kind: 'eligible' }
   | { readonly kind: 'skip'; readonly why?: string; readonly recheckAt?: Date };
 
-function judge(env: TickEnv, task: OpenTask, active: ReadonlySet<string>): Verdict {
+function judge(
+  env: TickEnv,
+  task: OpenTask,
+  active: ReadonlySet<string>,
+  claimable: readonly string[] | null,
+): Verdict {
   const { wire } = task;
   if (active.has(task.id)) {
     return {
@@ -73,6 +84,10 @@ function judge(env: TickEnv, task: OpenTask, active: ReadonlySet<string>): Verdi
   const unreadable = task.unreadable.filter((field) => field === 'input' || field === 'agent');
   if (unreadable.length > 0) {
     return { kind: 'skip', why: `cannot decrypt its ${unreadable.join(' and ')}` };
+  }
+  const engine = effectiveEngine(wire.engine);
+  if (claimable !== null && !claimable.includes(engine)) {
+    return { kind: 'skip', why: `runs on ${engine}, which this machine does not have` };
   }
   const elsewhere = pinnedElsewhere(wire, env.s.machine);
   if (elsewhere !== undefined) return { kind: 'skip', why: elsewhere };
@@ -106,9 +121,14 @@ function order(tasks: readonly OpenTask[]): OpenTask[] {
 async function attemptClaim(
   env: TickEnv,
   task: OpenTask,
+  claimable: readonly string[] | null,
 ): Promise<OpenTask['wire'] | 'no-directory' | null> {
   try {
-    const claimed = await env.s.command(claimTaskRoute, { id: task.id, machine: env.s.machine });
+    const claimed = await env.s.command(claimTaskRoute, {
+      id: task.id,
+      machine: env.s.machine,
+      ...(claimable === null ? {} : { engines: [...claimable] }),
+    });
     return claimed ?? task.wire;
   } catch (error) {
     if (
@@ -160,10 +180,16 @@ export async function runTick(env: TickEnv): Promise<TickResult> {
     log(`WARN delivering kept messages failed: ${message(error)}`);
   }
 
+  const engines = await localEngines(host);
+  const claimable = s.supports('engines') ? claimableEngines(engines) : null;
   const listed = await Promise.all(
-    (await s.query(listTasksRoute, { all: false, ...withoutInputs(s) })).tasks.map((wire) =>
-      openTask(s.keys, wire),
-    ),
+    (
+      await s.query(listTasksRoute, {
+        all: false,
+        ...withoutInputs(s),
+        ...(claimable === null ? {} : { withEngine: true as const }),
+      })
+    ).tasks.map((wire) => openTask(s.keys, wire)),
   );
   const store = new WatchStore(ctx.dirs.state);
 
@@ -211,7 +237,7 @@ export async function runTick(env: TickEnv): Promise<TickResult> {
   const eligible: OpenTask[] = [];
   const delayed: Date[] = [];
   for (const task of order(listed.filter((candidate) => candidate.wire.status === 'todo'))) {
-    const verdict = judge(env, task, new Set(activeWorkers));
+    const verdict = judge(env, task, new Set(activeWorkers), claimable);
     if (verdict.kind === 'eligible') {
       eligible.push(task);
       continue;
@@ -259,7 +285,7 @@ export async function runTick(env: TickEnv): Promise<TickResult> {
       });
       continue;
     }
-    const claimed = await attemptClaim(env, task);
+    const claimed = await attemptClaim(env, task, claimable);
     if (claimed === 'no-directory') {
       log(`SKIP ${task.id} ${NO_DIRECTORY_IN_PROJECT}`);
       continue;
@@ -404,7 +430,7 @@ export async function runTick(env: TickEnv): Promise<TickResult> {
   }
   try {
     const paths = readLocalDirectories(ctx.dirs.config).entries.map((entry) => entry.path);
-    if (await sendCatalog(s, host, paths, config.lanes)) log('CATALOG sent');
+    if (await sendCatalog(s, host, paths, config.lanes, engines)) log('CATALOG sent');
   } catch (error) {
     log(`WARN sending the catalog failed: ${message(error)}`);
   }

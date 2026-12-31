@@ -57,6 +57,7 @@ export interface TaskSeed {
   readonly forkOf?: string;
   readonly lastActiveAt?: string | null;
   readonly notBefore?: string | null;
+  readonly engine?: string | null;
 }
 
 export interface StubRun {
@@ -239,6 +240,7 @@ export async function startApiStub(options: FakeBoardOptions = {}): Promise<ApiS
       status: seed.status ?? 'todo',
       createdBy,
       priority: seed.priority ?? 'normal',
+      ...(seed.engine === undefined ? {} : { engine: seed.engine }),
       model: null,
       effort: null,
       requestedLane: null,
@@ -347,11 +349,18 @@ export async function startApiStub(options: FakeBoardOptions = {}): Promise<ApiS
           const lean: WireTaskListItem = { ...task };
           delete lean.input;
           return lean;
+        })
+        .map((task) => {
+          if (body.withEngine === true) return task;
+          const plain = { ...task };
+          delete plain.engine;
+          return plain;
         }),
     }),
     'get-task': (body) => {
       const task = { ...taskOf(body.id as string) };
       if (body.withFollowUpStart !== true) delete task.startsFollowUps;
+      if (body.withEngine !== true) delete task.engine;
       return task;
     },
     'attach-session': (body) => {
@@ -701,7 +710,10 @@ export async function startApiStub(options: FakeBoardOptions = {}): Promise<ApiS
         runStartedAt: new Date().toISOString(),
       };
       tasks.set(task.id, claimed);
-      return claimed;
+      if (body.engines !== undefined) return claimed;
+      const plain = { ...claimed };
+      delete plain.engine;
+      return plain;
     },
     heartbeat: (body) => {
       taskOf(body.id as string);

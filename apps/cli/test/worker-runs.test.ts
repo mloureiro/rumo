@@ -827,6 +827,34 @@ describe('the limits of a run inside the worker', () => {
   });
 });
 
+describe('the engine of a task', () => {
+  it.each([
+    { server: 'with', features: FEATURES, asked: true },
+    {
+      server: 'without',
+      features: FEATURES.filter((feature) => feature !== 'engines'),
+      asked: undefined,
+    },
+  ])(
+    '[cli-162] reads the task $server engines with the engine key only on a server that has it',
+    async (row) => {
+      const { stub, context, fast } = await setup('hello', { features: row.features });
+      expect(await runWorker(context, TASK, fast)).toBe(0);
+      expect(stub.bodies('get-task')[0]?.withEngine).toBe(row.asked);
+    },
+  );
+
+  it('[cli-162] fails the start of a task on an engine this worker does not have, naming the engine and the machine', async () => {
+    const { stub, context, fast, entries } = await setup('hello');
+    stub.patch(TASK, { engine: 'codex' });
+    expect(await runWorker(context, TASK, fast)).toBe(1);
+    expect(entries()).toEqual([]);
+    expect(await plain(stub, String(stub.bodies('fail')[0]?.body))).toBe(
+      'The worker could not start: Codex is not installed on test-machine.',
+    );
+  });
+});
+
 describe('an agent that cannot be started', () => {
   it('[cli-157] fails the task with a note naming the spawn error and ends the worker', async () => {
     const { stub, context, home, fast } = await setup('go');
