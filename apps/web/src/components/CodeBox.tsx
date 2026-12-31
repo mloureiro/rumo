@@ -1,6 +1,7 @@
 import { ActionIcon } from '@mantine/core';
 import type { ReactNode } from 'react';
 
+import { CopyFeedback } from './CopyFeedback.js';
 import { Check, Copy } from './icons.js';
 import { useCopy } from './use-copy.js';
 import './code-box.css';
@@ -33,6 +34,7 @@ export function CodeBox(props: {
           )}
         </ActionIcon>
       </div>
+      <CopyFeedback state={state} />
       {props.help === undefined ? null : <span className="rumo-token-help">{props.help}</span>}
     </div>
   );
