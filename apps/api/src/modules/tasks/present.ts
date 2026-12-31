@@ -97,6 +97,14 @@ const contextsOf = async (
   return found;
 };
 
+export const withEngines = <T extends { id: string }>(
+  items: readonly T[],
+  rows: readonly Pick<TaskRow, 'id' | 'engine'>[],
+): (T & { engine: string | null })[] => {
+  const engines = new Map(rows.map((row) => [row.id, row.engine]));
+  return items.map((item) => ({ ...item, engine: engines.get(item.id) ?? null }));
+};
+
 export const presentWireTasks = async (
   tx: ScopedDatabase,
   rows: readonly TaskRow[],

@@ -19,6 +19,7 @@ import {
   presentUiTasks,
   presentWireTasks,
   updateTask,
+  withEngines,
 } from '../modules/tasks/index.js';
 
 const CREATE_STATUS = { now: 'todo', backlog: 'backlog', hold: 'needs-me' } as const;
@@ -36,32 +37,35 @@ export const createTaskHandlers =
     const write = taskWriter(services);
     return {
       'machine.list-tasks': ({ input, principal, request }) =>
-        database.withOwner(principal.owner, async (tx) => ({
-          tasks: leaveOutInput(
-            onlyKnown(
-              vocabulary,
-              contractOf(request),
-              await presentWireTasks(
-                tx,
-                await listTasks(tx, {
-                  all: input.all,
-                  projectId: input.projectId,
-                  withoutInput: input.withoutInput,
-                }),
+        database.withOwner(principal.owner, async (tx) => {
+          const rows = await listTasks(tx, {
+            all: input.all,
+            projectId: input.projectId,
+            withoutInput: input.withoutInput,
+          });
+          const wires = await presentWireTasks(tx, rows);
+          return {
+            tasks: leaveOutInput(
+              onlyKnown(
+                vocabulary,
+                contractOf(request),
+                input.withEngine === true ? withEngines(wires, rows) : wires,
               ),
+              input.withoutInput === true,
             ),
-            input.withoutInput === true,
-          ),
-        })),
+          };
+        }),
 
       'machine.get-task': ({ input, principal, request }) =>
         database.withOwner(principal.owner, async (tx) => {
           const row = await getTask(tx, input.id);
           const [wire] = await presentWireTasks(tx, [row]);
           requireKnown(vocabulary, contractOf(request), [wire!]);
-          return input.withFollowUpStart === true
-            ? { ...wire!, startsFollowUps: row.startsFollowUps }
-            : wire!;
+          return {
+            ...wire!,
+            ...(input.withFollowUpStart === true ? { startsFollowUps: row.startsFollowUps } : {}),
+            ...(input.withEngine === true ? { engine: row.engine } : {}),
+          };
         }),
 
       'machine.add-task': ({ input, principal }) =>
@@ -99,37 +103,42 @@ export const createTaskHandlers =
         if (input.machine !== principal.machineId)
           throw new ApiError('forbidden', 'a machine claims only for itself');
         return write(principal.owner, async (tx) => {
-          const [wire] = await presentWireTasks(tx, [
-            await claimTask(tx, input.id, input.machine, { scheduling, clock }),
-          ]);
-          return wire!;
+          const row = await claimTask(
+            tx,
+            input.id,
+            input.machine,
+            { scheduling, clock },
+            input.engines,
+          );
+          const [wire] = await presentWireTasks(tx, [row]);
+          return input.engines === undefined ? wire! : { ...wire!, engine: row.engine };
         });
       },
 
       'client.tasks.list': ({ input, principal, request }) =>
-        database.withOwner(principal.owner, async (tx) => ({
-          tasks: leaveOutInput(
-            onlyKnown(
-              vocabulary,
-              contractOf(request),
-              await presentListItems(
-                tx,
-                await listTasks(tx, {
-                  all: isTrue(input.closed),
-                  projectId: input.project,
-                  withoutInput: isTrue(input.withoutInput),
-                }),
-                {
-                  withProposalSeen: isTrue(input.withProposalSeen),
-                  withEpic: isTrue(input.withEpic),
-                  withWaitsFor: isTrue(input.withWaitsFor),
-                  withServerNote: isTrue(input.withServerNote),
-                },
+        database.withOwner(principal.owner, async (tx) => {
+          const rows = await listTasks(tx, {
+            all: isTrue(input.closed),
+            projectId: input.project,
+            withoutInput: isTrue(input.withoutInput),
+          });
+          const items = await presentListItems(tx, rows, {
+            withProposalSeen: isTrue(input.withProposalSeen),
+            withEpic: isTrue(input.withEpic),
+            withWaitsFor: isTrue(input.withWaitsFor),
+            withServerNote: isTrue(input.withServerNote),
+          });
+          return {
+            tasks: leaveOutInput(
+              onlyKnown(
+                vocabulary,
+                contractOf(request),
+                isTrue(input.withEngine) ? withEngines(items, rows) : items,
               ),
+              isTrue(input.withoutInput),
             ),
-            isTrue(input.withoutInput),
-          ),
-        })),
+          };
+        }),
 
       'client.tasks.create': ({ input, principal }) => {
         const { when = 'now', place, lane, projectId, epicId, ...fields } = input;

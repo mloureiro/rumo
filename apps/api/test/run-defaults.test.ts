@@ -59,7 +59,12 @@ const runOfSchedule = async (id: string) => {
   return { run: { model: row!.model, effort: row!.effort }, occurrence: row!.occurrence! };
 };
 
-type Asked = Partial<{ model: string | null; effort: 'low' | 'max' | null; projectId: string }>;
+type Asked = Partial<{
+  engine: string;
+  model: string | null;
+  effort: 'low' | 'max' | null;
+  projectId: string;
+}>;
 
 const createTask = async (asked: Asked = {}) => {
   const id = uniqueName('task');
@@ -196,6 +201,25 @@ describe('the fill at creation', () => {
       expect(stored.run).toEqual(run);
       expect(await runOfTask(stored.occurrence)).toEqual(run);
     }
+  });
+
+  it('[api-198] a task or schedule on an engine that is not Claude Code takes no default, and a profile of Claude does', async () => {
+    await set({ model: 'opus', effort: 'high' });
+    const none = { model: null, effort: null };
+    const taken = { model: 'opus', effort: 'high' };
+
+    expect(await runOfTask(await createTask({ engine: 'codex' }))).toEqual(none);
+    expect(await runOfTask(await createTask({ engine: 'claude:kimi' }))).toEqual(taken);
+    expect(await runOfTask(await createTask({ engine: 'codex', model: 'gpt-5' }))).toEqual({
+      model: 'gpt-5',
+      effort: null,
+    });
+    const codex = await runOfSchedule(await createRepeating({ engine: 'codex' }));
+    expect(codex.run).toEqual(none);
+    expect(await runOfTask(codex.occurrence)).toEqual(none);
+    expect((await runOfSchedule(await createRepeating({ engine: 'claude:kimi' }))).run).toEqual(
+      taken,
+    );
   });
 
   it('[api-189] an explicit null is stored as none, for a task, a schedule and its occurrence', async () => {

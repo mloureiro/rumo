@@ -12,6 +12,10 @@ import {
   type ScheduleView,
 } from '../modules/scheduling/index.js';
 import { presentWireTasks } from '../modules/tasks/index.js';
+import { isTrue } from './tasks.js';
+
+const listed = (withEngine: boolean) => (view: ScheduleView) =>
+  withEngine ? { ...toWireSchedule(view), engine: view.engine } : toWireSchedule(view);
 
 export const scheduleHandlers: HandlerSet = (context) => {
   const { database, events } = context.services;
@@ -42,9 +46,9 @@ export const scheduleHandlers: HandlerSet = (context) => {
         };
       }),
 
-    'machine.list-schedules': ({ principal }) =>
+    'machine.list-schedules': ({ input, principal }) =>
       database.withOwner(principal.owner, async (tx) => ({
-        schedules: (await listSchedules(tx)).map(toWireSchedule),
+        schedules: (await listSchedules(tx)).map(listed(input.withEngine === true)),
       })),
 
     'machine.update-schedule': ({ input, principal }) =>
@@ -71,7 +75,9 @@ export const scheduleHandlers: HandlerSet = (context) => {
 
     'client.schedules.list': ({ input, principal }) =>
       database.withOwner(principal.owner, async (tx) => ({
-        schedules: (await listSchedules(tx, { projectId: input.project })).map(toWireSchedule),
+        schedules: (await listSchedules(tx, { projectId: input.project })).map(
+          listed(isTrue(input.withEngine)),
+        ),
       })),
 
     'client.schedules.set-paused': ({ input, principal }) =>
