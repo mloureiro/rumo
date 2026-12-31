@@ -157,7 +157,7 @@ for (const viewport of ['', ' @desktop']) {
         ).toBeLessThanOrEqual(0.5);
       });
 
-      test(`[web-643] heading levels read apart by size, colour and weight and none is larger than the task title${viewport}`, async ({
+      test(`[web-643] h1 to h4 read apart by size, colour and weight, h5 and h6 look as h4, and none is larger than the task title${viewport}`, async ({
         page,
       }) => {
         const markdown = await openSurface(page, surface, HEADINGS);
