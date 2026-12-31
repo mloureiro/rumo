@@ -481,6 +481,13 @@ removes the units. `rumo doctor` checks one profile and reports each check under
 `transcript` (cli-028–034) call the user-authored machine commands. They refuse inside a run (cli-009,
 cli-084) and print the grant needed when the server answers `grant-required`.
 
+### Outbox
+
+A run writes each reply and its end to `<state>/outbox/<task>/`, sealed as they will be sent and readable by the user
+only, before it sends them. What the server does not answer stays there. The run delivers it while it lives, and after
+that the next dispatch tick of the machine does, before it reads the task list and sweeps. An entry is removed when the
+server answers or refuses it, or after 14 days.
+
 ## 5. Browser client
 
 React 19, Mantine, TanStack Query, react-router, Vite. Built as static files; bundled unchanged by the client app

@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync, rmSync, rmdirSync } from 'node:fs';
+import { readFileSync, readdirSync, rmSync, rmdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 
 import { noteId, taskId } from '@rumo/contract';
@@ -40,6 +40,7 @@ export interface Outbox {
   remove(entry: KeptEntry): void;
   tasks(): string[];
   hasEnd(task: string): boolean;
+  expire(before: number, inUse: (task: string) => boolean): string[];
 }
 
 const ENTRY_NAME = /^\d+\.json$/;
@@ -71,6 +72,20 @@ function isKept(value: unknown): value is Kept {
   );
 }
 
+function readKept(file: string): Kept | null {
+  try {
+    const message: unknown = JSON.parse(readFileSync(file, 'utf8'));
+    return isKept(message) ? message : null;
+  } catch {
+    return null;
+  }
+}
+
+function keptSince(file: string): number {
+  const at = Date.parse(readKept(file)?.at ?? '');
+  return Number.isNaN(at) ? statSync(file).mtimeMs : at;
+}
+
 function namesIn(directory: string): string[] {
   try {
     return readdirSync(directory);
@@ -94,23 +109,27 @@ export function createOutbox(stateDir: string): Outbox {
     const folder = folderOf(task);
     return entryNames(folder).flatMap((name) => {
       const file = path.join(folder, name);
-      try {
-        const message: unknown = JSON.parse(readFileSync(file, 'utf8'));
-        return isKept(message) ? [{ file, message }] : [];
-      } catch {
-        return [];
-      }
+      const message = readKept(file);
+      return message === null ? [] : [{ file, message }];
     });
   };
 
-  const remove = (entry: KeptEntry): void => {
-    rmSync(entry.file, { force: true });
+  const drop = (file: string): void => {
+    rmSync(file, { force: true });
     try {
-      rmdirSync(path.dirname(entry.file));
+      rmdirSync(path.dirname(file));
     } catch {
       // Other messages of the task are still in the folder.
     }
   };
+  const remove = (entry: KeptEntry): void => {
+    drop(entry.file);
+  };
+
+  const folders = (): string[] =>
+    namesIn(root)
+      .filter((name) => taskId.safeParse(name).success)
+      .sort();
 
   return {
     add(task, message) {
@@ -131,10 +150,17 @@ export function createOutbox(stateDir: string): Outbox {
     },
     list,
     remove,
-    tasks: () =>
-      namesIn(root)
-        .filter((name) => taskId.safeParse(name).success && list(name).length > 0)
-        .sort(),
+    tasks: () => folders().filter((task) => list(task).length > 0),
     hasEnd: (task) => list(task).some((entry) => entry.message.kind === 'end'),
+    expire: (before, inUse) =>
+      folders().filter((task) => {
+        if (inUse(task)) return false;
+        const folder = folderOf(task);
+        const old = entryNames(folder)
+          .map((name) => path.join(folder, name))
+          .filter((file) => keptSince(file) < before);
+        old.forEach(drop);
+        return old.length > 0;
+      }),
   };
 }
