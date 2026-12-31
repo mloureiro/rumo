@@ -28,6 +28,7 @@ export function planRun(input: {
   readonly input: string;
   readonly notes: readonly OpenNote[];
   readonly sessions: SessionStore;
+  readonly lastStart?: string | null;
   readonly parent?: ForkParent | undefined;
   readonly newSessionId?: () => string;
 }): RunPlan {
@@ -41,7 +42,7 @@ export function planRun(input: {
         reason: `The board asks to resume Claude session ${wire.sessionId}, which this machine did not record for this task, so the run was not started. Use Re-run fresh to start over.`,
       };
     }
-    const prompt = resumePrompt(task.id, input.notes);
+    const prompt = resumePrompt(task.id, input.notes, input.lastStart);
     if (prompt.unreadable) return { kind: 'blocked', reason: UNREADABLE_NOTE };
     return { kind: 'resume', sessionId: wire.sessionId.toLowerCase(), prompt };
   }
@@ -66,7 +67,7 @@ export function planRun(input: {
       parent: parent.id,
     };
   }
-  const prompt = freshPrompt(task.id, input.input, input.notes);
+  const prompt = freshPrompt(task.id, input.input, input.notes, input.lastStart);
   if (prompt.unreadable) return { kind: 'blocked', reason: UNREADABLE_NOTE };
   return { kind: 'fresh', sessionId: make(), prompt };
 }
