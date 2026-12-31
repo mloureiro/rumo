@@ -183,6 +183,27 @@ describe('the opt-in reads', () => {
       .body;
     expect(child.parent?.engine).toBe('codex');
 
+    const waiterId = uniqueName('waiter');
+    await seedTask(board, { id: waiterId });
+    await board.database.withOwner(OWNER, (tx) =>
+      tx.insert(schema.taskDependency).values({ taskId: waiterId, blockerId: taskId }),
+    );
+    const waiting = (
+      await ok(call(board, 'client.tasks.get', { id: waiterId, withWaitsFor: 'true' }))
+    ).body;
+    const waitingAsked = (
+      await ok(
+        call(board, 'client.tasks.get', {
+          id: waiterId,
+          withWaitsFor: 'true',
+          withEngine: 'true',
+        }),
+      )
+    ).body;
+    expect(waiting.waitsFor?.[0]?.id).toBe(taskId);
+    expect('engine' in waiting.waitsFor![0]!).toBe(false);
+    expect(waitingAsked.waitsFor?.[0]?.engine).toBe('codex');
+
     const schedules = (await ok(call(board, 'client.schedules.list', {}))).body.schedules;
     const schedulesAsked = (await ok(call(board, 'client.schedules.list', { withEngine: 'true' })))
       .body.schedules;
@@ -232,6 +253,30 @@ describe('the opt-in reads', () => {
     const stored = await storedSchedule(scheduleId);
     expect(stored.engine).toBe('codex');
     expect((await storedTask(stored.occurrenceTaskId!)).engine).toBe('codex');
+  });
+
+  it('[api-193] a schedule update that names an engine writes it to the schedule and its pending occurrence', async () => {
+    const id = await addSchedule('codex');
+    for (const engine of ['claude:kimi', null]) {
+      await ok(
+        call(board, 'client.schedules.update', {
+          id,
+          ...sealed(),
+          place: null,
+          priority: 'normal',
+          model: null,
+          autoDone: false,
+          repeat: { everyMs: 3_600_000 },
+          runsLeft: null,
+          until: null,
+          maxConcurrent: null,
+          engine,
+        }),
+      );
+      const stored = await storedSchedule(id);
+      expect(stored.engine).toBe(engine);
+      expect((await storedTask(stored.occurrenceTaskId!)).engine).toBe(engine);
+    }
   });
 });
 
