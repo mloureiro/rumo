@@ -188,6 +188,26 @@ describe('moving a card by the keyboard', () => {
   });
 });
 
+describe('lifting a blocked card by the keyboard', () => {
+  it('[web-764] names its place in Blocked without a refusal, and the arrows up and down say Blocked has no places', async () => {
+    world.features = ['dependencies'];
+    await world.seed({ id: 'r1', title: 'The blocker', status: 'running' });
+    await world.seed({ id: 't1', title: 'First', status: 'todo' });
+    await world.seed({ id: 't2', title: 'Second', status: 'todo' });
+    world.dependencies.set('t1', ['r1']);
+    world.dependencies.set('t2', ['r1']);
+    const { user } = await openBoard();
+    focus(title('Second'));
+
+    await user.keyboard(' ');
+    expect(said('Second lifted. Blocked: 2 of 2.')).toBeInTheDocument();
+
+    await user.keyboard('{ArrowUp}');
+    expect(said('Blocked has no places to move to.')).toBeInTheDocument();
+    expect(screen.queryByText(/sits here only while/)).not.toBeInTheDocument();
+  });
+});
+
 describe('the moves that ask for something first', () => {
   it('[web-571] a proposal dropped on Todo by the keyboard asks for its prompt', async () => {
     await world.seed({
