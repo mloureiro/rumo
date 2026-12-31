@@ -1,8 +1,7 @@
-import { spawn, type ChildProcess } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { appendFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
-import readline from 'node:readline';
 import { setTimeout as delay } from 'node:timers/promises';
 
 import {
@@ -33,19 +32,14 @@ import { ApiError } from '../transport/errors.js';
 import { openSession, type Session } from '../transport/session.js';
 import { WatchStore } from '../watch/store.js';
 import { eventText } from '../watch/wake.js';
-import { openChannel, type AgentChannel } from './agent-process.js';
 import { keepAwake } from './awake.js';
-import { autoTitle, smallModelTitleWriter, type TitleWriter } from './auto-title.js';
+import { autoTitle, type TitleWriter } from './auto-title.js';
 import { failureNote } from './failure-note.js';
 import { createLastStartStore } from './last-start.js';
-import {
-  knownContextWindow,
-  recordContextWindows,
-  reportedWindows,
-  runModel,
-} from './context-window.js';
+import { knownContextWindow, recordContextWindows } from './context-window.js';
 import { deliverKept, type DeliverDeps, type Delivery } from './deliver.js';
-import { claudeArguments, type AgentsFile } from './invocation.js';
+import type { Engine, EngineEvent, PreparedRun, ProcessStarter } from './engines/engine.js';
+import { engineHost, selectEngine, titleWriterFor } from './engines/registry.js';
 import {
   LANE_PAUSE_NOTICE,
   NOT_MARKED_DONE,
@@ -58,10 +52,9 @@ import { createOutbox, createRunOutbox, type KeptEnd } from './outbox.js';
 import { planRun, type ForkParent, type RunPlan } from './plan.js';
 import { boardRules } from './rules.js';
 import { alreadySaid, clearSaid, readSaid, replyText, splitSuggestion } from './said.js';
-import { rateLimitIn, recordUsage, sameReading, type RateLimitReading } from './rate-limit.js';
+import { sameReading, type RateLimitReading } from './rate-limit.js';
 import { createEndedInStore, listedCover, realPathOrNull } from './ended-in.js';
 import { createSessionStore } from './sessions.js';
-import { condense, mainContext, parseLine, type StreamLine } from './stream.js';
 import { TRANSCRIPT_UPLOAD_MS, createTranscript, transcriptPoster } from './transcript.js';
 import { createWorktreeLocks } from './worktree-locks.js';
 
@@ -76,14 +69,12 @@ export const CLOCK_JUMP_MS = 60_000;
 export const END_RETRY_MS = 5_000;
 export const CONTEXT_FEATURE = 'context-usage';
 
-export type ClaudeStarter = (
-  args: readonly string[],
-  options: { cwd: string; env: Record<string, string | undefined> },
-) => ChildProcess;
+export type ClaudeStarter = ProcessStarter;
 
 export interface WorkerDeps {
   readonly session?: Session;
-  readonly startClaude?: ClaudeStarter;
+  readonly engine?: Engine;
+  readonly startClaude?: ProcessStarter;
   readonly keepAwake?: () => () => void;
   readonly heartbeatMs?: number;
   readonly tickMs?: number;
@@ -97,14 +88,6 @@ export interface WorkerDeps {
   readonly titleWriter?: TitleWriter;
   readonly newSessionId?: () => string;
 }
-
-const defaultStarter: ClaudeStarter = (args, options) =>
-  spawn('claude', [...args], {
-    cwd: options.cwd,
-    env: options.env,
-    detached: true,
-    stdio: ['pipe', 'pipe', 'pipe'],
-  });
 
 export function shellQuote(value: string): string {
   return `'${value.replaceAll("'", `'\\''`)}'`;
@@ -179,6 +162,8 @@ export async function runWorker(
   const locks = createWorktreeLocks(ctx.dirs.state, ctx.rt.exec);
   const watches = new WatchStore(ctx.dirs.state);
   const config = loadDispatchConfig(ctx.dirs.config);
+  const host = engineHost(ctx, deps.startClaude);
+  const engine = deps.engine ?? selectEngine(null, host);
   const clock = deps.now ?? ((): number => clockNow(ctx.rt.env));
   const logFile = workerLogFile(ctx, task);
   mkdirSync(path.dirname(logFile), { recursive: true, mode: 0o700 });
@@ -296,7 +281,8 @@ export async function runWorker(
       sessions,
       lastStart: lastStarts.read(task),
       parent,
-      ...(deps.newSessionId === undefined ? {} : { newSessionId: deps.newSessionId }),
+      newSessionId: deps.newSessionId ?? (() => engine.newSessionId()),
+      session: engine.labels.session,
     });
     if (plan.kind === 'blocked') throw new CliError(plan.reason);
   } catch (error) {
@@ -320,53 +306,47 @@ export async function runWorker(
   const hookCommand = [...selfCommand(ctx, 'internal', 'hook'), ctx.dirs.run, task]
     .map(shellQuote)
     .join(' ');
-  const agentsPath = path.join(ctx.dirs.run, `${task}.agents`);
-  let invocation: ReturnType<typeof claudeArguments>;
-  try {
-    invocation = claudeArguments({
-      run: plan,
-      model: wire.model,
-      effort: wire.effort,
-      hookCommand,
-      rules: boardRules({
-        id: task,
-        autoDone: wire.autoDone,
-        restricted: agent !== undefined,
-        startsFollowUps: wire.startsFollowUps === true,
-      }),
-      home: ctx.rt.homedir,
-      agent,
-      agentsPath,
-    });
-  } catch (error) {
-    return startFailure(describe(error));
-  }
-  const agentsFile: AgentsFile | undefined = invocation.agentsFile;
-  if (agentsFile !== undefined) {
-    mkdirSync(ctx.dirs.run, { recursive: true, mode: 0o700 });
-    writeFileSync(agentsFile.path, agentsFile.content, { mode: 0o600 });
-  }
-
   const env: Record<string, string | undefined> = {
     ...ctx.rt.env,
     PATH: boardFirst(ctx.rt.self, ctx.rt.env.PATH),
-    // Print mode kills background work 10 minutes after the last turn; 0 waits for it.
-    CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS: '0',
     RUMO_TASK: task,
     RUMO_PROFILE: ctx.dirs.profile,
     RUMO_START_DIR: listedDir,
     ...(wire.run === undefined ? {} : { RUMO_RUN: wire.run }),
     ...(agent === undefined ? {} : { RUMO_RESTRICTED: '1' }),
   };
+  let prepared: PreparedRun;
+  try {
+    prepared = engine.prepare({
+      plan,
+      task,
+      runDir: ctx.dirs.run,
+      cwd,
+      env,
+      model: wire.model,
+      effort: wire.effort,
+      rules: boardRules({
+        id: task,
+        autoDone: wire.autoDone,
+        restricted: agent !== undefined,
+        startsFollowUps: wire.startsFollowUps === true,
+      }),
+      hookCommand,
+      home: ctx.rt.homedir,
+      agent,
+    });
+  } catch (error) {
+    return startFailure(describe(error));
+  }
 
   const startedAt = clock();
   try {
-    if (plan.kind !== 'resume') sessions.record(task, plan.sessionId);
+    if (plan.kind !== 'resume' && plan.sessionId !== null) sessions.record(task, plan.sessionId);
     await s.command(updateTaskRoute, {
       id: task,
       ...fence,
       next: 'fresh',
-      ...(plan.kind === 'resume' ? {} : { sessionId: plan.sessionId }),
+      ...(plan.kind === 'resume' || plan.sessionId === null ? {} : { sessionId: plan.sessionId }),
     });
   } catch (error) {
     log(`WARN session not recorded: ${describe(error)}`);
@@ -379,50 +359,21 @@ export async function runWorker(
         log(`WARN caffeinate did not start: ${message}`),
       ))
   )();
-  // claude echoes a stdin message with its uuid only once it took it into the conversation; a message it queued and then dropped on an interrupt is never echoed.
-  const child = (deps.startClaude ?? defaultStarter)(
-    ['--replay-user-messages', ...invocation.args],
-    {
-      cwd,
-      env,
-    },
-  );
-  const channel: AgentChannel = openChannel(child);
-  files.writeId(task, 'pid', process.pid);
-  if (child.pid !== undefined) files.writeId(task, 'pgid', child.pid);
-  records.touchActive(task, new Date(clock()));
-  log(
-    `STARTED ${task} in ${cwd} (${plan.kind}${plan.kind === 'fork' ? ` of ${plan.parent}` : ''}, session ${plan.sessionId})`,
-  );
-  const lockLine = await locks.hold(task, cwd).catch(() => undefined);
-  if (lockLine !== undefined) log(lockLine);
 
-  let result: StreamLine | null = null;
+  let lastTurn: { text: string; isError: boolean } | null = null;
   let written: Promise<void> = Promise.resolve();
   let replies: Promise<void> = Promise.resolve();
   let delivering = 0;
-  let spawnError: Error | null = null;
   let ending: Ending | null = null;
   let lanePauseTold = false;
   let leftRunning = false;
   let lastUsage: RateLimitReading | undefined;
-  let model: string | null = null;
-  let contextModel: string | null = null;
-  let recordedSession: string = plan.sessionId;
+  let recordedSession: string | null = plan.sessionId;
   const handed = new Set<string>();
   const awaiting = new Map<string, readonly string[]>();
   const takenIn = new Set<string>();
   let acks: Promise<void> = Promise.resolve();
 
-  const exited = new Promise<number | null>((resolve) => {
-    child.once('error', (error) => {
-      spawnError = error;
-      resolve(null);
-    });
-    child.once('close', (code) => {
-      resolve(code);
-    });
-  });
   const acknowledge = async (ids: readonly string[]): Promise<void> => {
     for (let start = 0; start < ids.length; start += MAX_ACK_MESSAGES) {
       const batch = ids.slice(start, start + MAX_ACK_MESSAGES);
@@ -442,27 +393,6 @@ export async function runWorker(
       carried.map((event) => event.id),
     );
     log(`the prompt already has the watch events ${carried.map((event) => event.name).join(', ')}`);
-  };
-
-  const promptUuid = randomUUID();
-  if (plan.kind === 'fork') channel.send(prompt as string, promptUuid);
-  else {
-    if (channel.send(plan.prompt.text, promptUuid)) {
-      dropHandedEvents(plan.prompt.boardNoteIds);
-      if (plan.prompt.noteIds.length > 0 && s.supports('run-inbox')) {
-        for (const id of plan.prompt.noteIds) handed.add(id);
-        awaiting.set(promptUuid, plan.prompt.noteIds);
-      }
-    }
-  }
-
-  const rememberStart = (): void => {
-    if (wire.runStartedAt === null) return;
-    try {
-      lastStarts.record(task, wire.runStartedAt);
-    } catch (error) {
-      log(`WARN the start of the run was not recorded: ${describe(error)}`);
-    }
   };
 
   const transcript = createTranscript({
@@ -551,6 +481,16 @@ export async function runWorker(
     if (sent === 0) channel.closeInput();
   };
 
+  const promptUuid = randomUUID();
+  const rememberStart = (): void => {
+    if (wire.runStartedAt === null) return;
+    try {
+      lastStarts.record(task, wire.runStartedAt);
+    } catch (error) {
+      log(`WARN the start of the run was not recorded: ${describe(error)}`);
+    }
+  };
+
   const queueDelivery = (): void => {
     delivering += 1;
     replies = Promise.all([replies, written])
@@ -565,109 +505,124 @@ export async function runWorker(
       });
   };
 
-  const lines = readline.createInterface({ input: child.stdout as NodeJS.ReadableStream });
-  const reading = new Promise<void>((resolve) => {
-    lines.on('close', resolve);
-  });
-  lines.on('line', (line) => {
-    log(line);
-    records.touchActive(task, new Date(clock()));
-    const event = parseLine(line);
-    if (event === null) return;
-    if (event.type === 'result') {
-      try {
-        recordContextWindows(
-          ctx.dirs.state,
-          reportedWindows(event),
-          contextModel ?? model,
-          new Date(clock()),
-        );
-      } catch (error) {
-        log(`WARN the model's context window was not recorded: ${describe(error)}`);
-      }
-    }
-    if (event.type === 'user' && event.isReplay === true && event.uuid !== undefined) {
-      if (event.uuid === promptUuid) rememberStart();
-      const ids = awaiting.get(event.uuid);
-      if (ids !== undefined) {
-        awaiting.delete(event.uuid);
-        for (const id of ids) takenIn.add(id);
-        acks = acks.then(() => acknowledge(ids));
-      }
-    }
-    if (event.type === 'system' && event.subtype === 'init') {
-      if (typeof event.model === 'string') model = event.model;
-      const session = event.session_id;
-      if (session !== undefined && session.toLowerCase() !== recordedSession) {
-        recordedSession = session.toLowerCase();
+  const onEvent = (event: EngineEvent): void => {
+    switch (event.kind) {
+      case 'output':
+        log(event.line);
+        records.touchActive(task, new Date(clock()));
+        return;
+      case 'diagnostic':
+        log(event.line.trimEnd());
+        return;
+      case 'windows':
         try {
-          sessions.record(task, recordedSession);
-          void s
-            .command(updateTaskRoute, { id: task, ...fence, sessionId: recordedSession })
-            .catch((error: unknown) => {
-              log(`WARN session not recorded: ${describe(error)}`);
-            });
-        } catch {
-          log(`WARN the agent reported a session id that is not valid: ${session.slice(0, 40)}`);
+          recordContextWindows(ctx.dirs.state, event.windows, event.model, new Date(clock()));
+        } catch (error) {
+          log(`WARN the model's context window was not recorded: ${describe(error)}`);
         }
+        return;
+      case 'taken': {
+        if (event.id === promptUuid) rememberStart();
+        const ids = awaiting.get(event.id);
+        if (ids !== undefined) {
+          awaiting.delete(event.id);
+          for (const id of ids) takenIn.add(id);
+          acks = acks.then(() => acknowledge(ids));
+        }
+        return;
       }
-    }
-    const usage = rateLimitIn(event);
-    if (usage !== undefined && (lastUsage === undefined || !sameReading(usage, lastUsage))) {
-      lastUsage = usage;
-      try {
-        recordUsage(ctx.dirs.state, usage, new Date(clock()));
-      } catch (error) {
-        log(`WARN the run's usage was not recorded: ${describe(error)}`);
-      }
-    }
-    const context = mainContext(event);
-    if (context !== null) contextModel = runModel(model, context.model);
-    if (transcribe) {
-      if (context !== null) transcript.setContext({ ...context, model: contextModel });
-      transcript.add(condense(event));
-    }
-    if (event.type === 'result') {
-      result = event;
-      const reply = typeof event.result === 'string' ? event.result : '';
-      if (event.is_error !== true && reply.trim() !== '') {
-        const said = readSaid(ctx.dirs.run, task);
-        clearSaid(ctx.dirs.run, task);
-        const { body, suggestion } = splitSuggestion(reply);
-        if (!alreadySaid(said, body)) {
-          written = written.then(async () => {
-            try {
-              const note = await sealedNote(s.keys, task, 'agent', 'comment', replyText(body));
-              let sealedReply: string | undefined;
-              if (suggestion !== null) {
-                try {
-                  sealedReply = await sealedSuggestion(s.keys, task, suggestion);
-                } catch (error) {
-                  if (!(error instanceof UsageError)) throw error;
-                  log('WARN the suggested reply was too long and was left out');
-                }
-              }
-              outbox.add(task, {
-                kind: 'note',
-                at: new Date(clock()).toISOString(),
-                noteId: randomUUID(),
-                author: 'agent',
-                ...note,
-                ...(sealedReply === undefined ? {} : { suggestion: sealedReply }),
+      case 'session':
+        if (event.id.toLowerCase() !== recordedSession) {
+          recordedSession = event.id.toLowerCase();
+          try {
+            sessions.record(task, recordedSession);
+            void s
+              .command(updateTaskRoute, { id: task, ...fence, sessionId: recordedSession })
+              .catch((error: unknown) => {
+                log(`WARN session not recorded: ${describe(error)}`);
               });
-            } catch (error) {
-              log(`WARN the reply was not posted: ${describe(error)}`);
-            }
-          });
-          queueDelivery();
+          } catch {
+            log(`WARN the agent reported a session id that is not valid: ${event.id.slice(0, 40)}`);
+          }
         }
+        return;
+      case 'usage':
+        if (lastUsage === undefined || !sameReading(event.reading, lastUsage)) {
+          lastUsage = event.reading;
+          try {
+            engine.usage?.record(event.reading, new Date(clock()));
+          } catch (error) {
+            log(`WARN the run's usage was not recorded: ${describe(error)}`);
+          }
+        }
+        return;
+      case 'context':
+        if (transcribe) transcript.setContext(event.reading);
+        return;
+      case 'drafts':
+        if (transcribe) transcript.add(event.drafts);
+        return;
+      case 'turn-ended': {
+        lastTurn = { text: event.text, isError: event.isError };
+        const reply = event.text;
+        if (!event.isError && reply.trim() !== '') {
+          const said = readSaid(ctx.dirs.run, task);
+          clearSaid(ctx.dirs.run, task);
+          const { body, suggestion } = splitSuggestion(reply);
+          if (!alreadySaid(said, body)) {
+            written = written.then(async () => {
+              try {
+                const note = await sealedNote(s.keys, task, 'agent', 'comment', replyText(body));
+                let sealedReply: string | undefined;
+                if (suggestion !== null) {
+                  try {
+                    sealedReply = await sealedSuggestion(s.keys, task, suggestion);
+                  } catch (error) {
+                    if (!(error instanceof UsageError)) throw error;
+                    log('WARN the suggested reply was too long and was left out');
+                  }
+                }
+                outbox.add(task, {
+                  kind: 'note',
+                  at: new Date(clock()).toISOString(),
+                  noteId: randomUUID(),
+                  author: 'agent',
+                  ...note,
+                  ...(sealedReply === undefined ? {} : { suggestion: sealedReply }),
+                });
+              } catch (error) {
+                log(`WARN the reply was not posted: ${describe(error)}`);
+              }
+            });
+            queueDelivery();
+          }
+        }
+        void replies.then(endTurn).catch(() => channel.closeInput());
       }
-      void replies.then(endTurn).catch(() => channel.closeInput());
     }
-  });
-  child.stderr?.on('data', (chunk: Buffer) => {
-    log(chunk.toString('utf8').trimEnd());
-  });
+  };
+
+  const agentRun = prepared.start(onEvent);
+  const { channel } = agentRun;
+  files.writeId(task, 'pid', process.pid);
+  if (agentRun.processGroup !== undefined) files.writeId(task, 'pgid', agentRun.processGroup);
+  records.touchActive(task, new Date(clock()));
+  log(
+    `STARTED ${task} in ${cwd} (${plan.kind}${plan.kind === 'fork' ? ` of ${plan.parent}` : ''}, session ${recordedSession ?? 'to be reported'})`,
+  );
+  const lockLine = await locks.hold(task, cwd).catch(() => undefined);
+  if (lockLine !== undefined) log(lockLine);
+
+  if (plan.kind === 'fork') channel.send(prompt as string, promptUuid);
+  else {
+    if (channel.send(plan.prompt.text, promptUuid)) {
+      dropHandedEvents(plan.prompt.boardNoteIds);
+      if (plan.prompt.noteIds.length > 0 && s.supports('run-inbox')) {
+        for (const id of plan.prompt.noteIds) handed.add(id);
+        awaiting.set(promptUuid, plan.prompt.noteIds);
+      }
+    }
+  }
 
   let lastSeen: number | null | undefined;
   const heartbeat = (): void => {
@@ -765,16 +720,16 @@ export async function runWorker(
     s,
     task: opened,
     cwd,
-    write: deps.titleWriter ?? smallModelTitleWriter(ctx.rt.exec),
+    write: deps.titleWriter ?? titleWriterFor(host),
     signal: pauseSignalled.signal,
     log,
   });
 
-  const code = await exited;
+  const { code, spawnError } = await agentRun.exited;
   agentExited = true;
   channel.killGroup();
   await Promise.race([
-    reading,
+    agentRun.drained,
     new Promise<void>((resolve) => {
       setTimeout(resolve, OUTPUT_DRAIN_MS).unref();
     }),
@@ -787,11 +742,11 @@ export async function runWorker(
     const last = records.lastCwd(task);
     if (last === null) return cwd;
     if (listedCover(last, listedPaths(), realPathOrNull)) {
-      endedIn.record(task, recordedSession, last);
+      if (recordedSession !== null) endedIn.record(task, recordedSession, last);
       if (last !== listedDir) log(`the session ended in ${plain(last)}`);
       return last;
     }
-    endedIn.record(task, recordedSession, listedDir);
+    if (recordedSession !== null) endedIn.record(task, recordedSession, listedDir);
     log(
       `the session ended in ${plain(last)}, not a listed directory; the next resume starts in ${plain(listedDir)}`,
     );
@@ -828,6 +783,7 @@ export async function runWorker(
   try {
     const pauseRequested = records.pauseRequestedAt(task) !== null;
     const why = ending as Ending | null;
+    const turn = lastTurn as { text: string; isError: boolean } | null;
     if (why?.kind === 'shutdown') {
       paused = true;
       await keepReport('pause', SHUTDOWN_PAUSE_REPORT);
@@ -844,8 +800,8 @@ export async function runWorker(
       await keepReport('fail', why.message);
     } else if (spawnError !== null) {
       outcome = 1;
-      await keepReport('fail', `The agent could not be started: ${(spawnError as Error).message}`);
-    } else if (result === null || (result as StreamLine).is_error === true) {
+      await keepReport('fail', `The agent could not be started: ${spawnError.message}`);
+    } else if (turn === null || turn.isError) {
       outcome = 1;
       await keepReport(
         'fail',
@@ -853,8 +809,9 @@ export async function runWorker(
           machine: s.machine,
           logPath: logFile,
           homedir: ctx.rt.homedir,
-          result: result === null ? null : { text: String((result as StreamLine).result ?? '') },
+          result: turn === null ? null : { text: turn.text },
           exitCode: code,
+          reason: (input) => engine.failureReason(input),
         }),
       );
     } else {
@@ -884,7 +841,7 @@ export async function runWorker(
     } else {
       for (const line of await locks.release(task, keep).catch(() => [])) log(line);
     }
-    rmSync(agentsPath, { force: true });
+    prepared.cleanup();
     files.clear(task);
     records.clear(task);
   }

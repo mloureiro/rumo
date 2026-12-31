@@ -4,10 +4,6 @@ export const SHUTDOWN_NOTICE =
 export const LANE_PAUSE_NOTICE =
   'This task is asked to pause: its lane needs the slot for other work. Post a short status with `rumo comment`, then finish the step you are on and end your turn. The task resumes later.';
 
-export function userMessage(text: string): string {
-  return `${JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text }] } })}\n`;
-}
-
 export function inboxMessageText(text: string): string {
   return `The user sent you a message while you work:\n\n${text}`;
 }

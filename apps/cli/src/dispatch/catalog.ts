@@ -6,8 +6,9 @@ import { bindings, blindIndex, seal } from '@rumo/sealing';
 import { parse } from 'yaml';
 
 import { oneLine } from '../domain/rules.js';
-import type { Runtime } from '../runtime.js';
 import type { Session } from '../transport/session.js';
+import type { EngineHost } from '../worker/engines/engine.js';
+import { selectEngine } from '../worker/engines/registry.js';
 import type { Lane } from './config.js';
 import { enabledPlugins, pluginSources } from './plugins.js';
 
@@ -95,13 +96,12 @@ function withoutDescriptions(skills: readonly CatalogSkill[]): CatalogSkill[] {
 }
 
 export function catalogDocument(
-  rt: Pick<Runtime, 'env' | 'homedir'>,
+  host: EngineHost,
   directories: readonly string[],
   lanes: readonly Lane[],
 ): string {
-  const configured = rt.env.CLAUDE_CONFIG_DIR;
-  const root =
-    configured !== undefined && configured !== '' ? configured : path.join(rt.homedir, '.claude');
+  const roots = selectEngine(null, host).skillRoots();
+  const root = roots.user;
   const userSettings = path.join(root, 'settings.json');
   const skills = unique([
     ...skillsIn(path.join(root, 'skills'), ''),
@@ -112,7 +112,7 @@ export function catalogDocument(
   const general = new Set(skills.map((skill) => skill.name));
   const dirs: Record<string, CatalogSkill[]> = {};
   for (const directory of directories) {
-    const own = path.join(directory, '.claude');
+    const own = roots.project(directory);
     const listed = unique([
       ...skillsIn(path.join(own, 'skills'), ''),
       ...commandsIn(path.join(own, 'commands'), ''),
@@ -138,12 +138,12 @@ export function catalogDocument(
 
 export async function sendCatalog(
   s: Session,
-  rt: Pick<Runtime, 'env' | 'homedir'>,
+  host: EngineHost,
   directories: readonly string[],
   lanes: readonly Lane[],
 ): Promise<boolean> {
   if (s.dryRun) return false;
-  const document = catalogDocument(rt, directories, lanes);
+  const document = catalogDocument(host, directories, lanes);
   const index = await blindIndex(s.keys, `catalog:${s.machine}:${document}`);
   if (index === s.info.catalogIndex) return false;
   await s.command(setCatalogRoute, {
