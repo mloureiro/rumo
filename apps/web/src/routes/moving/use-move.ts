@@ -81,12 +81,22 @@ const planCardOf = (card: BoardCard): PlanCard => ({
   notBefore: card.task.notBefore,
 });
 
+const queuedAmongBlocked = (
+  card: BoardCard,
+  boxes: BoxGroups,
+): { readonly card: BoardCard; readonly boxes: BoxGroups } =>
+  boxOf(card) === 'blocked'
+    ? { card: { ...card, blockers: [] }, boxes: { ...boxes, todo: boxes.blocked } }
+    : { card, boxes };
+
 export function originAnchors(plan: Mover['plan'], card: BoardCard, boxes: BoxGroups): Anchors {
-  const from = boxOf(card);
-  const own = boxes[from].filter((other) => other.serverId === card.serverId);
+  const queued = queuedAmongBlocked(card, boxes);
+  const from = boxOf(queued.card);
+  const box = queued.boxes[from];
+  const own = box.filter((other) => other.serverId === card.serverId);
   const at = own.findIndex((other) => cardUid(other) === cardUid(card));
-  const start = boxes[from].findIndex((other) => other.serverId === card.serverId);
-  const origin = plan(card, from, start + at, boxes);
+  const start = box.findIndex((other) => other.serverId === card.serverId);
+  const origin = plan(queued.card, from, start + at, queued.boxes);
   return origin.kind === 'place' ? origin.anchors : {};
 }
 

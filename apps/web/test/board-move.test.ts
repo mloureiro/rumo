@@ -458,6 +458,23 @@ describe('moving to and from Blocked', () => {
     expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
   });
 
+  it('[web-764] Undo of a blocked task moved to Backlog puts it back at its place among the blocked tasks', async () => {
+    await seedBlocked();
+    await world.seed({ id: 't3', title: 'Also waits', status: 'todo' });
+    world.dependencies.set('t3', ['r1']);
+    const { user } = openBoard();
+    await screen.findByRole('link', { name: 'Also waits' });
+
+    await user.click(screen.getByRole('button', { name: 'Move Waits' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Backlog' }));
+    const toast = await moveToast();
+    await user.click(within(toast).getByRole('button', { name: 'Undo' }));
+
+    await waitFor(() => expect(world.moves).toHaveLength(2));
+    expect(world.moves[1]).toEqual({ id: 't1', status: 'todo', beforeId: 't3' });
+    await waitFor(() => expect(cardsIn(columnNamed(BLOCKED))).toEqual(['Waits', 'Also waits']));
+  });
+
   it('[web-764] offers no Undo for a paused blocked task moved to Backlog', async () => {
     await seedBlocked({ paused: true });
     const { user } = openBoard();
