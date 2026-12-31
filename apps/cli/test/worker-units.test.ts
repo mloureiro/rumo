@@ -200,7 +200,7 @@ describe('the Claude engine translator', () => {
       'a result line gives the windows, then the drafts, then the end of the turn',
       [init, result],
       [
-        { kind: 'session', id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' },
+        { kind: 'session', id: 'AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA' },
         { kind: 'windows', model: 'model-a[1m]' },
         { kind: 'drafts' },
         { kind: 'turn-ended', text: 'done', isError: false },
@@ -224,7 +224,7 @@ describe('the Claude engine translator', () => {
 
 describe('the engine registry', () => {
   const host = {
-    rt: { env: {}, homedir: '/home/me', exec: execFileText },
+    rt: { env: {}, homedir: '/srv/ana', exec: execFileText },
     stateDir: '/tmp/state',
   };
 

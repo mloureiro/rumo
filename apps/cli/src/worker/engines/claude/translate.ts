@@ -223,7 +223,7 @@ export function createClaudeTranslator(): (line: string) => EngineEvent[] {
     if (event.type === 'system' && event.subtype === 'init') {
       if (typeof event.model === 'string') initModel = event.model;
       if (event.session_id !== undefined) {
-        events.push({ kind: 'session', id: event.session_id.toLowerCase() });
+        events.push({ kind: 'session', id: event.session_id });
       }
     }
     const usage = rateLimitIn(event);

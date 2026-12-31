@@ -460,12 +460,12 @@ export async function runWorker(
         return;
       }
       case 'session':
-        if (event.id !== recordedSession) {
-          recordedSession = event.id;
+        if (event.id.toLowerCase() !== recordedSession) {
+          recordedSession = event.id.toLowerCase();
           try {
-            sessions.record(task, event.id);
+            sessions.record(task, recordedSession);
             void s
-              .command(updateTaskRoute, { id: task, ...fence, sessionId: event.id })
+              .command(updateTaskRoute, { id: task, ...fence, sessionId: recordedSession })
               .catch((error: unknown) => {
                 log(`WARN session not recorded: ${describe(error)}`);
               });
