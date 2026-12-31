@@ -17,6 +17,7 @@ use rumo_server_core::settings::Settings;
 use rumo_server_core::spec::{self, ChildSpec};
 use rumo_server_core::status::{RowState, Status};
 use rumo_server_core::supervisor::{Plan, Supervisor};
+use rumo_server_core::updates::apply::Limits;
 use rumo_server_core::updates::web_slot::WebSlot;
 use tempfile::TempDir;
 
@@ -765,7 +766,37 @@ fn server_app_033_the_production_stop_budget_stays_inside_a_minute() {
 fn server_app_256_the_production_times_outlast_the_slowest_answer_seen() {
     let production = Durations::production();
     assert!(production.probe_timeout > Duration::from_secs(36));
-    assert!(production.startup_deadline > Duration::from_secs(120));
+    assert_eq!(production.startup_deadline, Duration::from_secs(5 * 60));
+    assert_eq!(production.api_retry, Duration::from_secs(60));
+    let update = Limits::production();
+    assert_eq!(update.longest, Duration::from_secs(15 * 60));
+    assert_eq!(update.busy_load, 200);
+}
+
+#[test]
+fn server_app_260_an_api_that_answers_late_but_inside_the_probe_time_is_healthy() {
+    let rig = Rig::new();
+    rig.write("api", "answer_delay_ms=300");
+    let mut durations = fast();
+    durations.probe_timeout = Duration::from_secs(3);
+    durations.startup_deadline = Duration::from_secs(30);
+    let supervisor = rig.start(rig.plan(false, durations));
+    wait_running(&rig, &supervisor, 30);
+    let pid = rig.pid("api");
+
+    // One probe is out at a time, so a fifth answer means the supervisor has judged four.
+    wait_for(&rig, &supervisor, "a fifth late answer", 30, || {
+        fs::read_to_string(rig.path("logs/api.log"))
+            .unwrap_or_default()
+            .matches("stub answering late")
+            .count()
+            >= 5
+    });
+
+    assert!(running(&supervisor));
+    assert_eq!(rig.pid("api"), pid);
+    assert_eq!(rig.starts("api").len(), 1);
+    assert!(!rig.app_log().contains("missed its health probes"));
 }
 
 #[test]
