@@ -79,7 +79,13 @@ fn answer(mut stream: TcpStream) {
                 sleep(Duration::from_secs(3600));
             },
             "fail" => ("503 Service Unavailable", "{\"status\":\"down\"}"),
-            _ => ("200 OK", "{\"status\":\"ok\"}"),
+            _ => {
+                if let Some(delay) = millis(&config, "answer_delay_ms") {
+                    sleep(delay);
+                    println!("stub answering late");
+                }
+                ("200 OK", "{\"status\":\"ok\"}")
+            }
         }
     } else {
         ("404 Not Found", "{}")

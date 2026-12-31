@@ -227,9 +227,13 @@ impl Node {
         }
     }
 
+    fn down(&self) -> bool {
+        matches!(self.phase, Phase::GaveUp | Phase::Unavailable(_))
+    }
+
     // The crashes stay counted, so one more gives up again at once.
     pub(crate) fn retry(&mut self) {
-        if self.gave_up() {
+        if self.down() {
             self.phase = Phase::Pending;
         }
     }
@@ -252,6 +256,7 @@ struct Loop {
     shared: Arc<Shared>,
     inbox: Receiver<Message>,
     stopping: bool,
+    api_retry_at: Option<Instant>,
 }
 
 pub(crate) fn node(spec: ChildSpec) -> Node {
@@ -281,6 +286,7 @@ impl Loop {
             shared,
             inbox,
             stopping: false,
+            api_retry_at: None,
         }
     }
 
@@ -305,7 +311,28 @@ impl Loop {
         self.publish();
     }
 
+    fn retry_api(&mut self) {
+        let held = self.shared.flags.held.load(Ordering::SeqCst);
+        let Some(api) = self.api.as_mut().ok().filter(|api| api.down() && !held) else {
+            self.api_retry_at = None;
+            return;
+        };
+        let due = *self
+            .api_retry_at
+            .get_or_insert_with(|| Instant::now() + self.durations.api_retry);
+        if Instant::now() < due {
+            return;
+        }
+        self.api_retry_at = None;
+        let port_taken = matches!(api.phase, Phase::Unavailable(_))
+            && api.spec.health_port.is_some_and(health::port_in_use);
+        if !port_taken {
+            api.retry();
+        }
+    }
+
     fn advance(&mut self) {
+        self.retry_api();
         if let Ok(api) = self.api.as_mut() {
             advance_node(
                 api,
@@ -377,12 +404,12 @@ impl Loop {
             None => Row::new(RowState::Off, "Not set up"),
         };
         Status {
-            api,
-            worker,
             gave_up: GaveUp {
-                api: matches!(&self.api, Ok(n) if matches!(n.phase, Phase::GaveUp)),
+                api: api.state == RowState::GaveUp,
                 worker: matches!(&self.worker, Some(n) if matches!(n.phase, Phase::GaveUp)),
             },
+            api,
+            worker,
             blocked: match &self.api {
                 Ok(Node {
                     phase: Phase::Blocked(reason),
@@ -398,18 +425,23 @@ impl Loop {
 }
 
 pub(crate) fn row(node: &Node, retries: u32, stopping: bool) -> Row {
+    let spent = node.crashes > retries && !node.ready();
+    let down = || {
+        Row::new(
+            RowState::GaveUp,
+            "Down \u{2014} it keeps failing, Rumo Server keeps trying",
+        )
+    };
     match &node.phase {
-        Phase::Pending => Row::new(RowState::Starting, "Starting"),
         Phase::Live(_) if stopping => Row::new(RowState::Stopping, "Stopping"),
+        Phase::Pending | Phase::Live(_) if spent => down(),
+        Phase::GaveUp => down(),
+        Phase::Pending => Row::new(RowState::Starting, "Starting"),
         Phase::Live(_) if node.ready() => Row::new(RowState::Running, "Running"),
         Phase::Live(_) => Row::new(RowState::Starting, "Starting"),
         Phase::Waiting(_) => Row::new(
             RowState::Restarting,
             format!("Restarting after crash {} of {retries}", node.crashes),
-        ),
-        Phase::GaveUp => Row::new(
-            RowState::GaveUp,
-            format!("Gave up after {} crashes", node.crashes),
         ),
         Phase::Unavailable(message) => Row::new(RowState::Failed, message.clone()),
         Phase::Blocked(reason) => Row::new(RowState::Failed, format!("Blocked: {reason}")),

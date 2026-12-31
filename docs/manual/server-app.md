@@ -63,8 +63,8 @@ Other preparation:
    rename `<resources>/api/version` and reopen the app, the line reads `API unknown`; rename it back.
 5. Quit the app. In a terminal run `nc -l <port>` (this holds the port), then open the app. The menu-bar icon switches
    to the attention icon (the same mark with a disc at the top right, no `!`), and hovering it shows the API row's text
-   (the port is in use). Stop `nc` with Ctrl-C and choose Maintenance, then Restart server. The row reads
-   `API: Running` again and the icon returns to the plain mark.
+   (the port is in use). Stop `nc` with Ctrl-C. Within a minute, or at once after Maintenance, then Restart server, the
+   row reads `API: Running` again and the icon returns to the plain mark.
 6. Switch the menu bar between a light and a dark appearance (System Settings › Appearance, or a dark wallpaper under a
    transparent bar). Both icons, the plain mark and the attention icon, follow the bar: dark on light, light on dark.
    The disc stays readable in both and does not lose its gap from the mark.
@@ -484,7 +484,8 @@ Needed only when neither app can do it, for example a new version that cannot ru
 before the updater gave up on it.
 
 1. Quit the app and check that `pgrep -fl "Rumo Server.app"` and `pgrep -fl rumo-updater` print nothing. During an
-   update there are two `rumo-updater` processes: give them up to 5 minutes to end.
+   update there are two `rumo-updater` processes: give them up to 5 minutes to end,
+   or 20 on an overloaded Mac.
 2. Read the last lines of `<root>/logs/updater.log`, then remove `<root>/updates/state.json`, so that no update is
    resumed at the next start.
 3. `mv "<app>" "<app>.failed"`, then `ditto "<root>/updates/previous/<version>" "<app>"`.

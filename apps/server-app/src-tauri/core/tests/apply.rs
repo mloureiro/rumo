@@ -46,6 +46,7 @@ const EXPIRES: Duration = Duration::from_millis(1500);
 // Long enough for the new app to start, migrate and report, and be waited out after that.
 const EXPIRES_AFTER_A_START: Duration = Duration::from_secs(6);
 const STEADY: Duration = Duration::from_millis(300);
+const NEVER_BUSY: u64 = 1_000_000;
 const DATA: &str = "rows of the owner\n";
 
 fn executable(file: &Path, text: &str) {
@@ -98,7 +99,9 @@ struct Bed {
     dir: TempDir,
     lock: Duration,
     report: Duration,
+    longest: Duration,
     steady: Duration,
+    busy_load: u64,
 }
 
 impl Drop for Bed {
@@ -129,7 +132,9 @@ impl Bed {
             dir: tempfile::tempdir().unwrap(),
             lock: PATIENT,
             report: PATIENT,
+            longest: PATIENT,
             steady: STEADY,
+            busy_load: NEVER_BUSY,
         };
         fs::create_dir_all(bed.data()).unwrap();
         fs::write(bed.data().join("db"), DATA).unwrap();
@@ -236,9 +241,11 @@ impl Bed {
             .env(
                 "RUMO_UPDATE_TIMINGS",
                 format!(
-                    "lock={},report={},steady={},start=1500,stop=300,relaunch={},poll=20",
+                    "lock={},report={},longest={},busyLoad={},steady={},start=1500,stop=300,relaunch={},poll=20",
                     self.lock.as_millis(),
                     self.report.as_millis(),
+                    self.longest.as_millis(),
+                    self.busy_load,
                     self.steady.as_millis(),
                     PATIENT.as_millis()
                 ),
@@ -947,6 +954,40 @@ fn server_app_236_a_good_report_that_began_in_time_is_let_last_past_the_report_t
     assert!(started.elapsed() >= bed.steady);
     bed.wait_for_server(NEW);
     assert_eq!(bed.journal().installed.as_deref(), Some(NEW));
+}
+
+#[test]
+fn server_app_257_an_overloaded_mac_gives_a_new_version_longer_to_report_good() {
+    let mut bed = Bed::new();
+    bed.busy_load = 0;
+    bed.report = EXPIRES;
+    bed.installed_and_staged("s1", "good late=3000");
+    bed.update(true);
+
+    bed.run_updater();
+
+    bed.wait_for_server(NEW);
+    assert_eq!(bed.journal().installed.as_deref(), Some(NEW));
+}
+
+#[test]
+fn server_app_258_an_overloaded_mac_takes_a_version_that_does_not_work_back_in_the_end() {
+    let mut bed = Bed::new();
+    bed.busy_load = 0;
+    bed.longest = EXPIRES_AFTER_A_START;
+    bed.installed_and_staged("s2", "noapi");
+    bed.update(true);
+
+    bed.run_updater();
+
+    bed.wait_for_server(OLD);
+    assert_eq!(
+        bed.outcome(),
+        (
+            Verdict::WentBack,
+            format!("version {NEW} did not bring up the API")
+        )
+    );
 }
 
 #[test]

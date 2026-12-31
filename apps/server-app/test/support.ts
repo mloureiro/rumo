@@ -27,7 +27,7 @@ export const SKIP_REASON =
 
 export const FAST_TIMINGS =
   'restart1=100,restart2=200,restart3=400,probe=100,probeTimeout=200,grace=500,tick=10,startupProbe=20,' +
-  'workerDeadline=2000,workerSettled=500,workerRetry=500,workerAskAgain=2000';
+  'apiRetry=500,workerDeadline=2000,workerSettled=500,workerRetry=500,workerAskAgain=2000';
 
 export type Event = Record<string, unknown>;
 
