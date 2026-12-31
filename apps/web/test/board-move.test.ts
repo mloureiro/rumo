@@ -431,6 +431,18 @@ describe('moving to and from Blocked', () => {
     ).toEqual(['Backlog', 'Needs me', 'Done', 'Closed']);
   });
 
+  it('[web-763] offers no Undo for a repeating blocked task moved to Done', async () => {
+    await seedBlocked({ scheduleId: 's1' });
+    const { user } = openBoard();
+    await screen.findByRole('link', { name: 'Waits' });
+
+    await user.click(screen.getByRole('button', { name: 'Move Waits' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Done' }));
+
+    await moveToast();
+    expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
+  });
+
   it('[web-763] offers no Undo for a paused blocked task moved to Backlog', async () => {
     await seedBlocked({ paused: true });
     const { user } = openBoard();

@@ -33,7 +33,7 @@ test.describe('dependencies', () => {
     worker = null;
   });
 
-  test('[api-138] a task that waits for another sits in Todo unstarted until that task is Done, then a worker starts it', async ({
+  test('[api-138] a task that waits for another sits unstarted until that task is Done, then a worker starts it', async ({
     page,
   }) => {
     test.setTimeout(RUN_TIMEOUT_MS * 3);
