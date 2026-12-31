@@ -37,7 +37,9 @@ import { openSession, type Session } from '../src/transport/session.js';
 import { WatchStore, type WatchDef } from '../src/watch/store.js';
 import { readStoredUsage } from '../src/dispatch/usage.js';
 import { createCodexEngine } from '../src/worker/engines/codex/engine.js';
+import { toolRulesFile } from '../src/worker/engines/codex/tool-rules.js';
 import { engineHost } from '../src/worker/engines/registry.js';
+import { bundle } from '../scripts/bundle.ts';
 import type { ApiStub } from './support/api-stub.js';
 import {
   THREAD as CODEX_THREAD,
@@ -2144,7 +2146,13 @@ describe('a run on Codex', () => {
     const engine = createCodexEngine(engineHost(made.context, starter), SHORT);
     const requests = (method?: string): Record<string, unknown>[] =>
       readFakeLog(logFile).filter((entry) => method === undefined || entry.method === method);
-    return { ...made, engine, requests, deps: { ...made.fast, engine } satisfies WorkerDeps };
+    return {
+      ...made,
+      engine,
+      requests,
+      logFile,
+      deps: { ...made.fast, engine } satisfies WorkerDeps,
+    };
   }
 
   it('[cli-181] runs a fresh task of a Codex agent: the thread id reaches the board and the transcript, tools show as tool use and result, and the reply is posted', async () => {
@@ -2199,6 +2207,72 @@ describe('a run on Codex', () => {
       'update src/a.ts\nadd src/b.ts',
     );
   });
+
+  it('[cli-194] a command the agent rules refuse is stopped by the real hook, reaches the transcript as declined, and the rules file is gone afterwards', async () => {
+    const rumo = path.join(tmpDir(), 'rumo');
+    await bundle(rumo);
+    const refusing = CODER.replace(
+      '    engine: codex',
+      '    engine: codex\n    disallowedTools: ["Bash(rm:*)"]',
+    );
+    const command = 'ls && rm -rf build';
+    const { stub, context, deps, logFile } = await onCodex(
+      {
+        answers: handshake,
+        then: {
+          'turn/start': [
+            turnStarted(),
+            itemStarted(commandStarted('call/1', command)),
+            {
+              hook: {
+                payload: {
+                  hook_event_name: 'PreToolUse',
+                  tool_name: 'Bash',
+                  tool_input: { command },
+                },
+                denied: [
+                  itemCompleted({
+                    ...commandCompleted('call/1', command, '', 1, 'declined'),
+                    aggregatedOutput: null,
+                    exitCode: null,
+                  }),
+                ],
+                allowed: [itemCompleted(commandCompleted('call/1', command, 'ran'))],
+              },
+            },
+            itemCompleted(agentMessage('msg-1', 'I could not remove it')),
+            turnCompleted('completed'),
+          ],
+        },
+      },
+      { config: refusing, agent: 'coder' },
+    );
+    stub.patch(TASK, { autoDone: false });
+    const through = { ...context, rt: { ...context.rt, self: [process.execPath, rumo] } };
+    expect(await runWorker(through, TASK, deps)).toBe(0);
+    const hook = readFakeLog(logFile).find((entry) => 'hook' in entry);
+    expect(hook).toMatchObject({ hook: { status: 0 } });
+    expect(JSON.parse((hook?.hook as { stdout: string }).stdout)).toMatchObject({
+      hookSpecificOutput: {
+        permissionDecision: 'deny',
+        permissionDecisionReason: "refused by agent coder's rule Bash(rm:*)",
+      },
+    });
+    const [run] = stub.uploads(TASK);
+    expect(run?.events.map((event) => event.kind)).toEqual([
+      'tool_use',
+      'tool_result',
+      'text',
+      'result',
+    ]);
+    const output = await openEnvelope(
+      stub.keys,
+      bindings.transcript({ field: 'tr.output', taskId: TASK, runId: run?.runId ?? '', seq: 1 }),
+      run?.events[1]?.output ?? '',
+    );
+    expect(output).toBe('declined');
+    expect(existsSync(toolRulesFile(context.dirs.run, TASK))).toBe(false);
+  }, 60_000);
 
   it('[cli-181] a user task runs without a sandbox', async () => {
     const { context, deps, requests } = await onCodex({

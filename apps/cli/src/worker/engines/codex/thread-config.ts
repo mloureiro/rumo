@@ -6,7 +6,7 @@ import type { SandboxPolicy } from './protocol/v2/SandboxPolicy.ts';
 import type { ThreadStartParams } from './protocol/v2/ThreadStartParams.ts';
 import type { TurnStartParams } from './protocol/v2/TurnStartParams.ts';
 
-const WRITING_TOOLS: readonly string[] = ['Edit', 'Write', 'NotebookEdit', 'MultiEdit'];
+export const WRITING_TOOLS: readonly string[] = ['Edit', 'Write', 'NotebookEdit', 'MultiEdit'];
 
 export const APPROVAL_POLICY = 'never';
 

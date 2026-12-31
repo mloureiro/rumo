@@ -2,6 +2,7 @@ import { accessSync, constants, statSync } from 'node:fs';
 import path from 'node:path';
 
 import { CliError } from '../../../errors.js';
+import { shellQuote } from '../../shell-quote.js';
 import type { Engine, EngineHost, EngineRunInput, PreparedRun } from '../engine.js';
 import { ProgramMissingError } from '../errors.js';
 import { codexAttachCommand } from './attach.js';
@@ -15,6 +16,7 @@ import {
   startCodexRun,
   type RunTiming,
 } from './run.js';
+import { removeToolRules, toolRulesFile, toolRulesOf, writeToolRules } from './tool-rules.js';
 import { writableRootsFor } from './writable-roots.js';
 
 const DEFAULT_TIMING: RunTiming = {
@@ -46,8 +48,12 @@ function prepareRun(input: EngineRunInput, host: EngineHost, timing: RunTiming):
         `Codex is not installed on ${machine}. Install it and sign in with \`codex login\`, then Retry.`,
     );
   }
+  const rules = input.agent === undefined ? null : toolRulesOf(input.agent, input.home);
+  const rulesFile = rules === null ? null : toolRulesFile(input.runDir, input.task);
+  if (rules !== null && rulesFile !== null) writeToolRules(rulesFile, rules);
   const settings = {
-    hookCommand: input.hookCommand,
+    hookCommand:
+      rulesFile === null ? input.hookCommand : `${input.hookCommand} ${shellQuote(rulesFile)}`,
     writableRoots: writableRootsFor({
       cwd: input.cwd,
       runDir: input.runDir,
@@ -56,7 +62,9 @@ function prepareRun(input: EngineRunInput, host: EngineHost, timing: RunTiming):
   };
   return {
     start: (onEvent) => startCodexRun({ input, host, settings, timing, onEvent }),
-    cleanup: () => undefined,
+    cleanup: () => {
+      if (rulesFile !== null) removeToolRules(rulesFile);
+    },
   };
 }
 

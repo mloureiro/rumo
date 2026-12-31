@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
@@ -14,8 +14,16 @@ export type FakeOutcome =
   | { readonly silent: true }
   | { readonly exit: number };
 
+export interface FakeHook {
+  readonly payload: Record<string, unknown>;
+  readonly denied: readonly FakeMessage[];
+  readonly allowed: readonly FakeMessage[];
+}
+
 export type FakeMessage =
-  { readonly notification: ServerNotification } | { readonly request: ServerRequest };
+  | { readonly notification: ServerNotification }
+  | { readonly request: ServerRequest }
+  | { readonly hook: FakeHook };
 
 export interface FakeScenario {
   readonly answers?: Readonly<Record<string, FakeOutcome>>;
@@ -64,10 +72,34 @@ function runFake(scenarioFile: string, logFile: string): void {
   const numbered = <T>(value: T, ordinal: number): T =>
     JSON.parse(JSON.stringify(value).replaceAll(ORDINAL, String(ordinal))) as T;
 
+  let hookCommand: string | null = null;
+  const play = (next: FakeMessage): void => {
+    if ('hook' in next) {
+      const ran = spawnSync('/bin/sh', ['-c', hookCommand ?? 'exit 99'], {
+        input: JSON.stringify(next.hook.payload),
+        encoding: 'utf8',
+      });
+      appendFileSync(
+        logFile,
+        `${JSON.stringify({ hook: { status: ran.status, stdout: ran.stdout, stderr: ran.stderr } })}\n`,
+      );
+      const refused = ran.status === 2 || ran.stdout.includes('"permissionDecision":"deny"');
+      for (const reply of refused ? next.hook.denied : next.hook.allowed) play(reply);
+      return;
+    }
+    emit('notification' in next ? next.notification : next.request);
+  };
+
   const lines = readline.createInterface({ input: process.stdin });
   lines.on('line', (line) => {
     appendFileSync(logFile, `${line}\n`);
-    const message = JSON.parse(line) as { id?: RequestId; method?: string };
+    const message = JSON.parse(line) as {
+      id?: RequestId;
+      method?: string;
+      params?: { config?: { hooks?: { PreToolUse?: { hooks?: { command?: string }[] }[] } } };
+    };
+    hookCommand =
+      message.params?.config?.hooks?.PreToolUse?.[0]?.hooks?.[0]?.command ?? hookCommand;
     if (message.method === undefined) return;
     const ordinal = (calls.get(message.method) ?? 0) + 1;
     calls.set(message.method, ordinal);
@@ -76,9 +108,7 @@ function runFake(scenarioFile: string, logFile: string): void {
     if (message.id !== undefined) {
       reply(message.id, outcome === undefined ? undefined : numbered(outcome, ordinal));
     }
-    for (const next of numbered(scenario.then?.[message.method] ?? [], ordinal)) {
-      emit('notification' in next ? next.notification : next.request);
-    }
+    for (const next of numbered(scenario.then?.[message.method] ?? [], ordinal)) play(next);
   });
   lines.on('close', () => {
     process.exit(0);

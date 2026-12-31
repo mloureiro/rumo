@@ -58,6 +58,7 @@ import {
 import { createOutbox, createRunOutbox, type KeptEnd } from './outbox.js';
 import { planRun, type ForkParent, type RunPlan } from './plan.js';
 import { boardRules } from './rules.js';
+import { shellQuote } from './shell-quote.js';
 import { alreadySaid, clearSaid, readSaid, replyText, splitSuggestion } from './said.js';
 import { sameReading, type RateLimitReading } from './rate-limit.js';
 import { createEndedInStore, listedCover, realPathOrNull } from './ended-in.js';
@@ -94,10 +95,6 @@ export interface WorkerDeps {
   readonly signals?: NodeJS.Process;
   readonly titleWriter?: TitleWriter;
   readonly newSessionId?: () => string;
-}
-
-export function shellQuote(value: string): string {
-  return `'${value.replaceAll("'", `'\\''`)}'`;
 }
 
 export function boardFirst(self: readonly string[], current: string | undefined): string {
