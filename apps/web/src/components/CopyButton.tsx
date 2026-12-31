@@ -1,9 +1,9 @@
-import { ActionIcon, VisuallyHidden } from '@mantine/core';
+import { ActionIcon } from '@mantine/core';
 import type { ReactNode } from 'react';
 
+import { CopyFeedback } from './CopyFeedback.js';
 import { Check, Copy } from './icons.js';
 import { useCopy } from './use-copy.js';
-import './copy-refused.css';
 
 const ICON = 'var(--rumo-icon-md)';
 
@@ -29,12 +29,7 @@ export function CopyButton(props: {
           <Copy size={ICON} weight="bold" aria-hidden="true" />
         )}
       </ActionIcon>
-      <VisuallyHidden role="status">{state === 'copied' ? 'Copied.' : ''}</VisuallyHidden>
-      {state === 'refused' ? (
-        <span className="rumo-copy-refused" role="alert">
-          The browser did not allow copying.
-        </span>
-      ) : null}
+      <CopyFeedback state={state} />
     </>
   );
 }

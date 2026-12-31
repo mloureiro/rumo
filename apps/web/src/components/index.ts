@@ -50,6 +50,7 @@ export {
 } from './request-failure.js';
 export type { CreatedNoun, FailureKind, OwnReasons } from './request-failure.js';
 export { LoadFailed, loadFailed, RetryButton, useLoadError } from './LoadFailed.js';
+export { CopyFeedback } from './CopyFeedback.js';
 export { useCopy } from './use-copy.js';
 export type { CopyState } from './use-copy.js';
 export { LoadingShape, LoadingWords } from './LoadingShape.js';

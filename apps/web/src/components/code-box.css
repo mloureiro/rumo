@@ -35,6 +35,10 @@
   flex: none;
 }
 
+.rumo-token-field .rumo-copy-refused {
+  line-height: var(--rumo-text-caption-line);
+}
+
 .rumo-token-help {
   color: var(--rumo-text-muted);
   font-size: var(--rumo-text-caption);
