@@ -908,14 +908,39 @@ describe('what a finished run left for the tick', () => {
     const old = new Date(Date.now() - 15 * 86_400_000);
     await leftBehind(rigged, 'keptAAAA', { at: old.toISOString() });
     const folder = path.join(contextOf(rigged).dirs.state, 'outbox', 'keptAAAA');
-    writeFileSync(path.join(folder, '000003.json'), 'torn');
-    utimesSync(path.join(folder, '000003.json'), old, old);
+    for (const name of ['000003.json', '000004.json.tmp-1-ab']) {
+      writeFileSync(path.join(folder, name), 'torn');
+      utimesSync(path.join(folder, name), old, old);
+    }
     expect(await cli.run('internal', 'dispatch')).toBe(0);
     expect(cli.stdout()).toContain('DROP-KEPT keptAAAA');
     expect(existsSync(folder)).toBe(false);
     const notes = await noteTexts(stub, 'keptAAAA');
     expect(notes).toHaveLength(1);
     expect(notes[0]).toContain(LOST);
+  });
+
+  it('[cli-147] warns about a folder it cannot read and goes on to the next task', async () => {
+    const rigged = await rig({ env: PROCESS });
+    const { stub, cli } = rigged;
+    await leftBehind(rigged, 'keptBBBB');
+    await stub.addTask({ id: 'keptAAAA', status: 'running', machine: 'test-machine' });
+    writeFileSync(path.join(contextOf(rigged).dirs.state, 'outbox', 'keptAAAA'), '');
+    expect(await cli.run('internal', 'dispatch')).toBe(0);
+    expect(cli.stdout()).toMatch(/WARN .*keptAAAA/);
+    expect((await noteTexts(stub, 'keptAAAA'))[0]).toContain(LOST);
+    expect(await noteTexts(stub, 'keptBBBB')).toEqual(['the reply', NOT_MARKED_DONE]);
+  });
+
+  it('[cli-147] fails a task whose only kept end is of an earlier run', async () => {
+    const rigged = await rig({ env: PROCESS });
+    const { stub, cli } = rigged;
+    await leftBehind(rigged, 'keptAAAA');
+    stub.patch('keptAAAA', { run: 'runBBBBBBBBBBBBBB' });
+    stub.failOnce('add-note');
+    expect(await cli.run('internal', 'dispatch')).toBe(0);
+    expect(stub.tasks.get('keptAAAA')?.status).toBe('needs-me');
+    expect((await noteTexts(stub, 'keptAAAA')).join()).toContain(LOST);
   });
 });
 

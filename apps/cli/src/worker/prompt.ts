@@ -10,9 +10,17 @@ export interface Handed {
   readonly unreadable: boolean;
 }
 
-function sinceAgent(notes: readonly OpenNote[]): OpenNote[] {
-  const last = notes.map((note) => note.author).lastIndexOf('agent');
-  return notes.slice(last + 1);
+// A note is dated when it reaches the server, so a late reply can stand after words that no run received.
+function splitThread(
+  notes: readonly OpenNote[],
+  lastStart: string | null,
+): { readonly missed: OpenNote[]; readonly since: OpenNote[] } {
+  const cut = notes.map((note) => note.author).lastIndexOf('agent') + 1;
+  const from = lastStart === null ? Number.NaN : Date.parse(lastStart);
+  return {
+    missed: notes.slice(0, cut).filter((note) => Date.parse(note.createdAt) >= from),
+    since: notes.slice(cut),
+  };
 }
 
 function isOwnerWords(note: OpenNote): boolean {
@@ -33,14 +41,23 @@ function ownerText(note: OpenNote): string {
   return note.kind === 'answer' ? `Answers:\n${body}` : body;
 }
 
+function isUndeliveredWords(note: OpenNote): boolean {
+  return isOwnerWords(note) && note.deliveredAt === null;
+}
+
 function paragraphs(notes: readonly OpenNote[]): string[] {
   return notes.map(ownerText).filter((text) => text !== '');
 }
 
-export function resumePrompt(taskId: string, notes: readonly OpenNote[]): Handed {
-  const since = sinceAgent(notes);
-  const board = since.filter(isBoardNote);
-  const words = since.filter((note) => isOwnerWords(note) && note.deliveredAt === null);
+export function resumePrompt(
+  taskId: string,
+  notes: readonly OpenNote[],
+  lastStart: string | null = null,
+): Handed {
+  const { missed, since } = splitThread(notes, lastStart);
+  const board = [...missed, ...since].filter(isBoardNote);
+  const newer = since.filter(isUndeliveredWords);
+  const words = [...missed.filter(isUndeliveredWords), ...newer];
   const unreadable = words.some((note) => note.unreadable);
   if (board.length === 0 && words.length === 0) {
     return { text: CONTINUE_PROMPT, noteIds: [], boardNoteIds: [], unreadable };
@@ -48,7 +65,10 @@ export function resumePrompt(taskId: string, notes: readonly OpenNote[]): Handed
   const boardText = board.map((note) => (note.text ?? '').trim());
   const owner = paragraphs(words);
   const lastAgent = notes.findLast((note) => note.author === 'agent');
-  const dismissed = lastAgent?.kind === 'question' && !words.some((note) => note.kind === 'answer');
+  const dismissed =
+    lastAgent?.kind === 'question' &&
+    newer.length > 0 &&
+    !newer.some((note) => note.kind === 'answer');
   const lead = dismissed
     ? `The user dismissed your questions on task ${taskId} without answering them, and replied:`
     : `The user replied on task ${taskId}:`;
@@ -62,8 +82,14 @@ export function resumePrompt(taskId: string, notes: readonly OpenNote[]): Handed
   };
 }
 
-export function freshPrompt(taskId: string, input: string, notes: readonly OpenNote[]): Handed {
-  const words = sinceAgent(notes).filter(isOwnerWords);
+export function freshPrompt(
+  taskId: string,
+  input: string,
+  notes: readonly OpenNote[],
+  lastStart: string | null = null,
+): Handed {
+  const { missed, since } = splitThread(notes, lastStart);
+  const words = [...missed.filter(isUndeliveredWords), ...since.filter(isOwnerWords)];
   const earlier = notes.some((note) => note.author === 'agent');
   const unreadable = words.some((note) => note.unreadable);
   if (words.length === 0 && !earlier) {

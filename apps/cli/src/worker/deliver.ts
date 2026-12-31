@@ -13,12 +13,12 @@ import { sealedNote } from '../commands/tasks/notes.js';
 import { ApiError } from '../transport/errors.js';
 import type { Session } from '../transport/session.js';
 import type { WatchStore } from '../watch/store.js';
-import type { KeptEnd, KeptNote, Outbox } from './outbox.js';
+import type { KeptEnd, KeptNote, RunOutbox } from './outbox.js';
 import { parkPlan } from './park.js';
 
 export interface DeliverDeps {
   readonly session: Session;
-  readonly outbox: Outbox;
+  readonly outbox: Pick<RunOutbox, 'list' | 'remove'>;
   readonly watches: WatchStore;
   readonly now: () => number;
   readonly log: (line: string) => void;
@@ -37,7 +37,7 @@ export interface Delivery {
   readonly failure?: unknown;
 }
 
-const TRY_AGAIN_STATUSES: readonly number[] = [401, 408, 429];
+const TRY_AGAIN_STATUSES: readonly number[] = [401, 408, 412, 429];
 
 function isFinal(error: unknown): error is ApiError {
   return (
@@ -135,7 +135,9 @@ export async function deliverKept(
   let read: WireTask | null = null;
   let outcome: EndOutcome | undefined;
   let failure: unknown;
-  for (const entry of deps.outbox.list(task)) {
+  let answered = 0;
+  const entries = deps.outbox.list(task);
+  for (const entry of entries) {
     const { message } = entry;
     if (
       message.kind === 'end' &&
@@ -166,10 +168,15 @@ export async function deliverKept(
         outcome = error.status === 404 ? 'superseded' : 'refused';
       }
     }
-    deps.outbox.remove(entry);
+    answered += 1;
+    try {
+      deps.outbox.remove(entry);
+    } catch (error) {
+      deps.log(`WARN a message that was dealt with could not be removed: ${describe(error)}`);
+    }
   }
   return {
-    left: deps.outbox.list(task).length,
+    left: entries.length - answered,
     ...(outcome === undefined ? {} : { end: outcome }),
     task: read,
     ...(failure === undefined ? {} : { failure }),

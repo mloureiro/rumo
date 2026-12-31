@@ -102,7 +102,7 @@ export interface ApiStub {
   setGrant(granted: boolean): void;
   setMachines(machines: readonly { name: string; lastSeenAt: string | null }[]): void;
   forbid(command: string): void;
-  refuse(command: string, status: 400 | 409): void;
+  refuse(command: string, status: 400 | 409 | 412): void;
   failOnce(command: string): void;
   loseAnswerOnce(command: string): void;
   cutAnswerOnce(command: string): void;
@@ -176,7 +176,7 @@ export async function startApiStub(options: FakeBoardOptions = {}): Promise<ApiS
   const failingOnce = new Set<string>();
   const losingOnce = new Set<string>();
   const cuttingOnce = new Set<string>();
-  const refused = new Map<string, 400 | 409>();
+  const refused = new Map<string, 400 | 409 | 412>();
   const gates = new Map<string, Promise<void>>();
   const runs = new Map<string, StubRun[]>();
   const stopRequests = new Set<string>();

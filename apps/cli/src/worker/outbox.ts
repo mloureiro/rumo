@@ -30,7 +30,7 @@ export type KeptEnd = {
 export type Kept = KeptNote | KeptEnd;
 
 export interface KeptEntry {
-  readonly file: string;
+  readonly file: string | null;
   readonly message: Kept;
 }
 
@@ -39,9 +39,11 @@ export interface Outbox {
   list(task: string): KeptEntry[];
   remove(entry: KeptEntry): void;
   tasks(): string[];
-  hasEnd(task: string): boolean;
-  expire(before: number, inUse: (task: string) => boolean): string[];
+  hasEnd(task: string, run?: string): boolean;
+  expire(task: string, before: number): boolean;
 }
+
+export type RunOutbox = Pick<Outbox, 'add' | 'list' | 'remove'>;
 
 const ENTRY_NAME = /^\d+\.json$/;
 const SEQUENCE_DIGITS = 6;
@@ -123,7 +125,7 @@ export function createOutbox(stateDir: string): Outbox {
     }
   };
   const remove = (entry: KeptEntry): void => {
-    drop(entry.file);
+    if (entry.file !== null) drop(entry.file);
   };
 
   const folders = (): string[] =>
@@ -150,17 +152,57 @@ export function createOutbox(stateDir: string): Outbox {
     },
     list,
     remove,
-    tasks: () => folders().filter((task) => list(task).length > 0),
-    hasEnd: (task) => list(task).some((entry) => entry.message.kind === 'end'),
-    expire: (before, inUse) =>
-      folders().filter((task) => {
-        if (inUse(task)) return false;
-        const folder = folderOf(task);
-        const old = entryNames(folder)
-          .map((name) => path.join(folder, name))
-          .filter((file) => keptSince(file) < before);
-        old.forEach(drop);
-        return old.length > 0;
-      }),
+    tasks: folders,
+    hasEnd: (task, run) =>
+      list(task).some(
+        ({ message }) => message.kind === 'end' && (run === undefined || message.run === run),
+      ),
+    expire: (task, before) => {
+      const folder = folderOf(task);
+      const old = namesIn(folder).filter((name) => {
+        const file = path.join(folder, name);
+        return (ENTRY_NAME.test(name) ? keptSince(file) : statSync(file).mtimeMs) < before;
+      });
+      for (const name of old) drop(path.join(folder, name));
+      return old.length > 0;
+    },
+  };
+}
+
+export function createRunOutbox(outbox: Outbox, log: (line: string) => void): RunOutbox {
+  let onDisk = true;
+  const held: { readonly task: string; readonly entry: KeptEntry }[] = [];
+
+  const filesOf = (task: string): KeptEntry[] => {
+    try {
+      return outbox.list(task);
+    } catch {
+      return [];
+    }
+  };
+
+  return {
+    add(task, message) {
+      if (onDisk) {
+        try {
+          outbox.add(task, message);
+          return;
+        } catch (error) {
+          onDisk = false;
+          const why = error instanceof Error ? error.message : String(error);
+          log(`WARN the message could not be kept on disk, it is sent from memory: ${why}`);
+        }
+      }
+      held.push({ task, entry: { file: null, message } });
+    },
+    list: (task) => [
+      ...filesOf(task),
+      ...held.filter((one) => one.task === task).map((one) => one.entry),
+    ],
+    remove(entry) {
+      const at = held.findIndex((one) => one.entry === entry);
+      if (at >= 0) held.splice(at, 1);
+      else outbox.remove(entry);
+    },
   };
 }

@@ -37,6 +37,7 @@ import { openChannel, type AgentChannel } from './agent-process.js';
 import { keepAwake } from './awake.js';
 import { autoTitle, smallModelTitleWriter, type TitleWriter } from './auto-title.js';
 import { failureNote } from './failure-note.js';
+import { createLastStartStore } from './last-start.js';
 import {
   knownContextWindow,
   recordContextWindows,
@@ -53,7 +54,7 @@ import {
   inboxMessageText,
   lanePauseReport,
 } from './messages.js';
-import { createOutbox, type KeptEnd } from './outbox.js';
+import { createOutbox, createRunOutbox, type KeptEnd } from './outbox.js';
 import { planRun, type ForkParent, type RunPlan } from './plan.js';
 import { boardRules } from './rules.js';
 import { alreadySaid, clearSaid, readSaid, replyText, splitSuggestion } from './said.js';
@@ -173,6 +174,7 @@ export async function runWorker(
   const files = createRunFiles(ctx.dirs.run);
   const records = createRunRecords(ctx.dirs.run);
   const sessions = createSessionStore(ctx.dirs.state);
+  const lastStarts = createLastStartStore(ctx.dirs.state);
   const endedIn = createEndedInStore(ctx.dirs.state);
   const locks = createWorktreeLocks(ctx.dirs.state, ctx.rt.exec);
   const watches = new WatchStore(ctx.dirs.state);
@@ -202,7 +204,7 @@ export async function runWorker(
   const record = records.read(task);
   const lane = record?.lane ?? defaultLane(config.lanes).name;
 
-  const outbox = createOutbox(ctx.dirs.state);
+  const outbox = createRunOutbox(createOutbox(ctx.dirs.state), log);
   const delivery: DeliverDeps = { session: s, outbox, watches, now: clock, log };
   const stamped = (): { at: string; run?: string } => ({
     at: new Date(clock()).toISOString(),
@@ -241,7 +243,12 @@ export async function runWorker(
       };
     }
     if (delivered.left > 0) {
-      log(`KEPT ${delivered.left} message(s) for ${task}: sent when the server answers`);
+      const lost = outbox.list(task).filter((entry) => entry.file === null).length;
+      const kept = delivered.left - lost;
+      if (kept > 0) log(`KEPT ${kept} message(s) for ${task}: sent when the server answers`);
+      if (lost > 0) {
+        log(`WARN ${lost} message(s) for ${task} lost: they could not be kept on disk`);
+      }
     }
     return delivered;
   };
@@ -287,6 +294,7 @@ export async function runWorker(
       input: prompt,
       notes,
       sessions,
+      lastStart: lastStarts.read(task),
       parent,
       ...(deps.newSessionId === undefined ? {} : { newSessionId: deps.newSessionId }),
     });
@@ -436,9 +444,9 @@ export async function runWorker(
     log(`the prompt already has the watch events ${carried.map((event) => event.name).join(', ')}`);
   };
 
-  if (plan.kind === 'fork') channel.send(prompt as string);
+  const promptUuid = randomUUID();
+  if (plan.kind === 'fork') channel.send(prompt as string, promptUuid);
   else {
-    const promptUuid = randomUUID();
     if (channel.send(plan.prompt.text, promptUuid)) {
       dropHandedEvents(plan.prompt.boardNoteIds);
       if (plan.prompt.noteIds.length > 0 && s.supports('run-inbox')) {
@@ -447,6 +455,15 @@ export async function runWorker(
       }
     }
   }
+
+  const rememberStart = (): void => {
+    if (wire.runStartedAt === null) return;
+    try {
+      lastStarts.record(task, wire.runStartedAt);
+    } catch (error) {
+      log(`WARN the start of the run was not recorded: ${describe(error)}`);
+    }
+  };
 
   const transcript = createTranscript({
     keys: s.keys,
@@ -570,6 +587,7 @@ export async function runWorker(
       }
     }
     if (event.type === 'user' && event.isReplay === true && event.uuid !== undefined) {
+      if (event.uuid === promptUuid) rememberStart();
       const ids = awaiting.get(event.uuid);
       if (ids !== undefined) {
         awaiting.delete(event.uuid);

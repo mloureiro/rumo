@@ -1537,6 +1537,150 @@ describe('a run that ends while the server is down', () => {
   });
 });
 
+describe('the next run after a late delivery', () => {
+  const START = '2026-03-01T10:00:00.000Z';
+  const WRITTEN = '2026-03-01T10:05:00.000Z';
+  const RESUMED = '2026-03-01T11:00:00.000Z';
+  const WORDS = 'use the second option';
+
+  async function endsDown(prompt: string, words: string, watching = false) {
+    const set = await setup(prompt);
+    const { stub, context, fast } = set;
+    stub.patch(TASK, { autoDone: false, runStartedAt: START });
+    if (watching) {
+      new WatchStore(context.dirs.state).write({
+        id: 'w-timer',
+        name: 'timer',
+        task: TASK,
+        createdAt: new Date().toISOString(),
+        deadline: new Date(Date.now() + 3_600_000).toISOString(),
+        everyMs: 30_000,
+        source: { kind: 'timer' },
+      });
+    }
+    await runWorker(context, TASK, {
+      ...fast,
+      endRetryMs: 20,
+      newSessionId: () => SESSION,
+      startClaude: (args, options) => {
+        stub.takeDown();
+        return fast.startClaude!(args, options);
+      },
+    });
+    await stub.addNote(
+      TASK,
+      { author: 'user', kind: 'comment', text: words },
+      { createdAt: WRITTEN },
+    );
+    stub.bringUp();
+    await deliverKept(
+      {
+        session: await openSession({ rt: context.rt, dirs: context.dirs, dryRun: false }),
+        outbox: createOutbox(context.dirs.state),
+        watches: new WatchStore(context.dirs.state),
+        now: Date.now,
+        log: () => undefined,
+      },
+      TASK,
+    );
+    return set;
+  }
+
+  const resume = ({ stub }: Awaited<ReturnType<typeof setup>>, run: string): void => {
+    stub.patch(TASK, {
+      status: 'running',
+      run,
+      runStartedAt: RESUMED,
+      sessionId: SESSION,
+      next: 'resume',
+    });
+  };
+
+  const prompts = ({ entries }: Awaited<ReturnType<typeof setup>>): string[] =>
+    entries()
+      .filter((entry) => entry.kind === 'prompt')
+      .map((entry) => String(entry.text));
+
+  it.each([
+    { late: 'reply', prompt: 'hello', watching: false },
+    { late: 'park note', prompt: '#same', watching: true },
+  ])(
+    '[cli-101] hands over what the owner wrote before a late $late',
+    async ({ prompt, watching }) => {
+      const set = await endsDown(prompt, WORDS, watching);
+      resume(set, 'runBBBBBBBBBBBBBB');
+      expect(await runWorker(set.context, TASK, set.fast)).toBe(0);
+      expect(prompts(set).at(-1)).toContain(WORDS);
+    },
+  );
+
+  it('[cli-101] still has the words after a run that never took its prompt in', async () => {
+    const set = await endsDown('hello', `${WORDS} #unread`);
+    for (const [index, run] of ['runBBBBBBBBBBBBBB', 'runCCCCCCCCCCCCCC'].entries()) {
+      resume(set, run);
+      const done = runWorker(set.context, TASK, set.fast);
+      await until(() => prompts(set).length === index + 2, 'the prompt');
+      set.stub.requestStop(TASK);
+      await done;
+    }
+    expect(prompts(set).at(-1)).toContain(WORDS);
+  });
+});
+
+describe('an outbox that cannot be written', () => {
+  async function unwritable(options: Parameters<typeof setup>[1] = {}) {
+    const set = await setup('hello', options);
+    mkdirSync(set.context.dirs.state, { recursive: true });
+    writeFileSync(path.join(set.context.dirs.state, 'outbox'), '');
+    const log = (): string => readFileSync(workerLogFile(set.context, TASK), 'utf8');
+    return { ...set, log };
+  }
+  const WARNING = 'WARN the message could not be kept on disk';
+
+  it('[cli-146] sends the reply and then the end from memory', async () => {
+    const { stub, context, fast, log } = await unwritable();
+    expect(await runWorker(context, TASK, fast)).toBe(0);
+    expect(await agentReplies(stub)).toEqual(['done']);
+    expect(stub.commands().indexOf('add-note')).toBeLessThan(
+      stub.commands().lastIndexOf('update-task'),
+    );
+    expect(stub.tasks.get(TASK)?.status).toBe('needs-me');
+    expect(log().split(WARNING)).toHaveLength(2);
+  });
+
+  it('[cli-146] reports why a run could not start', async () => {
+    const { stub, context, fast, log } = await unwritable({ agent: 'ghost' });
+    expect(await runWorker(context, TASK, fast)).toBe(1);
+    expect(stub.bodies('fail')).toHaveLength(1);
+    expect(stub.tasks.get(TASK)?.status).toBe('needs-me');
+    expect(log()).toContain(WARNING);
+  });
+
+  it('[cli-146] says what is lost when the server does not answer either', async () => {
+    const { stub, context, fast, log } = await unwritable();
+    await runWorker(context, TASK, {
+      ...fast,
+      endRetryMs: 20,
+      startClaude: (args, options) => {
+        stub.takeDown();
+        return fast.startClaude!(args, options);
+      },
+    });
+    expect(log()).toContain(`WARN 2 message(s) for ${TASK} lost`);
+    expect(log()).not.toContain(`KEPT `);
+  });
+});
+
+describe('an end the board refuses', () => {
+  it('[cli-146] fails the run and keeps nothing', async () => {
+    const { stub, context, fast } = await setup('hello');
+    stub.refuse('update-task', 409);
+    expect(await runWorker(context, TASK, fast)).toBe(1);
+    expect(readFileSync(workerLogFile(context, TASK), 'utf8')).toContain(`ENDED ${TASK} failed`);
+    expect(createOutbox(context.dirs.state).tasks()).toEqual([]);
+  });
+});
+
 describe('an end that is delivered late', () => {
   const RUN = 'runAAAAAAAAAAAAAA';
   const AT = '2026-01-01T00:00:00.000Z';
@@ -1585,6 +1729,36 @@ describe('an end that is delivered late', () => {
     expect(stub.tasks.get(TASK)).toMatchObject(task);
     expect(stub.notes.get(TASK)?.[0]?.id).toBe('reply-1');
     expect(outbox.tasks()).toEqual([]);
+  });
+
+  it('[cli-146] keeps everything when the server answers 412', async () => {
+    const { stub, outbox, deliver } = await keeping('finish');
+    stub.refuse('add-note', 412);
+    expect(await deliver()).toMatchObject({ left: 2 });
+    expect(outbox.list(TASK)).toHaveLength(2);
+  });
+
+  it('[cli-146] goes on to the end when a sent reply cannot be removed', async () => {
+    const { context, stub, outbox, watches } = await keeping('finish');
+    const lines: string[] = [];
+    const delivered = await deliverKept(
+      {
+        session: await openSession({ rt: context.rt, dirs: context.dirs, dryRun: false }),
+        outbox: {
+          list: (task) => outbox.list(task),
+          remove: () => {
+            throw new Error('EACCES');
+          },
+        },
+        watches,
+        now: Date.now,
+        log: (line) => lines.push(line),
+      },
+      TASK,
+    );
+    expect(delivered).toMatchObject({ left: 0, end: 'sent' });
+    expect(stub.tasks.get(TASK)?.status).toBe('needs-me');
+    expect(lines.join('\n')).toContain('could not be removed: EACCES');
   });
 
   it('[cli-146] parks on a watch whose deadline passed while the server was down', async () => {

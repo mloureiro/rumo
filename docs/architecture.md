@@ -487,6 +487,8 @@ A run writes each reply and its end to `<state>/outbox/<task>/`, sealed as they 
 only, before it sends them. What the server does not answer stays there. The run delivers it while it lives, and after
 that the next dispatch tick of the machine does, before it reads the task list and sweeps. An entry is removed when the
 server answers or refuses it, or after 14 days.
+A late reply is dated when it arrives, so the machine keeps in `<state>/last-starts/` when the last run that took its
+prompt in was started, and the next prompt looks back to there for words no run received.
 
 ## 5. Browser client
 
