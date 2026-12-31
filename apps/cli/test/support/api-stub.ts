@@ -130,6 +130,8 @@ export interface ApiStub {
   streamCount(): number;
   endStreams(): void;
   refuseToken(): void;
+  takeDown(): void;
+  bringUp(): void;
   revocations(): number;
   stop(): Promise<void>;
 }
@@ -158,6 +160,7 @@ export async function startApiStub(options: FakeBoardOptions = {}): Promise<ApiS
   const commands: string[] = [];
   let noteSequence = 0;
   let tokenRefused = false;
+  let down = false;
   let revocations = 0;
   let granted = true;
   let peers: readonly { name: string; lastSeenAt: string | null }[] = [];
@@ -1067,6 +1070,7 @@ export async function startApiStub(options: FakeBoardOptions = {}): Promise<ApiS
 
   const board = await startBoard({
     ...options,
+    isDown: () => down,
     machineVersion: () => ({
       legacyDirs: legacy.document !== null,
       agentsVersion: boardAgents?.version ?? null,
@@ -1265,6 +1269,13 @@ export async function startApiStub(options: FakeBoardOptions = {}): Promise<ApiS
       for (const response of streams) response.end();
     },
     revocations: () => revocations,
+    takeDown: () => {
+      down = true;
+      for (const response of streams) response.destroy();
+    },
+    bringUp: () => {
+      down = false;
+    },
     refuseToken: () => {
       tokenRefused = true;
       for (const response of streams) response.end();

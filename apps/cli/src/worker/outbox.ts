@@ -1,0 +1,140 @@
+import { readFileSync, readdirSync, rmSync, rmdirSync } from 'node:fs';
+import path from 'node:path';
+
+import { noteId, taskId } from '@rumo/contract';
+
+import { writeSecretFile } from '../profile/files.js';
+
+export interface SealedText {
+  readonly body: string;
+  readonly preview: string;
+}
+
+export interface KeptNote extends SealedText {
+  readonly kind: 'note';
+  readonly at: string;
+  readonly noteId: string;
+  readonly author: 'agent' | 'system';
+  readonly suggestion?: string;
+}
+
+export type KeptEnd = {
+  readonly kind: 'end';
+  readonly at: string;
+  readonly run?: string;
+} & (
+  | { readonly how: 'fail' | 'pause' | 'stopped'; readonly report: SealedText }
+  | { readonly how: 'finish'; readonly notDone?: SealedText & { readonly noteId: string } }
+);
+
+export type Kept = KeptNote | KeptEnd;
+
+export interface KeptEntry {
+  readonly file: string;
+  readonly message: Kept;
+}
+
+export interface Outbox {
+  add(task: string, message: Kept): void;
+  list(task: string): KeptEntry[];
+  remove(entry: KeptEntry): void;
+  tasks(): string[];
+  hasEnd(task: string): boolean;
+}
+
+const ENTRY_NAME = /^\d+\.json$/;
+const SEQUENCE_DIGITS = 6;
+
+function isSealed(value: unknown): value is SealedText {
+  const text = value as Partial<SealedText> | null | undefined;
+  return typeof text?.body === 'string' && typeof text.preview === 'string';
+}
+
+function isKept(value: unknown): value is Kept {
+  if (value === null || typeof value !== 'object') return false;
+  const kept = value as Record<string, unknown>;
+  if (typeof kept.at !== 'string') return false;
+  if (kept.kind === 'note') {
+    return (
+      isSealed(kept) &&
+      noteId.safeParse(kept.noteId).success &&
+      (kept.author === 'agent' || kept.author === 'system')
+    );
+  }
+  if (kept.kind !== 'end') return false;
+  if (kept.how === 'finish') {
+    const notDone = kept.notDone as { noteId?: unknown } | undefined;
+    return notDone === undefined || (isSealed(notDone) && noteId.safeParse(notDone.noteId).success);
+  }
+  return (
+    (kept.how === 'fail' || kept.how === 'pause' || kept.how === 'stopped') && isSealed(kept.report)
+  );
+}
+
+function namesIn(directory: string): string[] {
+  try {
+    return readdirSync(directory);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
+    throw error;
+  }
+}
+
+function entryNames(directory: string): string[] {
+  return namesIn(directory)
+    .filter((name) => ENTRY_NAME.test(name))
+    .sort((a, b) => Number.parseInt(a, 10) - Number.parseInt(b, 10));
+}
+
+export function createOutbox(stateDir: string): Outbox {
+  const root = path.join(stateDir, 'outbox');
+  const folderOf = (task: string): string => path.join(root, taskId.parse(task));
+
+  const list = (task: string): KeptEntry[] => {
+    const folder = folderOf(task);
+    return entryNames(folder).flatMap((name) => {
+      const file = path.join(folder, name);
+      try {
+        const message: unknown = JSON.parse(readFileSync(file, 'utf8'));
+        return isKept(message) ? [{ file, message }] : [];
+      } catch {
+        return [];
+      }
+    });
+  };
+
+  const remove = (entry: KeptEntry): void => {
+    rmSync(entry.file, { force: true });
+    try {
+      rmdirSync(path.dirname(entry.file));
+    } catch {
+      // Other messages of the task are still in the folder.
+    }
+  };
+
+  return {
+    add(task, message) {
+      const folder = folderOf(task);
+      const replaced =
+        message.kind === 'end'
+          ? list(task).filter(
+              (entry) => entry.message.kind === 'end' && entry.message.run === message.run,
+            )
+          : [];
+      const last = entryNames(folder).at(-1);
+      const next = last === undefined ? 1 : Number.parseInt(last, 10) + 1;
+      writeSecretFile(
+        path.join(folder, `${String(next).padStart(SEQUENCE_DIGITS, '0')}.json`),
+        `${JSON.stringify(message)}\n`,
+      );
+      for (const entry of replaced) remove(entry);
+    },
+    list,
+    remove,
+    tasks: () =>
+      namesIn(root)
+        .filter((name) => taskId.safeParse(name).success && list(name).length > 0)
+        .sort(),
+    hasEnd: (task) => list(task).some((entry) => entry.message.kind === 'end'),
+  };
+}

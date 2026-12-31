@@ -1,9 +1,17 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
-import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 
-import { FEATURES, MAX_ACK_MESSAGES } from '@rumo/contract';
+import { FEATURES, MAX_ACK_MESSAGES, failRoute } from '@rumo/contract';
 import { bindings, open as openEnvelope } from '@rumo/sealing';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -13,13 +21,18 @@ import { createRunFiles } from '../src/shutdown/index.js';
 import { workerLogFile } from '../src/dispatch/spawn.js';
 import { defaultTitle } from '../src/scheduling/args.js';
 import type { TitleAnswer, TitleWriter } from '../src/worker/auto-title.js';
+import { deliverKept } from '../src/worker/deliver.js';
 import { createEndedInStore } from '../src/worker/ended-in.js';
 import { contextWindowsFile } from '../src/worker/context-window.js';
 import { NOT_MARKED_DONE } from '../src/worker/messages.js';
+import { createOutbox, type KeptEnd, type KeptNote } from '../src/worker/outbox.js';
 import { createSessionStore } from '../src/worker/sessions.js';
 import { createWorktreeLocks } from '../src/worker/worktree-locks.js';
 import { execFileText } from '../src/runtime.js';
 import { boardFirst, runWorker, type WorkerDeps } from '../src/worker/run.js';
+import { sealedNote } from '../src/commands/tasks/notes.js';
+import { TransportError } from '../src/transport/request.js';
+import { openSession, type Session } from '../src/transport/session.js';
 import { WatchStore, type WatchDef } from '../src/watch/store.js';
 import { readStoredUsage } from '../src/dispatch/usage.js';
 import type { ApiStub } from './support/api-stub.js';
@@ -261,9 +274,9 @@ describe('the end of a run on an auto-done task', () => {
     expect(await systemNotes(stub)).toEqual([]);
   });
 
-  it('[cli-105] a note that cannot be posted is logged and the task still moves to needs-me', async () => {
+  it('[cli-105] a note that is refused is logged and the task still moves to needs-me', async () => {
     const { stub, context, fast } = await setup('#same');
-    stub.failOnce('add-note');
+    stub.refuse('add-note', 409);
     expect(await runWorker(context, TASK, fast)).toBe(0);
     expect(readFileSync(workerLogFile(context, TASK), 'utf8')).toContain(
       'WARN the auto-done note was not posted',
@@ -301,14 +314,16 @@ describe('the reply of each turn', () => {
     expect(await agentReplies(stub)).toEqual([]);
   });
 
-  it('[cli-091] logs a WARN when the reply cannot be posted and still ends the run', async () => {
+  it('[cli-091] logs a WARN when the reply is refused, does not send it again and still ends the run', async () => {
     const { stub, context, fast } = await setup('hello');
     stub.patch(TASK, { autoDone: false });
-    stub.failOnce('add-note');
+    stub.refuse('add-note', 409);
     expect(await runWorker(context, TASK, fast)).toBe(0);
     expect(readFileSync(workerLogFile(context, TASK), 'utf8')).toContain(
       'WARN the reply was not posted',
     );
+    expect(stub.bodies('add-note')).toHaveLength(1);
+    expect(createOutbox(context.dirs.state).tasks()).toEqual([]);
     expect(stub.tasks.get(TASK)?.status).toBe('needs-me');
   });
 
@@ -1350,6 +1365,261 @@ describe('a run that ends with open watches', () => {
     expect(stub.bodies('fail')).toHaveLength(1);
     expect(stub.bodies('wait')).toHaveLength(0);
   });
+});
+
+describe('a run that ends while the server is down', () => {
+  type Setup = Awaited<ReturnType<typeof setup>>;
+
+  const goingDown = ({ stub, fast }: Setup): WorkerDeps => ({
+    ...fast,
+    endRetryMs: 20,
+    startClaude: (args, options) => {
+      stub.takeDown();
+      return fast.startClaude!(args, options);
+    },
+  });
+
+  const sessionOf = ({ context }: Setup): Promise<Session> =>
+    openSession({ rt: context.rt, dirs: context.dirs, dryRun: false });
+
+  async function deliver(set: Setup) {
+    return deliverKept(
+      {
+        session: await sessionOf(set),
+        outbox: createOutbox(set.context.dirs.state),
+        watches: new WatchStore(set.context.dirs.state),
+        now: Date.now,
+        log: () => undefined,
+      },
+      TASK,
+    );
+  }
+
+  async function thread(stub: ApiStub): Promise<string[]> {
+    return Promise.all(
+      (stub.notes.get(TASK) ?? []).map((note) =>
+        plain(stub, note.body, note.author as 'agent' | 'system', note.kind),
+      ),
+    );
+  }
+
+  it('[cli-146] keeps the reply and the end, and delivers them once the server is back', async () => {
+    const set = await setup('hello');
+    const { stub, context } = set;
+    expect(await runWorker(context, TASK, goingDown(set))).toBe(0);
+    const log = readFileSync(workerLogFile(context, TASK), 'utf8');
+    expect(log).toContain(`KEPT 2 message(s) for ${TASK}: sent when the server answers`);
+    expect(log).toContain(`ENDED ${TASK} ok`);
+    expect(stub.tasks.get(TASK)?.status).toBe('running');
+
+    stub.bringUp();
+    expect(await deliver(set)).toMatchObject({ left: 0, end: 'sent' });
+    expect(await thread(stub)).toEqual(['done', NOT_MARKED_DONE]);
+    expect(stub.tasks.get(TASK)?.status).toBe('needs-me');
+    expect(createOutbox(context.dirs.state).tasks()).toEqual([]);
+  });
+
+  it('[cli-146] sends a reply whose answer was lost again under the same note id', async () => {
+    const { stub, context, fast } = await setup('hello');
+    stub.patch(TASK, { autoDone: false });
+    stub.loseAnswerOnce('add-note');
+    expect(await runWorker(context, TASK, { ...fast, endRetryMs: 20 })).toBe(0);
+    const sent = stub.bodies('add-note');
+    expect(sent).toHaveLength(2);
+    expect(sent[1]?.noteId).toBe(sent[0]?.noteId);
+    expect(await thread(stub)).toEqual(['done']);
+    expect(stub.tasks.get(TASK)?.status).toBe('needs-me');
+  });
+
+  it('[cli-146] delivers a reply that failed in its turn before the later one and the end', async () => {
+    const { stub, context, fast } = await setup('#twice');
+    stub.failOnce('add-note');
+    expect(await runWorker(context, TASK, { ...fast, endRetryMs: 20 })).toBe(0);
+    expect(await thread(stub)).toEqual(['first reply', 'second reply', NOT_MARKED_DONE]);
+    expect(stub.tasks.get(TASK)?.status).toBe('needs-me');
+  });
+
+  it('[cli-146] sends what is kept while the agent is still working', async () => {
+    const set = await setup('#hold forever');
+    const { stub, context, fast } = set;
+    const session = await sessionOf(set);
+    createOutbox(context.dirs.state).add(TASK, {
+      kind: 'note',
+      at: new Date().toISOString(),
+      noteId: 'kept-reply',
+      author: 'agent',
+      ...(await sealedNote(session.keys, TASK, 'agent', 'comment', 'from an earlier run')),
+    });
+    const done = runWorker(context, TASK, fast);
+    await until(() => stub.notes.get(TASK)?.length === 1, 'the kept reply');
+    stub.requestStop(TASK);
+    await done;
+    expect(await thread(stub)).toContain('from an earlier run');
+  });
+
+  it('[cli-146] writes each reply and the end to disk before anything slow, and sends the end after the transcript', async () => {
+    const { stub, context, fast } = await setup('#twice');
+    const answerNotes = stub.holdCommand('add-note');
+    const storeTranscript = stub.holdCommand('transcript');
+    const agents: ReturnType<typeof spawn>[] = [];
+    const done = runWorker(context, TASK, {
+      ...fast,
+      startClaude: (args, options) => {
+        const agent = fast.startClaude!(args, options);
+        agents.push(agent);
+        return agent;
+      },
+    });
+    const outbox = createOutbox(context.dirs.state);
+    await until(() => outbox.list(TASK).length === 2, 'both replies on disk');
+    agents[0]?.kill('SIGKILL');
+    await until(() => outbox.hasEnd(TASK), 'the end on disk');
+    answerNotes();
+    await until(
+      () => outbox.list(TASK).length === 1 && outbox.hasEnd(TASK),
+      'only the end to be left',
+    );
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(stub.tasks.get(TASK)?.status).toBe('running');
+    storeTranscript();
+    expect(await done).toBe(0);
+    expect(stub.tasks.get(TASK)?.status).toBe('needs-me');
+  });
+
+  it('[cli-146] keeps the files sealed and readable by the user only', async () => {
+    const set = await setup('#suggest');
+    expect(await runWorker(set.context, TASK, goingDown(set))).toBe(0);
+    const folder = path.join(set.context.dirs.state, 'outbox', TASK);
+    const files = readdirSync(folder).map((name) => path.join(folder, name));
+    expect(files).toHaveLength(2);
+    for (const file of files) {
+      const content = readFileSync(file, 'utf8');
+      expect(content).not.toContain('summary');
+      expect(content).not.toContain('Go ahead');
+      expect(content).not.toContain(NOT_MARKED_DONE);
+      expect(statSync(file).mode & 0o777).toBe(0o600);
+    }
+    expect(statSync(folder).mode & 0o777).toBe(0o700);
+  });
+
+  it('[cli-146] keeps the end of a run that could not start', async () => {
+    const set = await setup('hello', { agent: 'ghost' });
+    const real = await sessionOf(set);
+    const session: Session = {
+      ...real,
+      command: (route, request) =>
+        route.path === failRoute.path
+          ? Promise.reject(new TransportError('the server is down'))
+          : real.command(route, request),
+    };
+    expect(await runWorker(set.context, TASK, { ...set.fast, session, endRetryMs: 20 })).toBe(1);
+    expect(createOutbox(set.context.dirs.state).hasEnd(TASK)).toBe(true);
+    expect(await deliver(set)).toMatchObject({ left: 0, end: 'sent' });
+    expect(set.stub.tasks.get(TASK)?.status).toBe('needs-me');
+  });
+
+  it('[cli-146] does not wait for the second try when the machine shuts down', async () => {
+    const set = await setup('#hold forever');
+    const { stub, context } = set;
+    const signals = new EventEmitter();
+    const done = runWorker(context, TASK, {
+      ...goingDown(set),
+      endRetryMs: 60_000,
+      signals: signals as NodeJS.Process,
+    });
+    await until(() => set.entries().some((entry) => entry.kind === 'prompt'), 'the prompt');
+    createRunFiles(context.dirs.run).requestShutdown(TASK, new Date(Date.now() + 2_000));
+    signals.emit('SIGUSR2');
+    expect(await done).toBe(0);
+    stub.bringUp();
+    expect(await deliver(set)).toMatchObject({ left: 0, end: 'sent' });
+    expect(stub.tasks.get(TASK)).toMatchObject({ status: 'todo', paused: true });
+  });
+});
+
+describe('an end that is delivered late', () => {
+  const RUN = 'runAAAAAAAAAAAAAA';
+  const AT = '2026-01-01T00:00:00.000Z';
+
+  async function keeping(how: KeptEnd['how']) {
+    const set = await setup('hello');
+    const session = await openSession({
+      rt: set.context.rt,
+      dirs: set.context.dirs,
+      dryRun: false,
+    });
+    const outbox = createOutbox(set.context.dirs.state);
+    const reply: KeptNote = {
+      kind: 'note',
+      at: AT,
+      noteId: 'reply-1',
+      author: 'agent',
+      ...(await sealedNote(session.keys, TASK, 'agent', 'comment', 'the reply')),
+    };
+    outbox.add(TASK, reply);
+    const report = await sealedNote(session.keys, TASK, 'system', 'event', 'why it ended');
+    const notDone = {
+      ...(await sealedNote(session.keys, TASK, 'system', 'comment', NOT_MARKED_DONE)),
+      noteId: 'not-done-1',
+    };
+    outbox.add(
+      TASK,
+      how === 'finish'
+        ? { kind: 'end', at: AT, run: RUN, how, notDone }
+        : { kind: 'end', at: AT, run: RUN, how, report },
+    );
+    const watches = new WatchStore(set.context.dirs.state);
+    const deliver = () =>
+      deliverKept({ session, outbox, watches, now: Date.now, log: () => undefined }, TASK);
+    return { ...set, outbox, watches, deliver };
+  }
+
+  it.each([
+    { how: 'fail', task: { status: 'needs-me' } },
+    { how: 'pause', task: { status: 'todo', paused: true } },
+    { how: 'stopped', task: { status: 'needs-me' } },
+    { how: 'finish', task: { status: 'needs-me' } },
+  ] as const)('[cli-146] reports a late $how', async ({ how, task }) => {
+    const { stub, outbox, deliver } = await keeping(how);
+    expect(await deliver()).toMatchObject({ left: 0, end: 'sent' });
+    expect(stub.tasks.get(TASK)).toMatchObject(task);
+    expect(stub.notes.get(TASK)?.[0]?.id).toBe('reply-1');
+    expect(outbox.tasks()).toEqual([]);
+  });
+
+  it('[cli-146] parks on a watch whose deadline passed while the server was down', async () => {
+    const { stub, watches, deliver } = await keeping('finish');
+    watches.write({
+      id: 'w-timer',
+      name: 'timer',
+      task: TASK,
+      createdAt: AT,
+      deadline: new Date(Date.now() - 60_000).toISOString(),
+      everyMs: 30_000,
+      source: { kind: 'timer' },
+    });
+    expect(await deliver()).toMatchObject({ left: 0, end: 'sent' });
+    expect(stub.tasks.get(TASK)?.status).toBe('waiting');
+    expect(Date.parse(String(stub.bodies('wait')[0]?.wakeAt))).toBeGreaterThan(Date.now());
+  });
+
+  it.each([
+    { moved: 'to done', change: { status: 'done' }, replies: ['reply-1'] },
+    { moved: 'to closed', change: { closed: true }, replies: ['reply-1'] },
+    { moved: 'to a later run', change: { run: 'runBBBBBBBBBBBBBB' }, replies: ['reply-1'] },
+    { moved: 'away for good', change: null, replies: [] },
+  ] as const)(
+    '[cli-146] drops the end of a task the board moved $moved',
+    async ({ change, replies }) => {
+      const { stub, outbox, deliver } = await keeping('finish');
+      if (change === null) stub.tasks.delete(TASK);
+      else stub.patch(TASK, change);
+      expect(await deliver()).toMatchObject({ left: 0, end: 'superseded' });
+      expect((stub.notes.get(TASK) ?? []).map((note) => note.id)).toEqual(replies);
+      expect(stub.commands()).not.toContain('update-task');
+      expect(outbox.tasks()).toEqual([]);
+    },
+  );
 });
 
 describe('where a resume starts', () => {

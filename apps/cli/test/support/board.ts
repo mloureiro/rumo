@@ -15,6 +15,7 @@ export interface FakeBoardOptions {
   readonly extra?: (request: SeenRequest) => Answer | undefined | Promise<Answer | undefined>;
   readonly keyId?: string | null;
   readonly machineVersion?: () => Record<string, unknown>;
+  readonly isDown?: () => boolean;
 }
 
 export interface FakeBoard extends FakeServer {
@@ -33,6 +34,7 @@ export async function startBoard(options: FakeBoardOptions = {}): Promise<FakeBo
   let bound = false;
 
   const server = await startServer((request) => {
+    if (options.isDown?.() === true) return { drop: true };
     if (request.path === '/api/version') {
       return {
         body: {
