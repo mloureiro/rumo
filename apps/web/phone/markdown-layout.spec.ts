@@ -212,7 +212,7 @@ async function allowCopy(page: Page): Promise<void> {
   });
 }
 
-test('[web-760] Tab in a collapsed prompt never lands on a control outside its visible box', async ({
+test('[web-766] Tab in a collapsed prompt never lands on a control outside its visible box', async ({
   page,
 }) => {
   await allowCopy(page);
@@ -222,7 +222,7 @@ test('[web-760] Tab in a collapsed prompt never lands on a control outside its v
   await expectFocusStaysInsideBox(page, page.locator('.rumo-task-prompt-body'), show);
 });
 
-test('[web-760] Tab in a collapsed prompt of plain paragraphs skips a link below the two-line cut', async ({
+test('[web-766] Tab in a collapsed prompt of plain paragraphs skips a link below the two-line cut', async ({
   page,
 }) => {
   await openPrompt(
@@ -241,7 +241,7 @@ test('[web-760] Tab in a collapsed prompt of plain paragraphs skips a link below
   await expect(body.getByRole('link', { name: 'the guide' })).not.toHaveAttribute('tabindex');
 });
 
-test('[web-760] Tab in a collapsed List message never lands on a control outside its visible box', async ({
+test('[web-766] Tab in a collapsed List message never lands on a control outside its visible box', async ({
   page,
 }) => {
   await allowCopy(page);
