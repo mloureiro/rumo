@@ -7,9 +7,11 @@ import { CliError, ReportedFailure, UsageError } from '../../errors.js';
 import { plain } from '../../domain/rules.js';
 import { readLocalDirectories } from '../../directories/local.js';
 import { ApiError } from '../../transport/errors.js';
-import { engineHost, selectEngine } from '../../worker/engines/registry.js';
+import { localAgents } from '../../agents/shared.js';
+import type { Session } from '../../transport/session.js';
+import { engineHost, runEngineValue, selectEngine } from '../../worker/engines/registry.js';
 import type { Context } from '../context.js';
-import { refuseInRun, resolveTask, session } from './support.js';
+import { fetchTask, refuseInRun, resolveTask, session } from './support.js';
 
 export interface AttachOptions {
   readonly fork?: boolean;
@@ -22,6 +24,12 @@ function isDirectory(target: string): boolean {
   } catch {
     return false;
   }
+}
+
+async function engineValueOf(ctx: Context, s: Session, id: string): Promise<string | null> {
+  if (!s.supports('engines')) return null;
+  const task = await fetchTask(s, id);
+  return runEngineValue(task.wire, task.agent, localAgents(ctx.dirs.config));
 }
 
 export async function runAttach(
@@ -44,7 +52,7 @@ export async function runAttach(
     }
     throw error;
   }
-  const engine = selectEngine(null, engineHost(ctx));
+  const engine = selectEngine(await engineValueOf(ctx, s, id), engineHost(ctx));
   if (wire.sessionId === null) {
     throw new UsageError(`${id} has no ${engine.labels.session} to attach to`);
   }

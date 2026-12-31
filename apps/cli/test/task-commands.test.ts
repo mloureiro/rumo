@@ -196,6 +196,52 @@ describe('rumo attach', () => {
     expect(cli.test.spawnCalls).toHaveLength(2);
   });
 
+  it('[cli-192] opens a Codex task in codex: resume, fork with --fork, and a usage error with --desktop', async () => {
+    const { stub, cli, home } = await attachable();
+    stub.patch('taskAAAA', { engine: 'codex' });
+    expect(await cli.run('--dry-run', 'attach', 'taskAAAA')).toBe(0);
+    expect(await cli.run('--dry-run', 'attach', '--fork', 'taskAAAA')).toBe(0);
+    expect(cli.stdout().split('\n').filter(Boolean)).toEqual([
+      `DRY codex resume 11111111-1111-4111-8111-111111111111  (in ${home})`,
+      `DRY codex fork 11111111-1111-4111-8111-111111111111  (in ${home})`,
+    ]);
+    cli.reset();
+    expect(await cli.run('attach', '--desktop', 'taskAAAA')).toBe(2);
+    expect(cli.stderr()).toContain('Codex has no desktop app to attach to; drop --desktop');
+    expect(cli.test.spawnCalls).toEqual([]);
+    expect(await cli.run('attach', 'taskAAAA')).toBe(0);
+    expect(cli.test.spawnCalls).toEqual([
+      {
+        file: 'codex',
+        args: ['resume', '11111111-1111-4111-8111-111111111111'],
+        options: { cwd: home },
+      },
+    ]);
+  });
+
+  it('[cli-192] follows the engine of the task agent when the task has none, and Claude from a server that does not announce engines', async () => {
+    const home = tmpDir();
+    const config = `machine: test-machine\ndirs:\n  - id: ${uuid(1)}\n    path: ${home}\nagents:\n  coder:\n    description: d\n    tools: [Bash]\n    engine: codex\n`;
+    const seed = {
+      id: 'taskAAAA',
+      status: 'needs-me' as const,
+      sessionId: '11111111-1111-4111-8111-111111111111',
+      directoryId: uuid(1),
+      agent: 'coder',
+    };
+    const withEngines = await rig({ config });
+    await withEngines.stub.addTask(seed);
+    expect(await withEngines.cli.run('--dry-run', 'attach', 'taskAAAA')).toBe(0);
+    expect(withEngines.cli.stdout()).toMatch(/^DRY codex resume /);
+    const without = await rig({
+      config,
+      board: { features: WITHOUT_ENGINES },
+    });
+    await without.stub.addTask({ ...seed, engine: 'codex' });
+    expect(await without.cli.run('--dry-run', 'attach', 'taskAAAA')).toBe(0);
+    expect(without.cli.stdout()).toMatch(/^DRY claude --resume /);
+  });
+
   it('[cli-014] exits with the status of claude', async () => {
     const home = tmpDir();
     const { stub, cli } = await rig({

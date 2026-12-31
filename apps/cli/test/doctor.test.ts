@@ -193,3 +193,68 @@ describe('rumo doctor', () => {
     expect(parseExecStart('[Service]\n')).toBeUndefined();
   });
 });
+
+describe('rumo doctor on the engines', () => {
+  const CLAUDE_OK = { code: 0, stdout: '2.4.1 (Claude Code)' };
+  const MISSING = new Error('spawn ENOENT');
+
+  async function engines(claude: { code: number; stdout: string } | Error, codex: typeof claude) {
+    const { cli } = await rig({
+      exec: (file) => {
+        const answer = file === 'claude' ? claude : file === 'codex' ? codex : new Error('no');
+        return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer);
+      },
+    });
+    cli.reset();
+    await cli.run('doctor', '--json');
+    return doctorReport
+      .parse(JSON.parse(cli.stdout()))
+      .filter((entry) => entry.name === 'worker' && /^(Claude|Codex)/.test(entry.message));
+  }
+
+  it.each([
+    [
+      'a supported version',
+      { code: 0, stdout: 'codex-cli 0.180.0' },
+      'ok',
+      'Codex 0.180.0',
+      undefined,
+    ],
+    [
+      'a newer minor than the tested one',
+      { code: 0, stdout: 'codex-cli 0.183.0' },
+      'warn',
+      'Codex 0.183.0 is newer than 0.180, the version this CLI was tested with; the app-server protocol is experimental',
+      'report a failing task; `codex --version` names the version',
+    ],
+    [
+      'a version below the minimum',
+      { code: 0, stdout: 'codex-cli 0.170.0' },
+      'fail',
+      'Codex 0.170.0 is older than 0.180.0, the oldest this CLI supports',
+      'run `codex update`',
+    ],
+    [
+      'a version it cannot read',
+      { code: 0, stdout: 'codex' },
+      'warn',
+      'Codex is installed but its version could not be read, so the range this CLI supports is not checked',
+      'run `codex --version`',
+    ],
+    ['no program', MISSING, 'ok', 'Codex is not installed (optional)', undefined],
+  ])('[cli-191] reports Codex with %s', async (_, codex, level, message, hint) => {
+    const [claude, found] = await engines(CLAUDE_OK, codex);
+    expect(claude).toMatchObject({ level: 'ok', message: 'Claude Code 2.4.1' });
+    expect(found).toMatchObject({ level, message });
+    expect(found?.hint).toBe(hint);
+  });
+
+  it('[cli-191] warns when Claude Code is missing, because the worker needs it for Claude tasks', async () => {
+    const [claude] = await engines(MISSING, MISSING);
+    expect(claude).toMatchObject({
+      level: 'warn',
+      message: 'Claude Code is not installed, and the worker needs it for Claude tasks',
+      hint: 'install Claude Code',
+    });
+  });
+});

@@ -49,10 +49,13 @@ export function registerTaskCommands(program: Command, withContext: WithContext)
   dryRun(
     program
       .command('attach')
-      .description("Open a task's Claude session in the terminal or Claude Desktop")
+      .description("Open a task's session in the terminal of its engine, or in Claude Desktop")
       .argument('<task>', TASK_ARGUMENT)
       .option('--fork', "fork the session so the board's session stays as it was")
-      .option('--desktop', 'open the session in the Claude Desktop app instead of the terminal'),
+      .option(
+        '--desktop',
+        'open the session in the Claude Desktop app instead of the terminal (Claude tasks only)',
+      ),
   ).action(async (input: string, options: AttachOptions, command: Command) => {
     await runAttach(withContext(command), input, options);
   });

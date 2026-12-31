@@ -11,6 +11,7 @@ import {
   profileChecks,
   serverFileCheck,
 } from './local.js';
+import { engineChecks } from './engines.js';
 import { autoUpdateCheck, migrationCheck } from './operations.js';
 import { replacedAgentsCheck, serverChecks } from './server.js';
 import { unitChecks } from './units.js';
@@ -32,6 +33,7 @@ export async function runChecks(ctx: Context): Promise<DoctorResult[]> {
     autoUpdateCheck(ctx),
     await gitCheck(ctx),
     workerCheck(ctx),
+    ...(await engineChecks(ctx)),
     ...(await unitChecks(ctx)),
   ];
 }
