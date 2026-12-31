@@ -1,5 +1,4 @@
 import { readFileSync } from 'node:fs';
-import path from 'node:path';
 
 import { PRIORITIES, setUsageRoute, type Priority } from '@rumo/contract';
 import { bindings, blindIndex, seal } from '@rumo/sealing';
@@ -34,16 +33,14 @@ export interface ReachedWindow {
 const MAX_RESET_AHEAD_MS = 8 * 24 * 60 * 60 * 1000;
 const MAX_USAGE_TASKS = 200;
 
-export const usageFile = (stateDir: string): string => path.join(stateDir, 'usage.json');
-
 function isTime(value: unknown): value is string {
   return typeof value === 'string' && !Number.isNaN(Date.parse(value));
 }
 
-export function readStoredUsage(stateDir: string): StoredUsage {
+export function readStoredUsage(file: string): StoredUsage {
   let raw: unknown;
   try {
-    raw = JSON.parse(readFileSync(usageFile(stateDir), 'utf8'));
+    raw = JSON.parse(readFileSync(file, 'utf8'));
   } catch {
     return {};
   }

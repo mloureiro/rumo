@@ -10,10 +10,10 @@ export interface ForkParent {
 }
 
 export type RunPlan =
-  | { readonly kind: 'fresh'; readonly sessionId: string; readonly prompt: Handed }
+  | { readonly kind: 'fresh'; readonly sessionId: string | null; readonly prompt: Handed }
   | {
       readonly kind: 'fork';
-      readonly sessionId: string;
+      readonly sessionId: string | null;
       readonly fromSessionId: string;
       readonly parent: string;
     }
@@ -29,16 +29,18 @@ export function planRun(input: {
   readonly notes: readonly OpenNote[];
   readonly sessions: SessionStore;
   readonly parent?: ForkParent | undefined;
-  readonly newSessionId?: () => string;
+  readonly newSessionId?: () => string | null;
+  readonly session?: string;
 }): RunPlan {
   const { task, sessions } = input;
   const make = input.newSessionId ?? randomUUID;
+  const session = input.session ?? 'Claude session';
   const wire = task.wire;
   if (wire.next === 'resume' && wire.sessionId !== null) {
     if (!sessions.has(task.id, wire.sessionId)) {
       return {
         kind: 'blocked',
-        reason: `The board asks to resume Claude session ${wire.sessionId}, which this machine did not record for this task, so the run was not started. Use Re-run fresh to start over.`,
+        reason: `The board asks to resume ${session} ${wire.sessionId}, which this machine did not record for this task, so the run was not started. Use Re-run fresh to start over.`,
       };
     }
     const prompt = resumePrompt(task.id, input.notes);
@@ -53,7 +55,7 @@ export function planRun(input: {
     const { parent } = input;
     if (parent === undefined) return blocked('which is not on the board any more');
     if (parent.id !== wire.forkOf) return blocked('but the board answered with another task');
-    if (parent.sessionId === null) return blocked('which has no Claude session');
+    if (parent.sessionId === null) return blocked(`which has no ${session}`);
     if (!sessions.has(parent.id, parent.sessionId)) {
       return blocked(
         'whose session this machine did not record, and a fork runs where its parent ran',

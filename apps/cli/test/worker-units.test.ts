@@ -28,15 +28,23 @@ import {
   USER_PERMISSION_MODE,
   claudeArguments,
   expandRule,
-} from '../src/worker/invocation.js';
+} from '../src/worker/engines/claude/invocation.js';
 import { MAX_PARK_MS, MIN_PARK_MS, PARK_GRACE_MS, parkPlan } from '../src/worker/park.js';
 import { planRun } from '../src/worker/plan.js';
 import { CONTINUE_PROMPT } from '../src/worker/prompt.js';
-import { rateLimitIn, recordUsage, sameReading } from '../src/worker/rate-limit.js';
+import { selectEngine } from '../src/worker/engines/registry.js';
+import { fileUsageStore, sameReading } from '../src/worker/rate-limit.js';
 import { boardRules, SUGGESTED_REPLY_CLOSE, SUGGESTED_REPLY_OPEN } from '../src/worker/rules.js';
 import { createEndedInStore, listedCover } from '../src/worker/ended-in.js';
 import { createSessionStore } from '../src/worker/sessions.js';
-import { condense, mainContext, parseLine, truncateUtf8 } from '../src/worker/stream.js';
+import { truncateUtf8 } from '../src/worker/stream.js';
+import {
+  condense,
+  createClaudeTranslator,
+  mainContext,
+  parseLine,
+  rateLimitIn,
+} from '../src/worker/engines/claude/translate.js';
 import {
   TRANSCRIPT_BYTE_LIMIT,
   TRANSCRIPT_EVENT_LIMIT,
@@ -46,7 +54,6 @@ import {
 } from '../src/worker/transcript.js';
 import { createWorktreeLocks, lockReason } from '../src/worker/worktree-locks.js';
 import { limitReached } from '../src/worker/run.js';
-import { readStoredUsage } from '../src/dispatch/usage.js';
 import { useRig } from './support/harness.js';
 import { tmpDir } from './support/files.js';
 
@@ -171,6 +178,66 @@ describe('the stream of the agent', () => {
     expect(mainContext(main({ input_tokens: 4_321 }, 'toolu_sub'))).toBeNull();
     expect(mainContext(main({ input_tokens: 0, output_tokens: 0 }))).toBeNull();
     expect(mainContext({ type: 'user' })).toBeNull();
+  });
+});
+
+describe('the Claude engine translator', () => {
+  const init = JSON.stringify({
+    type: 'system',
+    subtype: 'init',
+    session_id: 'AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA',
+    model: 'model-a[1m]',
+  });
+  const result = JSON.stringify({
+    type: 'result',
+    is_error: false,
+    result: 'done',
+    modelUsage: { 'model-a[1m]': { contextWindow: 1_000_000 } },
+  });
+
+  it.each([
+    [
+      'a result line gives the windows, then the drafts, then the end of the turn',
+      [init, result],
+      [
+        { kind: 'session', id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' },
+        { kind: 'windows', model: 'model-a[1m]' },
+        { kind: 'drafts' },
+        { kind: 'turn-ended', text: 'done', isError: false },
+      ],
+    ],
+    [
+      'a replayed user line is taken',
+      [JSON.stringify({ type: 'user', isReplay: true, uuid: 'u-1', message: { content: [] } })],
+      [{ kind: 'taken', id: 'u-1' }],
+    ],
+    ['an unreadable line gives nothing', ['not json', '[]'], []],
+  ])('[cli-146] %s', (_, lines, expected) => {
+    const translate = createClaudeTranslator();
+    const events = lines.flatMap((line) => translate(line));
+    expect(events).toHaveLength(expected.length);
+    expected.forEach((event, index) => {
+      expect(events[index]).toMatchObject(event);
+    });
+  });
+});
+
+describe('the engine registry', () => {
+  const host = { stateDir: '/tmp/state' };
+
+  it.each([
+    ['null', null],
+    ['claude', 'claude'],
+  ])('[cli-147] %s picks Claude Code', (_, value) => {
+    expect(selectEngine(value, host).value).toBe('claude');
+  });
+
+  it.each([
+    ['an endpoint profile', 'claude:kimi', /kimi/],
+    ['an unknown engine', 'codex', /codex/],
+    ['a value outside the grammar', 'Bad', /not valid/],
+  ])('[cli-147] refuses %s', (_, value, message) => {
+    expect(() => selectEngine(value, host)).toThrow(message);
   });
 });
 
@@ -734,10 +801,11 @@ describe('the usage the agent reports', () => {
 
   it('[cli-068] writes the windows to usage.json where the tick reads them and keeps the others', () => {
     const state = tmpDir();
+    const store = fileUsageStore(path.join(state, 'usage.json'));
     const reset = new Date(Date.now() + 3_600_000);
-    recordUsage(state, { fiveHour: { utilization: 0.5, resetsAt: reset } }, new Date());
-    recordUsage(state, { sevenDay: { utilization: 0.2, resetsAt: reset } }, new Date());
-    const stored = readStoredUsage(state);
+    store.record({ fiveHour: { utilization: 0.5, resetsAt: reset } }, new Date());
+    store.record({ sevenDay: { utilization: 0.2, resetsAt: reset } }, new Date());
+    const stored = store.read();
     expect(stored.fiveHour?.utilization).toBe(0.5);
     expect(stored.sevenDay?.utilization).toBe(0.2);
     expect(readFileSync(path.join(state, 'usage.json'), 'utf8')).toContain('fiveHour');

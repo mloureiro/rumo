@@ -39,6 +39,7 @@ import {
   reachedWindows,
   sendUsage,
 } from './usage.js';
+import { usageFile } from '../worker/engines/claude/engine.js';
 import { releaseFinishedWorktrees } from './worktrees.js';
 import { applyWatchStops, dropFinishedWatches, wakeDue } from './waits.js';
 import { workerAlive } from './sweep.js';
@@ -213,7 +214,7 @@ export async function runTick(env: TickEnv): Promise<TickResult> {
     else if (task.wire.notBefore !== null) delayed.push(new Date(task.wire.notBefore));
   }
 
-  const usage = readStoredUsage(ctx.dirs.state);
+  const usage = readStoredUsage(usageFile(ctx.dirs.state));
   const reached =
     config.usageLimits === null
       ? []

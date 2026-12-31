@@ -1,6 +1,6 @@
-import { CliError } from '../errors.js';
-import type { AgentDefinition } from '../agents/definition.js';
-import type { RunPlan } from './plan.js';
+import { CliError } from '../../../errors.js';
+import type { AgentDefinition } from '../../../agents/definition.js';
+import type { RunPlan } from '../../plan.js';
 
 export const USER_PERMISSION_MODE = 'auto';
 export const AGENT_PERMISSION_MODE = 'dontAsk';
@@ -34,6 +34,7 @@ export function expandRule(rule: string, home: string): string {
 
 function sessionArguments(run: Resumable): string[] {
   if (run.kind === 'resume') return ['--resume', run.sessionId];
+  if (run.sessionId === null) throw new CliError('Claude Code needs a session id to start a run');
   if (run.kind === 'fork') {
     return ['--resume', run.fromSessionId, '--fork-session', '--session-id', run.sessionId];
   }

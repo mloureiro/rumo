@@ -1,0 +1,22 @@
+import { CliError } from '../../errors.js';
+import { claudeFamily } from './claude/family.js';
+import type { Engine, EngineFamily, EngineHost } from './engine.js';
+
+const ENGINE_VALUE = /^([a-z][a-z0-9-]{0,15})(?::([a-z0-9][a-z0-9-]{0,31}))?$/;
+
+const FAMILIES: readonly EngineFamily[] = [claudeFamily];
+
+export function parseEngineValue(value: string | null): { family: string; option: string | null } {
+  if (value === null) return { family: claudeFamily.id, option: null };
+  const parts = ENGINE_VALUE.exec(value);
+  if (parts?.[1] === undefined)
+    throw new CliError(`the engine ${JSON.stringify(value)} is not valid`);
+  return { family: parts[1], option: parts[2] ?? null };
+}
+
+export function selectEngine(value: string | null, host: EngineHost): Engine {
+  const { family, option } = parseEngineValue(value);
+  const found = FAMILIES.find((candidate) => candidate.id === family);
+  if (found === undefined) throw new CliError(`the engine ${family} is not known to this worker`);
+  return found.select(option, host);
+}
