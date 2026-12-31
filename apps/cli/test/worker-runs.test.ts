@@ -827,6 +827,25 @@ describe('the limits of a run inside the worker', () => {
   });
 });
 
+describe('an agent that cannot be started', () => {
+  it('[cli-153] fails the task with a note naming the spawn error and ends the worker', async () => {
+    const { stub, context, home, fast } = await setup('go');
+    const missing = path.join(home, 'no-such-claude');
+    const startClaude: NonNullable<WorkerDeps['startClaude']> = (args, startOptions) =>
+      spawn(missing, [...args], {
+        cwd: startOptions.cwd,
+        env: startOptions.env,
+        detached: true,
+        stdio: ['pipe', 'pipe', 'pipe'],
+      });
+    expect(await runWorker(context, TASK, { ...fast, startClaude })).toBe(1);
+    expect(stub.bodies('fail')).toHaveLength(1);
+    expect(await plain(stub, String(stub.bodies('fail')[0]?.body))).toBe(
+      `The agent could not be started: spawn ${missing} ENOENT`,
+    );
+  });
+});
+
 describe('the transcript of a run', () => {
   it('[cli-077] uploads sealed events while the run goes and at its end, with the main agent context and no subagent usage', async () => {
     const { stub, context, fast } = await setup('#usage #tool go');
