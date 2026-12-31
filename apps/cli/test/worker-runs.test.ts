@@ -24,6 +24,7 @@ import type { TitleAnswer, TitleWriter } from '../src/worker/auto-title.js';
 import { deliverKept } from '../src/worker/deliver.js';
 import { createEndedInStore } from '../src/worker/ended-in.js';
 import { contextWindowsFile } from '../src/worker/context-window.js';
+import type { Engine } from '../src/worker/engines/engine.js';
 import { NOT_MARKED_DONE } from '../src/worker/messages.js';
 import { createOutbox, type KeptEnd, type KeptNote } from '../src/worker/outbox.js';
 import { createSessionStore } from '../src/worker/sessions.js';
@@ -826,6 +827,25 @@ describe('the limits of a run inside the worker', () => {
   });
 });
 
+describe('an agent that cannot be started', () => {
+  it('[cli-157] fails the task with a note naming the spawn error and ends the worker', async () => {
+    const { stub, context, home, fast } = await setup('go');
+    const missing = path.join(home, 'no-such-claude');
+    const startClaude: NonNullable<WorkerDeps['startClaude']> = (args, startOptions) =>
+      spawn(missing, [...args], {
+        cwd: startOptions.cwd,
+        env: startOptions.env,
+        detached: true,
+        stdio: ['pipe', 'pipe', 'pipe'],
+      });
+    expect(await runWorker(context, TASK, { ...fast, startClaude })).toBe(1);
+    expect(stub.bodies('fail')).toHaveLength(1);
+    expect(await plain(stub, String(stub.bodies('fail')[0]?.body))).toBe(
+      `The agent could not be started: spawn ${missing} ENOENT`,
+    );
+  });
+});
+
 describe('the transcript of a run', () => {
   it('[cli-077] uploads sealed events while the run goes and at its end, with the main agent context and no subagent usage', async () => {
     const { stub, context, fast } = await setup('#usage #tool go');
@@ -899,7 +919,9 @@ describe('the transcript of a run', () => {
   it('[cli-068] records the rate limit the agent reports where the tick reads it', async () => {
     const { context, fast } = await setup('#usage go');
     expect(await runWorker(context, TASK, fast)).toBe(0);
-    expect(readStoredUsage(context.dirs.state).fiveHour?.utilization).toBe(0.37);
+    expect(readStoredUsage(path.join(context.dirs.state, 'usage.json')).fiveHour?.utilization).toBe(
+      0.37,
+    );
   });
 });
 
@@ -1907,5 +1929,64 @@ describe('where a resume starts', () => {
     resumeNext(stub);
     expect(await runWorker(context, TASK, fast)).toBe(0);
     expect(prompts(entries)[1]?.cwd).toBe(realpathSync(home));
+  });
+});
+
+describe('a run on an engine that picks its own session id', () => {
+  const REPORTED = '44444444-4444-4444-8444-444444444444';
+
+  it('[cli-152] records the session id the engine reports after it started and still sends the prompt', async () => {
+    const { stub, context, fast } = await setup('first');
+    const sent: string[] = [];
+    const engine: Engine = {
+      value: 'fake',
+      labels: { name: 'Fake', program: 'fake', session: 'Fake session' },
+      usage: null,
+      probe: async () => ({ installed: true, version: null }),
+      newSessionId: () => null,
+      failureReason: () => 'failed',
+      attachCommand: () => ({ refused: 'not attachable' }),
+      skillRoots: () => ({ user: '/fake', project: (directory) => `${directory}/.fake` }),
+      prepare: () => ({
+        cleanup: () => undefined,
+        start: (onEvent) => {
+          let ended!: (outcome: { code: number | null; spawnError: Error | null }) => void;
+          const exited = new Promise<{ code: number | null; spawnError: Error | null }>(
+            (resolve) => {
+              ended = resolve;
+            },
+          );
+          return {
+            processGroup: undefined,
+            exited,
+            drained: Promise.resolve(),
+            channel: {
+              open: true,
+              send: (text) => {
+                sent.push(text);
+                setTimeout(() => {
+                  onEvent({ kind: 'session', id: REPORTED });
+                  onEvent({ kind: 'turn-ended', text: 'done', isError: false });
+                }, 0);
+                return true;
+              },
+              closeInput: () => {
+                ended({ code: 0, spawnError: null });
+              },
+              stop: () => undefined,
+              killGroup: () => undefined,
+            },
+          };
+        },
+      }),
+    };
+    expect(await runWorker(context, TASK, { ...fast, engine })).toBe(0);
+    const updates = stub.bodies('update-task');
+    expect(updates[0]).toMatchObject({ next: 'fresh' });
+    expect(updates[0]).not.toHaveProperty('sessionId');
+    expect(updates.some((body) => body.sessionId === REPORTED)).toBe(true);
+    expect(createSessionStore(context.dirs.state).has(TASK, REPORTED)).toBe(true);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toContain('first');
   });
 });

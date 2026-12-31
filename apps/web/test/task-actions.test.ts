@@ -1701,6 +1701,45 @@ describe('skills list', () => {
     expect(screen.queryByRole('listbox', { name: 'Skills' })).not.toBeInTheDocument();
   });
 
+  it('[web-760] matches the part after the colon, whole-name matches first', async () => {
+    world.catalogs = [
+      {
+        name: 'laptop',
+        catalog: JSON.stringify({
+          skills: [
+            { name: 'm:slice-run', description: 'Run a slice' },
+            { name: 'slice-other', description: 'Other' },
+          ],
+          dirs: {},
+        }),
+      },
+    ];
+    await world.seed({
+      id: ID,
+      title: 'Skilled',
+      status: 'needs-me',
+      overrides: { machine: 'laptop' },
+    });
+    const { user } = openTask();
+    const box = await replyBox();
+    await waitFor(() => expect(world.requests.some((r) => r.includes('catalogs'))).toBe(true));
+    await user.type(box, '/slice');
+
+    await screen.findByRole('listbox', { name: 'Skills' });
+    const names = () =>
+      within(screen.getByRole('listbox', { name: 'Skills' }))
+        .getAllByRole('option')
+        .map((o) => o.textContent ?? '');
+    expect(names()).toHaveLength(2);
+    expect(names()[0]).toContain('/slice-other');
+    expect(names()[1]).toContain('/m:slice-run');
+
+    await user.clear(box);
+    await user.type(box, '/m:s');
+    await waitFor(() => expect(names()).toHaveLength(1));
+    expect(names()[0]).toContain('/m:slice-run');
+  });
+
   it('[web-054] Escape closes the list and a task without a machine lists nothing', async () => {
     await world.seed({
       id: ID,
