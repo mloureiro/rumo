@@ -36,11 +36,13 @@ type RowKeyFeatures = {
   readonly [T in ExportTable]: { readonly [K in OptionalKeysOf<RowOf<T>>]-?: Feature };
 };
 
+const RUN_DEFAULT_KEYS = { defaultModel: 'run-defaults', defaultEffort: 'run-defaults' } as const;
+
 const ROW_KEY_FEATURE: RowKeyFeatures = {
-  user: {},
+  user: RUN_DEFAULT_KEYS,
   passkey: {},
   machine: {},
-  project: {},
+  project: RUN_DEFAULT_KEYS,
   epic: { rootTaskId: 'epic-root' },
   directory: { lastUsedAt: 'project-directories' },
   legacy_dirs: {},

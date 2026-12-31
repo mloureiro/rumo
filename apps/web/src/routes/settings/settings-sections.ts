@@ -11,6 +11,7 @@ import {
   LinkSimple,
   LockSimple,
   Robot,
+  SlidersHorizontal,
   Swatches,
   TextAa,
   User,
@@ -29,6 +30,7 @@ import {
   useNotificationsValue,
   useProjectsValue,
   useServersValue,
+  useTaskDefaultsValue,
   useThemeValue,
   useTitlesValue,
 } from './section-value-hooks.js';
@@ -146,6 +148,15 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     lead: "Shared by all your machines. Pushed from a machine's config; read-only here.",
     icon: Robot,
     useValue: useAgentsValue,
+  },
+  {
+    path: 'defaults',
+    label: 'Task defaults',
+    group: 'Board rules',
+    scope: null,
+    lead: null,
+    icon: SlidersHorizontal,
+    useValue: useTaskDefaultsValue,
   },
   {
     path: 'machines',

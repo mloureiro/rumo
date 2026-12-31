@@ -1,6 +1,7 @@
 import { EFFORTS, MODEL_ALIASES, type Effort, type TaskStatus } from '@rumo/contract';
 
 import type { PillOption } from '../../components/pill-option.js';
+import { CLAUDE_DEFAULT } from '../../run-defaults/run-defaults-model.js';
 import type { Lane } from '../../tasks/catalog-model.js';
 import { tokensText, type ContextUsage } from '../../tasks/context-model.js';
 import type { TaskPr } from './task-model.js';
@@ -18,14 +19,14 @@ export const AGENT_LOCK = 'Chosen when the task was created';
 
 export const titled = (value: string): string => value.charAt(0).toUpperCase() + value.slice(1);
 
-export const effortOptions = (): readonly PillOption[] => [
-  { value: DEFAULT_VALUE, label: 'default effort' },
+export const effortOptions = (noneLabel: string = CLAUDE_DEFAULT): readonly PillOption[] => [
+  { value: DEFAULT_VALUE, label: noneLabel },
   ...EFFORTS.map((effort) => ({ value: effort, label: effort })),
 ];
 
 export function modelOptions(current: string | null): readonly PillOption[] {
   const options: PillOption[] = [
-    { value: DEFAULT_VALUE, label: 'Default' },
+    { value: DEFAULT_VALUE, label: CLAUDE_DEFAULT },
     ...MODEL_ALIASES.map((model) => ({ value: model.value, label: model.label })),
   ];
   if (current !== null && !options.some((option) => option.value === current)) {

@@ -7,6 +7,7 @@ import { SaveMark } from '../../components/save-marks.js';
 import { useMachinePresence } from '../../components/machines/index.js';
 import { PROJECTS_BASE, useProjects, type ProjectsData } from '../../projects/index.js';
 import { useNow } from '../../time/clock.js';
+import { ProjectDefaultsSection } from './ProjectDefaultsSection.js';
 import { ProjectDirectoriesSection } from './ProjectDirectoriesSection.js';
 import { ProjectControls, ProjectGlyphPicker } from './ProjectControls.js';
 import { ProjectDeleteDialog } from './ProjectDeleteDialog.js';
@@ -128,6 +129,7 @@ function ProjectDetail(props: {
           projects={projects.projects}
           now={now}
         />
+        <ProjectDefaultsSection projectId={id} archived={project.archived} />
         <ProjectEpicsSection projectId={id} />
         <ProjectSchedulesSection projectId={id} archived={project.archived} />
       </SettingsPageFrame>

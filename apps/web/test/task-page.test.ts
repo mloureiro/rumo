@@ -670,7 +670,7 @@ describe('details', () => {
 
     await pick(user, 'Model', 'Sonnet');
     await pick(user, 'Effort', 'high');
-    await pick(user, 'Model', 'Default');
+    await pick(user, 'Model', 'Claude Code default');
     await user.click(screen.getByRole('switch', { name: 'Agent may mark it done' }));
 
     await waitFor(() =>
@@ -681,6 +681,15 @@ describe('details', () => {
         { id: ID, autoDone: false },
       ]),
     );
+  });
+
+  it('[web-756] an empty model and effort read as Claude Code’s own on the task page', async () => {
+    await world.seed({ id: ID, title: 'Unset', status: 'todo' });
+    openTask();
+    await screen.findByRole('heading', { name: 'Unset' });
+
+    expect(await pill('Model')).toHaveAccessibleName('Model: Claude Code default');
+    expect(await pill('Effort')).toHaveAccessibleName('Effort: Claude Code default effort');
   });
 
   it('[web-457] an arrow pressed as soon as the Priority list opens moves from the current value', async () => {

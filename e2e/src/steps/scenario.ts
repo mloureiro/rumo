@@ -46,6 +46,7 @@ export const SETTINGS_PAGES = {
   links: /^links\b/i,
   account: /^account$/i,
   devices: /^devices$/i,
+  taskDefaults: /^task defaults\b/i,
 } as const;
 
 export async function openSettings(page: Page, section: RegExp): Promise<void> {

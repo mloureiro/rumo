@@ -243,6 +243,19 @@ const cases: Case[] = [
     response: {},
   },
   {
+    name: 'client.run-defaults.get',
+    request: {},
+    response: {
+      account: { model: 'opus', effort: null },
+      projects: [{ projectId: uuid, model: null, effort: 'high' }],
+    },
+  },
+  {
+    name: 'client.run-defaults.set',
+    request: { projectId: uuid, model: null, effort: 'max' },
+    response: {},
+  },
+  {
     name: 'client.attention',
     request: {},
     response: { tasks: [{ id: 'Ab3dEf9xYz12', projectId: uuid, since: time }] },
@@ -460,6 +473,33 @@ describe('client routes: keys, passkeys, machines, feeds, documents, account, pr
     expect(parse(list, { withRoot: 'yes' }).success).toBe(false);
     const exported = route('client.account.export').request;
     expect(parse(exported, { table: 'epic', withEpicRoot: 'true' }).success).toBe(true);
+  });
+
+  it('[contract-038] the default model and effort are a feature of two routes, and a change names at least one of them', () => {
+    expect(FEATURES).toContain('run-defaults');
+    for (const name of ['client.run-defaults.get', 'client.run-defaults.set'])
+      expect(route(name).feature).toBe('run-defaults');
+    const { request, errors } = route('client.run-defaults.set');
+    expect(errors).toEqual(['not-found']);
+    expect(parse(request, { model: 'claude-opus-4[1m]' }).success).toBe(true);
+    expect(parse(request, { effort: null }).success).toBe(true);
+    for (const refused of [
+      {},
+      { projectId: uuid },
+      { model: '-x' },
+      { effort: 'extreme' },
+      { projectId: 'p1', model: 'opus' },
+    ])
+      expect(parse(request, refused).success).toBe(false);
+  });
+
+  it('[contract-039] tasks/create takes null for the model and the effort, and the account export a flag for the defaults', () => {
+    const create = route('client.tasks.create').request;
+    const draft = { id: 'Ab3dEf9xYz12', title: sealed, input: sealed };
+    expect(parse(create, { ...draft, model: null, effort: null }).success).toBe(true);
+    const exported = route('client.account.export').request;
+    expect(parse(exported, { table: 'project', withRunDefaults: 'true' }).success).toBe(true);
+    expect(parse(exported, { table: 'project', withRunDefaults: 'yes' }).success).toBe(false);
   });
 
   it('[contract-029] applying a polished prompt is a feature of its route and the revision route is gone', () => {

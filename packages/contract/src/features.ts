@@ -39,6 +39,7 @@ export const FEATURE_LABELS = {
   'server-update': 'server updates',
   'message-note-id': 'messages that can be sent again',
   'epic-root': 'the root task of an epic',
+  'run-defaults': 'default model and effort',
 } as const;
 
 export type Feature = keyof typeof FEATURE_LABELS;

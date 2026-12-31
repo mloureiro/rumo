@@ -3,6 +3,7 @@ import {
   FEATURES,
   exportClientAccountRoute,
   getClientKeysRoute,
+  getClientRunDefaultsRoute,
   releaseSnapshotClientAccountRoute,
   snapshotClientAccountRoute,
   type AccountTable,
@@ -65,10 +66,13 @@ const merge = (store: Store, added: Store): void => {
 const WITHOUT_SNAPSHOT = FEATURES.filter((feature) => feature !== 'export-snapshot');
 const SNAPSHOT_ID = '6f1c1f0e-6f0e-4c1b-9d55-0a7d2f6c9a11';
 
+const noDefaults = (account: Row = { model: null, effort: null }) => ({ account, projects: [] });
+
 const pageOver = (store: Store, afterRequest: number, added: Store): Page => {
   let requests = 0;
   const call = async (route: unknown, input: { table?: AccountTable }) => {
     if (route === getClientKeysRoute) return { setup: null };
+    if (route === getClientRunDefaultsRoute) return noDefaults();
     if (route !== exportClientAccountRoute || input.table === undefined) {
       throw new Error('unexpected route');
     }
@@ -93,12 +97,18 @@ interface Call {
 }
 
 const snapshotPage = (
-  options: { failPage?: boolean; failRelease?: boolean; features?: readonly string[] } = {},
+  options: {
+    failPage?: boolean;
+    failRelease?: boolean;
+    features?: readonly string[];
+    account?: Row;
+  } = {},
 ) => {
   const calls: Call[] = [];
   const call = async (route: unknown, input: Record<string, unknown>) => {
     calls.push({ route, input });
     if (route === getClientKeysRoute) return { setup: null };
+    if (route === getClientRunDefaultsRoute) return noDefaults(options.account);
     if (route === snapshotClientAccountRoute) return { snapshot: SNAPSHOT_ID };
     if (route === releaseSnapshotClientAccountRoute) {
       if (options.failRelease === true) throw new Error('release refused');
@@ -196,6 +206,43 @@ describe('account export', () => {
       await buildAccountExport(page, 'owner', '1.0.0', new Date(0));
       const asking = calls.filter((entry) => 'withEpicRoot' in entry.input);
       expect(asking.map((entry) => entry.input.table)).toEqual(asked);
+    },
+  );
+
+  it.each([
+    {
+      features: FEATURES,
+      account: { model: 'opus', effort: 'high' },
+      keys: { defaultModel: 'opus', defaultEffort: 'high' },
+      asked: ['project'],
+    },
+    { features: FEATURES, account: { model: null, effort: null }, keys: {}, asked: ['project'] },
+    {
+      features: FEATURES.filter((feature) => feature !== 'run-defaults'),
+      account: { model: 'opus', effort: 'high' },
+      keys: {},
+      asked: [],
+    },
+  ])(
+    '[web-748] writes the account defaults $keys and asks for the project ones on $asked, only where the server offers them',
+    async ({ features, account, keys, asked }) => {
+      const { page, calls } = snapshotPage({ features, account });
+
+      const file = await buildAccountExport(page, 'owner', '1.0.0', new Date(0));
+
+      const user = JSON.parse(file.split('\n')[1] ?? '') as { row: Row };
+      expect(user.row).toEqual({
+        createdAt: new Date(0).toISOString(),
+        keyId: null,
+        keySlots: null,
+        source: null,
+        ...keys,
+      });
+      const asking = calls.filter((entry) => 'withRunDefaults' in entry.input);
+      expect(asking.map((entry) => entry.input.table)).toEqual(asked);
+      expect(calls.filter((entry) => entry.route === getClientRunDefaultsRoute)).toHaveLength(
+        asked.length,
+      );
     },
   );
 

@@ -39,6 +39,67 @@ describe('importExportedRows() answers', () => {
   });
 });
 
+describe('importExportedRows() account defaults', () => {
+  const user = (row: Record<string, unknown>) => ({ owner: 'owner', table: 'user', row });
+
+  const both = { defaultModel: 'opus', defaultEffort: 'high' };
+  const unset = { model: null, effort: null };
+
+  const answering = (account: unknown) => {
+    const posted: { path: string; body: unknown }[] = [];
+    const client: ServerClient = {
+      transport: undefined as never,
+      request: async (path, init) => {
+        posted.push({ path: String(path), body: JSON.parse(String(init?.body ?? 'null')) });
+        if (path.includes('run-defaults/get'))
+          return account === null ? json(500, {}) : json(200, { account, projects: [] });
+        return path.includes('run-defaults')
+          ? json(200, {})
+          : json(200, { inserted: 1, existing: 0, invalid: 0, orphaned: 0 });
+      },
+    };
+    const defaults = () => posted.filter((request) => request.path.includes('run-defaults'));
+    return { client, posted, defaults };
+  };
+
+  it.each([
+    [both, unset, [{ model: 'opus', effort: 'high' }]],
+    [both, { model: 'haiku', effort: null }, [{ effort: 'high' }]],
+    [both, { model: 'haiku', effort: 'low' }, []],
+    [{ defaultEffort: 'low' }, unset, [{ effort: 'low' }]],
+  ])(
+    '[web-749] a user line with %j sets after the rows only what the account %j leaves unset',
+    async (row, account, sent) => {
+      const { client, posted, defaults } = answering(account);
+
+      await importExportedRows(client, exportOf([user(row), accountRecord('project')]));
+
+      const [read, ...sets] = defaults();
+      expect(read?.path).toContain('run-defaults/get');
+      expect(sets.map((request) => request.body)).toEqual(sent);
+      expect(posted.slice(posted.length - defaults().length)).toEqual(defaults());
+    },
+  );
+
+  it('[web-749] a user line with no default asks for none', async () => {
+    const { client, defaults } = answering(unset);
+
+    await importExportedRows(client, exportOf([user({}), accountRecord('project')]));
+
+    expect(defaults()).toEqual([]);
+  });
+
+  it('[web-749] stops the import without setting anything when the account defaults cannot be read', async () => {
+    const { client, defaults } = answering(null);
+
+    await expect(importExportedRows(client, exportOf([user(both)]))).rejects.toBeInstanceOf(
+      ImportStopped,
+    );
+
+    expect(defaults()).toHaveLength(1);
+  });
+});
+
 describe('importExportedRows() progress', () => {
   it('[web-075] reports each request before it is sent and leaves the totals as they were', async () => {
     const seen: ImportProgressReport[] = [];

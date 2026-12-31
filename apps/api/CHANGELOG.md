@@ -4,6 +4,7 @@
 
 Not released
 
+- A default model and effort can be set for the account and for each project, by `run-defaults/get` and `run-defaults/set`; the project's wins one field at a time. A new task or schedule that names none takes it, `rumo add` and `rumo schedule` included; an occurrence and a fork copy their schedule or parent as before, and no existing row changes. An account export and import keep the defaults.
 - In Needs me, `lastNote` of a task list item is the open question, else the failure or the agent's message: the owner's later note, a priority change, a started follow-up or a move out of a run no longer takes its place.
 - Run now, Pause and Resume on a feed reach the machine at once instead of on its next regular check.
 - A backup no longer fails after a client left in the middle of a write: `hold` stops counting a request whose client left.

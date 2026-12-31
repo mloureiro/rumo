@@ -7,6 +7,7 @@ import {
   notificationsValue,
   projectsValue,
   serversValue,
+  taskDefaultsValue,
   themeValue,
 } from '../src/routes/settings/section-values.js';
 
@@ -74,5 +75,15 @@ describe('the values of the Settings index', () => {
     ],
   ])('[web-537] %s', (_case, value, shown) => {
     expect(value).toBe(shown);
+  });
+
+  it.each([
+    ['a model and an effort', { model: 'opus', effort: 'high' as const }, 'Opus · high effort'],
+    ['a model only', { model: 'opus', effort: null }, 'Opus'],
+    ['an effort only', { model: null, effort: 'high' as const }, 'high effort'],
+    ['neither', { model: null, effort: null }, 'Claude Code decides'],
+    ['nothing loaded or not offered', undefined, null],
+  ])('[web-740] task defaults with %s', (_case, account, shown) => {
+    expect(taskDefaultsValue(account)).toBe(shown);
   });
 });

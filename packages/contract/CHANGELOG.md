@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.24.0
+
+The `run-defaults` feature marks a server that keeps a default model and effort, one for the account and one for each project, and writes it into a new task or schedule that names none. The client routes `run-defaults/get` and `run-defaults/set` are behind it. `tasks/create` takes `null` for `model` and `effort`, meaning none whatever the default says. `BoardExport` `project` and `user` rows accept optional `defaultModel` and `defaultEffort`, so an older export still imports; `account/export` puts them on a project row only when the request sets `withRunDefaults=true`, because an older client parses its export strictly. A client sends any of this only to a server that advertises the feature, because an older server refuses it. The machine commands do not change. The contract level stays 1.
+
 ## 1.23.0
 
 The server app can update by itself. `auto` in the update state is now a boolean, and stays null from a server app that has no such switch; a client of an earlier version reads the boolean as null. `update/auto` turns it on and off, and may now also answer `conflict`, `update-job-running` or `update-failed`; it answers `update-auto-unavailable` when the server app does not know the request. The state takes an optional `heldWeb`, the browser client versions the owner went back from. A job with `by: auto` is one the switch queued. `blocked` may carry the codes `disk`, `needs-keychain`, `first-by-hand`, `tried` and `cancelled`, all with `stops: auto`. No route, request or feature changes, and the contract level stays 1.

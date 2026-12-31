@@ -287,9 +287,7 @@ function EditForm(props: {
           className="rumo-auto-choice"
           label="Effort"
           value={effort}
-          data={effortOptions().map((option) =>
-            option.value === '' ? { ...option, label: 'Default' } : { ...option },
-          )}
+          data={[...effortOptions()]}
           onChange={(event) => setEffort(event.currentTarget.value)}
         />
         <AutoDoneSwitch checked={autoDone} onChange={setAutoDone} />

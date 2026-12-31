@@ -1,4 +1,5 @@
 import {
+  MODEL_ALIASES,
   configureClientTaskRoute,
   dismissQuestionClientTaskRoute,
   replyClientTaskRoute,
@@ -612,15 +613,21 @@ test.describe('a long error on a phone', () => {
 });
 
 test.describe('the Model row in Details', () => {
-  const CASES = [
-    { name: 'both unset', model: null, effort: null, shown: 'Default', cut: false },
-    {
-      name: 'the longest listed model',
-      model: 'sonnet',
+  const CASES: readonly {
+    readonly name: string;
+    readonly model: string | null;
+    readonly effort: 'medium' | null;
+    readonly shown: string;
+    readonly cut: boolean;
+  }[] = [
+    { name: 'both unset', model: null, effort: null, shown: 'Claude Code default', cut: false },
+    ...MODEL_ALIASES.map(({ value, label }) => ({
+      name: `the listed model ${label}`,
+      model: value,
       effort: null,
-      shown: 'Sonnet',
+      shown: label,
       cut: false,
-    },
+    })),
     {
       name: 'a model name too long for the row',
       model: 'claude-opus-4-1-20250805-long-context',
@@ -628,7 +635,20 @@ test.describe('the Model row in Details', () => {
       shown: 'claude-opus-4-1-20250805-long-context',
       cut: true,
     },
-  ] as const;
+  ];
+
+  // scrollWidth and clientWidth are whole pixels, and a cut under one pixel already draws the ellipsis.
+  const cutOf = (locator: Locator): Promise<number> =>
+    locator.evaluate((element) => {
+      const text = document.createRange();
+      text.selectNodeContents(element);
+      return text.getBoundingClientRect().width - element.getBoundingClientRect().width;
+    });
+
+  const gapOf = (model: Locator, effort: Locator): Promise<number> =>
+    Promise.all([model.boundingBox(), effort.boundingBox()]).then(
+      ([first, second]) => (second?.x ?? 0) - ((first?.x ?? 0) + (first?.width ?? 0)),
+    );
 
   async function check(page: Page, entry: (typeof CASES)[number]): Promise<void> {
     const world = new PhoneWorld();
@@ -647,8 +667,9 @@ test.describe('the Model row in Details', () => {
 
     expect(Math.abs((await centre(model)) - (await centre(effort)))).toBeLessThanOrEqual(1);
     expect(await overflowOf(effort.locator('.rumo-detail-pill-text'))).toBeLessThanOrEqual(0);
-    const cut = await overflowOf(model.locator('.rumo-detail-pill-text'));
-    expect(cut > 0).toBe(entry.cut);
+    const cut = await cutOf(model.locator('.rumo-detail-pill-text'));
+    expect(cut > 0.01).toBe(entry.cut);
+    expect(await gapOf(model, effort)).toBeLessThanOrEqual(3);
     await expect(page.locator('.rumo-details-model')).toHaveAttribute('title', entry.shown);
     expect(await overflowOf(page.locator('.rumo-details'))).toBeLessThanOrEqual(0);
   }
@@ -657,6 +678,11 @@ test.describe('the Model row in Details', () => {
     test(`[web-526] stays one row with ${entry.name} on a phone`, async ({ page }) => {
       await page.setViewportSize({ width: 375, height: 812 });
       await check(page, entry);
+    });
+
+    test(`[web-526] stays one row with ${entry.name} on a 768 px screen`, async ({ page }) => {
+      await page.setViewportSize({ width: 768, height: 1024 });
+      await check(page, { ...entry, cut: false });
     });
 
     test(`[web-526] stays one row with ${entry.name} in the column @desktop`, async ({ page }) => {

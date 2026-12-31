@@ -121,6 +121,30 @@ describe.each(TARGETS)('board import on $name', (target) => {
       await opened.cleanup();
     });
 
+    it('[api-190] imports the run defaults of the account and of a project', async () => {
+      const run = { defaultModel: 'opus', defaultEffort: 'high' };
+      const records = syntheticRecords({ owner: 'defaults-import' }).map((record) =>
+        record.table === 'user' || record.table === 'project'
+          ? ({ ...record, row: { ...record.row, ...run } } as BoardExportRecord)
+          : record,
+      );
+      await importFrom(database, records);
+
+      const [user, projects] = await database.withOwner('defaults-import', async (tx) => [
+        await tx
+          .select({ model: schema.appUser.defaultModel, effort: schema.appUser.defaultEffort })
+          .from(schema.appUser)
+          .where(eq(schema.appUser.username, 'defaults-import')),
+        await tx
+          .select({ model: schema.project.defaultModel, effort: schema.project.defaultEffort })
+          .from(schema.project),
+      ]);
+      const stored = { model: 'opus', effort: 'high' };
+      expect(user).toEqual([stored]);
+      expect(projects.length).toBeGreaterThan(0);
+      for (const row of projects) expect(row).toEqual(stored);
+    });
+
     it('[api-123] imports every owner in one run and reports per-table, per-owner counts that match the file', async () => {
       const alice = syntheticRecords({ owner: 'alice-import' });
       const bob = syntheticRecords({ owner: 'bob-import', machines: ['solo'] });
@@ -405,7 +429,12 @@ describe.each(TARGETS)('account export and import on $name', (target) => {
       app: FastifyInstance,
       table: AccountTable,
       snapshot?: string,
-      asked: { withFollowUpStart?: 'true'; withRunDirectory?: 'true'; withEpicRoot?: 'true' } = {},
+      asked: Partial<
+        Record<
+          'withFollowUpStart' | 'withRunDirectory' | 'withEpicRoot' | 'withRunDefaults',
+          'true'
+        >
+      > = {},
     ): Promise<unknown[]> => {
       const rows: unknown[] = [];
       let cursor: string | undefined;
@@ -562,6 +591,47 @@ describe.each(TARGETS)('account export and import on $name', (target) => {
         withRunDirectory: 'true',
       })) as object[];
       expect(full.filter((row) => !('directoryId' in row))).toEqual([]);
+    });
+
+    it('[api-190] project rows carry their run defaults only when the export asks for them, and an import keeps them', async () => {
+      await source.database.withOwner(owner, (tx) =>
+        tx
+          .update(schema.project)
+          .set({ defaultModel: 'opus', defaultEffort: 'high' })
+          .where(eq(schema.project.id, PROJECT_SIDE)),
+      );
+      try {
+        const plain = (await exportAll(sourceApp, 'project')) as object[];
+        expect(plain.length).toBeGreaterThan(0);
+        expect(plain.filter((row) => 'defaultModel' in row || 'defaultEffort' in row)).toEqual([]);
+        const full = (await exportAll(sourceApp, 'project', undefined, {
+          withRunDefaults: 'true',
+        })) as Record<string, unknown>[];
+        const side = full.find((row) => row.id === PROJECT_SIDE)!;
+        expect(side).toMatchObject({ defaultModel: 'opus', defaultEffort: 'high' });
+
+        const id = randomUUID();
+        const answer = await call(destinationApp, '/api/client/account/import', {
+          keyId: '0123456789abcdef',
+          table: 'project',
+          rows: [{ ...side, id }],
+        });
+        expect(answer.body).toMatchObject({ inserted: 1 });
+        const [stored] = await destination.database.withOwner(owner, (tx) =>
+          tx
+            .select({ model: schema.project.defaultModel, effort: schema.project.defaultEffort })
+            .from(schema.project)
+            .where(eq(schema.project.id, id)),
+        );
+        expect(stored).toEqual({ model: 'opus', effort: 'high' });
+      } finally {
+        await source.database.withOwner(owner, (tx) =>
+          tx
+            .update(schema.project)
+            .set({ defaultModel: null, defaultEffort: null })
+            .where(eq(schema.project.id, PROJECT_SIDE)),
+        );
+      }
     });
 
     it('[api-182] epic rows carry their root task only when the export asks for it, and an import keeps it', async () => {

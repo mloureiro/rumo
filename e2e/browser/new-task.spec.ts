@@ -38,6 +38,8 @@ import {
   setAutoDone,
 } from '../src/steps/new-task-dialog.js';
 import { chooseAccountItem } from '../src/steps/account-menu.js';
+import { SETTINGS_PAGES, openSettings } from '../src/steps/scenario.js';
+import { argvOf, readStubLog } from '../src/steps/worker.js';
 import {
   NAMES as TASK_PAGE,
   detailPill,
@@ -292,6 +294,56 @@ test.describe('new task Runs on', () => {
     const task = (await account.user.ok('client.tasks.get', { id })).task;
     expect(task.machine).toBe((worker as Worker).machine.name);
     expect(task.directoryId).not.toBeNull();
+  });
+});
+
+test.describe('task defaults', () => {
+  const harness = useBoard({
+    parts: ['api', 'web', 'cli'],
+    features: ['run-defaults', 'directories'],
+    auth: 'no-login',
+  });
+
+  test('[web-757] the account default model set in Settings reaches claude for a task created with Model left at Default', async ({
+    page,
+  }) => {
+    test.setTimeout(RUN_TIMEOUT_MS + 60_000);
+    const account = await seedAccount(harness.board);
+    const worker = await startWorker(harness.board, account);
+    const title = uniqueTitle('account default');
+
+    try {
+      await openBoard(page, account);
+      await openSettings(page, SETTINGS_PAGES.taskDefaults);
+      await page.getByRole('combobox', { name: /^model:/i }).click();
+      await page.getByRole('option', { name: 'Opus', exact: true }).click();
+      await expect
+        .poll(async () => (await account.user.ok('client.run-defaults.get', {})).account.model, {
+          timeout: UI_TIMEOUT_MS,
+        })
+        .toBe('opus');
+
+      await boardLink(page).click();
+      await page.getByRole('button', { name: BOARD_NAMES.newTask }).first().click();
+      const dialog = newTaskDialog(page);
+      await dialog.getByLabel(BOARD_NAMES.prompt).fill(`${title}\n#stub: done`);
+      await dialog.getByLabel(BOARD_NAMES.title).fill(title);
+      await dialog.getByRole('button', { name: BOARD_NAMES.create }).click();
+      await expect(card(page, title)).toBeVisible({ timeout: UI_TIMEOUT_MS });
+
+      const [task] = (await account.user.ok('client.tasks.list', {})).tasks;
+      expect(task?.model).toBe('opus');
+      await waitForStatus(account, task?.id ?? '', 'needs-me');
+
+      const log = readStubLog(worker.logFile);
+      const run = log.find((entry) => entry.kind === 'stdin' && String(entry.text).includes(title));
+      const started = log.find((entry) => entry.kind === 'start' && entry.pid === run?.pid);
+      const argv = started === undefined ? [] : argvOf(started);
+      const flag = argv.indexOf('--model');
+      expect(argv.slice(flag, flag + 2)).toEqual(['--model', 'opus']);
+    } finally {
+      await worker.stop();
+    }
   });
 });
 

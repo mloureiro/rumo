@@ -1,6 +1,7 @@
 import type { DeviceKind } from '@rumo/contract';
 
 import type { Permission } from '../../components/index.js';
+import { CLAUDE_DECIDES, runDefaultsText, type RunDefaults } from '../../run-defaults/index.js';
 
 const counted = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
@@ -48,6 +49,9 @@ export const notificationsValue = (
   const short = native ? null : PERMISSION_SHORT[permission];
   return short === null ? 'On' : `On · ${short}`;
 };
+
+export const taskDefaultsValue = (account: RunDefaults | undefined): string | null =>
+  account === undefined ? null : (runDefaultsText(account) ?? CLAUDE_DECIDES);
 
 export const themeValue = (theme: string | null, scheme: string): string | null =>
   theme === null ? null : `${theme} · ${scheme}`;

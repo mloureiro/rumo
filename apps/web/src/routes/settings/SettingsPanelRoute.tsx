@@ -11,6 +11,7 @@ import { ProjectsPanel } from './ProjectsPanel.js';
 import { ServersPage } from './ServersPage.js';
 import { SettingsPageFrame } from './SettingsPageFrame.js';
 import type { SettingsSection } from './settings-sections.js';
+import { TaskDefaultsPanel } from './TaskDefaultsPanel.js';
 import { ThemePanel } from './ThemePanel.js';
 import { TitlesPanel } from './TitlesPanel.js';
 import { UpdatesPanel } from './UpdatesPanel.js';
@@ -25,6 +26,7 @@ const PANELS: Readonly<Record<string, ComponentType>> = {
   links: LinksPanel,
   titles: TitlesPanel,
   agents: AgentsPanel,
+  defaults: TaskDefaultsPanel,
   machines: MachinesPanel,
   servers: ServersPage,
   updates: UpdatesPanel,

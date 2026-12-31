@@ -925,6 +925,18 @@ describe('what a schedule row shows', () => {
     ]);
   });
 
+  it('[web-756] an opened schedule reads an empty model and effort as Claude Code’s own', async () => {
+    change(NIGHTLY, { model: null, effort: null });
+    const { user } = render('/automation');
+
+    await user.click(await screen.findByRole('link', { name: 'Nightly audit' }));
+
+    const facts = within(await screen.findByRole('region', { name: 'Settings' }));
+    for (const term of ['Model', 'Effort']) {
+      expect(facts.getByText(term).nextElementSibling).toHaveTextContent('Claude Code default');
+    }
+  });
+
   it('[web-576] an opened schedule names the schedule that follows it', async () => {
     change(NOTES, { everyMs: null, after: { scheduleId: NIGHTLY, delayMs: 1_800_000 } });
     render(`/automation?schedule=${NIGHTLY}`);

@@ -4,6 +4,7 @@ import {
   exportClientAccountRoute,
   getClientKeysRoute,
   getClientLinksRoute,
+  getClientRunDefaultsRoute,
   getClientSettingsRoute,
   getClientTitleRulesRoute,
   importClientAccountRoute,
@@ -25,6 +26,7 @@ import {
   requestClientFeedRoute,
   revokeClientMachineRoute,
   setClientLinksRoute,
+  setClientRunDefaultsRoute,
   setClientSettingsRoute,
   setClientTitleRulesRoute,
   setGrantClientMachineRoute,
@@ -38,6 +40,11 @@ import {
 } from '@rumo/contract';
 import { bindings, createKeySetup, open, seal, type KeySetup } from '@rumo/sealing';
 
+import {
+  withRunDefaultsChange,
+  type RunDefaultsAnswer,
+  type RunDefaultsChange,
+} from '../src/run-defaults/run-defaults-model.js';
 import { OWNER_KEYS, hours, isoAt } from './board-world.js';
 import { failedWith, json, type ChosenFailure } from './fake-board.js';
 import { TEST_KDF } from './key-board.js';
@@ -114,6 +121,8 @@ export class PagesWorld extends TaskWorld {
     titles: null,
   };
   sharedAgents: StoredDocument | null = null;
+  runDefaults: RunDefaultsAnswer = { account: { model: null, effort: null }, projects: [] };
+  readonly runDefaultSets: Record<string, unknown>[] = [];
   readonly documentWrites: { name: DocumentName; text: string; expectedVersion: number }[] = [];
   conflictOnce: DocumentName | null = null;
   grants = new Set<string>();
@@ -146,6 +155,8 @@ export class PagesWorld extends TaskWorld {
     | 'directories-list'
     | 'directory-move'
     | 'catalogs'
+    | 'run-defaults'
+    | 'run-defaults-write'
   >();
   feedMachines: { name: string; text: string; requests: string[] }[] = [];
   readonly feedRequests: Record<string, unknown>[] = [];
@@ -393,6 +404,8 @@ export class PagesWorld extends TaskWorld {
             },
           });
         }
+        case getClientRunDefaultsRoute.path:
+          return this.failing.has('run-defaults') ? unanswered() : json(200, this.runDefaults);
         case listClientDevicesRoute.path:
           return json(200, { devices: this.devices });
         case listClientPasskeysRoute.path:
@@ -538,6 +551,15 @@ export class PagesWorld extends TaskWorld {
           machine?.requests.push(`${String(body?.action)}:${String(body?.id)}`);
           return json(200, {});
         }
+        case setClientRunDefaultsRoute.path:
+          if (this.holdWrites !== null) await this.holdWrites;
+          if (this.failing.has('run-defaults-write')) return unanswered();
+          this.runDefaultSets.push(body ?? {});
+          this.runDefaults = withRunDefaultsChange(
+            this.runDefaults,
+            body as unknown as RunDefaultsChange,
+          );
+          return json(200, {});
         case setClientSettingsRoute.path:
           return this.saveDocument('settings', body ?? {});
         case setClientLinksRoute.path:

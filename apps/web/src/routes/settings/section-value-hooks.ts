@@ -15,6 +15,7 @@ import {
   type DocumentName,
 } from '../../pages/index.js';
 import { useProjects } from '../../projects/index.js';
+import { useRunDefaults } from '../../run-defaults/index.js';
 import { serverStateWord, useServers } from '../../servers/index.js';
 import { THEME_SETTING, resolveTheme, usePendingTheme } from '../../theme/index.js';
 import { DEFAULT_THEME, THEMES } from '../../theme/tokens.js';
@@ -28,6 +29,7 @@ import {
   notificationsValue,
   projectsValue,
   serversValue,
+  taskDefaultsValue,
   themeValue,
 } from './section-values.js';
 import { ServerStates } from './ServerStates.js';
@@ -111,6 +113,10 @@ export function useAgentsValue(): string | null {
     'shared agent',
     'shared agents',
   );
+}
+
+export function useTaskDefaultsValue(): string | null {
+  return taskDefaultsValue(useRunDefaults()?.defaults?.account);
 }
 
 export function useMachinesValue(): string | null {

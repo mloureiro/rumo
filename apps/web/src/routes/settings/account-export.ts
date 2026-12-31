@@ -11,6 +11,7 @@ import {
 import { IMPORT_ORDER } from '../../keys/account-import.js';
 import { offeredTables } from '../../keys/account-tables.js';
 import type { Page } from '../../pages/index.js';
+import { RUN_DEFAULTS_FEATURE, fetchRunDefaults } from '../../run-defaults/index.js';
 import {
   EPIC_ROOT_FEATURE,
   RUN_DIRECTORY_FEATURE,
@@ -39,6 +40,15 @@ const recordOf = (owner: string, table: AccountTable, row: Record<string, unknow
     : { owner, table: 'document', row: { kind, ...row } };
 };
 
+async function accountDefaultKeys(page: Page): Promise<Record<string, string>> {
+  if (!page.features.includes(RUN_DEFAULTS_FEATURE)) return {};
+  const { account } = await fetchRunDefaults(page);
+  return {
+    ...(account.model === null ? {} : { defaultModel: account.model }),
+    ...(account.effort === null ? {} : { defaultEffort: account.effort }),
+  };
+}
+
 export async function buildAccountExport(
   page: Page,
   owner: string,
@@ -46,30 +56,14 @@ export async function buildAccountExport(
   now: Date,
 ): Promise<string> {
   const { setup } = await page.call(getClientKeysRoute, {});
-  const lines: unknown[] = [
-    {
-      format: BOARD_EXPORT_FORMAT,
-      version: BOARD_EXPORT_VERSION,
-      createdAt: now.toISOString(),
-      source: { kind: 'api', version: serverVersion },
-    },
-    {
-      owner,
-      table: 'user',
-      row: {
-        createdAt: now.toISOString(),
-        keyId: setup?.keyId ?? null,
-        keySlots: setup?.slots ?? null,
-        source: null,
-      },
-    },
-  ];
   const offered = offeredTables(page.features);
   const rowsOf = new Map<AccountTable, Record<string, unknown>[]>();
   const snapshot = page.features.includes('export-snapshot')
     ? (await page.call(snapshotClientAccountRoute, {})).snapshot
     : undefined;
+  let defaults: Record<string, string>;
   try {
+    defaults = await accountDefaultKeys(page);
     for (const table of [...offered].sort((a, b) => importRank(b) - importRank(a))) {
       const rows: Record<string, unknown>[] = [];
       let cursor: string | undefined;
@@ -85,6 +79,9 @@ export async function buildAccountExport(
           ...(table === 'epic' && page.features.includes(EPIC_ROOT_FEATURE)
             ? { withEpicRoot: 'true' as const }
             : {}),
+          ...(table === 'project' && page.features.includes(RUN_DEFAULTS_FEATURE)
+            ? { withRunDefaults: 'true' as const }
+            : {}),
         });
         rows.push(...answer.rows);
         cursor = answer.next ?? undefined;
@@ -96,6 +93,25 @@ export async function buildAccountExport(
       await page.call(releaseSnapshotClientAccountRoute, { snapshot }).catch(() => undefined);
     }
   }
+  const lines: unknown[] = [
+    {
+      format: BOARD_EXPORT_FORMAT,
+      version: BOARD_EXPORT_VERSION,
+      createdAt: now.toISOString(),
+      source: { kind: 'api', version: serverVersion },
+    },
+    {
+      owner,
+      table: 'user',
+      row: {
+        createdAt: now.toISOString(),
+        keyId: setup?.keyId ?? null,
+        keySlots: setup?.slots ?? null,
+        source: null,
+        ...defaults,
+      },
+    },
+  ];
   for (const table of offered) {
     for (const row of rowsOf.get(table) ?? []) lines.push(recordOf(owner, table, row));
   }

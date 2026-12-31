@@ -14,9 +14,10 @@ import {
   check,
 } from 'drizzle-orm/pg-core';
 
+import { taskEffort } from './enums.js';
 import { machine } from './machines.js';
 import { owner } from './owner.js';
-import { sealedChecks, tenantPolicy } from './tenancy.js';
+import { modelNameCondition, sealedChecks, tenantPolicy } from './tenancy.js';
 
 export const project = pgTable(
   'project',
@@ -30,9 +31,12 @@ export const project = pgTable(
     archivedAt: timestamp('archived_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    defaultModel: text('default_model'),
+    defaultEffort: taskEffort('default_effort'),
   },
   (t) => [
     primaryKey({ columns: [t.owner, t.id] }),
+    check('project_default_model_shape', modelNameCondition(t.defaultModel)),
     check('project_position_range', sql`${t.position} between 0 and 1000000`),
     check('project_default_not_archived', sql`not ${t.isDefault} or ${t.archivedAt} is null`),
     uniqueIndex('project_one_default_per_owner')
