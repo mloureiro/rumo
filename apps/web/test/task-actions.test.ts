@@ -1701,7 +1701,7 @@ describe('skills list', () => {
     expect(screen.queryByRole('listbox', { name: 'Skills' })).not.toBeInTheDocument();
   });
 
-  it('[web-759] matches the part after the colon, whole-name matches first', async () => {
+  it('[web-760] matches the part after the colon, whole-name matches first', async () => {
     world.catalogs = [
       {
         name: 'laptop',

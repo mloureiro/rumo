@@ -291,6 +291,16 @@ describe('BoardExport', () => {
     expect(task(set(rows.task, { startsFollowUps: 'yes' })).success).toBe(false);
   });
 
+  it('[contract-044] a task row and a schedule row carry an engine or null and still parse without the key', () => {
+    for (const table of ['task', 'schedule'] as const) {
+      const parsed = (row: unknown) => boardExportRecord.safeParse({ owner, table, row });
+      expect(parsed(rows[table]).success, table).toBe(true);
+      for (const engine of [null, 'codex', 'claude:kimi'])
+        expect(parsed(set(rows[table], { engine })).success, table).toBe(true);
+      expect(parsed(set(rows[table], { engine: 'Codex' })).success, table).toBe(false);
+    }
+  });
+
   it('[contract-030] a run row carries its directory and still parses without the key', () => {
     const run = (row: unknown) =>
       boardExportRecord.safeParse({ owner, table: 'transcript_run', row });

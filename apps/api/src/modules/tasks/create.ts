@@ -1,3 +1,4 @@
+import { runsClaudeCode } from '@rumo/contract';
 import { and, eq } from 'drizzle-orm';
 
 import { directory, epic, project, task } from '../../db/schema/index.js';
@@ -87,9 +88,12 @@ export const createTask = async (
   const placed = await resolveMachine(tx, projectId, draft);
   const machine = proposed ? null : placed;
   const copiesAnother = extras.scheduleId !== undefined || extras.forkOf !== undefined;
-  const run = copiesAnother
-    ? { model: draft.model ?? null, effort: draft.effort ?? null }
-    : await filledRunSettings(tx, projectId, draft);
+  const inherited = byAgent && parent !== undefined ? parent.engine : null;
+  const engine = draft.engine === undefined ? inherited : draft.engine;
+  const run =
+    copiesAnother || !runsClaudeCode(engine)
+      ? { model: draft.model ?? null, effort: draft.effort ?? null }
+      : await filledRunSettings(tx, projectId, draft);
   const [row] = await tx
     .insert(task)
     .values({
@@ -98,6 +102,7 @@ export const createTask = async (
       input: draft.input,
       status,
       priority: draft.priority ?? parent?.priority ?? DEFAULT_PRIORITY,
+      engine,
       model: run.model,
       effort: run.effort,
       requestedLane: draft.lane ?? null,

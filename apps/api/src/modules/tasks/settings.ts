@@ -1,4 +1,4 @@
-import type { NoteText, Priority } from '@rumo/contract';
+import { sameEngine, type NoteText, type Priority } from '@rumo/contract';
 import { and, asc, eq, inArray, ne, sql, type SQL } from 'drizzle-orm';
 
 import { directory, note, project, task } from '../../db/schema/index.js';
@@ -14,6 +14,7 @@ import { markTaskDone } from './user-actions.js';
 
 export interface TaskSettings {
   priority?: Priority | undefined;
+  engine?: string | null | undefined;
   model?: string | null | undefined;
   effort?: TaskRow['effort'] | undefined;
   lane?: string | null | undefined;
@@ -221,7 +222,7 @@ export const configureTask = async (
   touched: Set<string> = new Set(),
 ): Promise<TaskRow> => {
   const current = await lockTask(tx, id);
-  const { priority, model, effort, lane, autoDone, icon, labels, place, title } = settings;
+  const { priority, engine, model, effort, lane, autoDone, icon, labels, place, title } = settings;
   const { startsFollowUps } = settings;
   if (title !== undefined && current.scheduleId !== null)
     throw new ApiError('conflict', 'a scheduled occurrence takes its title from its schedule');
@@ -238,6 +239,17 @@ export const configureTask = async (
         throw new ApiError('bad-request', 'the directory lives on another machine');
       Object.assign(set, placement(found.machineId, place.directoryId));
     }
+  }
+  if (engine !== undefined) {
+    if (!sameEngine(engine, current.engine)) {
+      if (current.status === 'running' || current.status === 'waiting')
+        throw new ApiError(
+          'conflict',
+          `the task is ${current.status}: stop it first, then change its engine`,
+        );
+      if (current.sessionId !== null) Object.assign(set, { sessionId: null, next: 'fresh' });
+    }
+    set.engine = engine;
   }
   if (model !== undefined) set.model = model;
   if (effort !== undefined) set.effort = effort;

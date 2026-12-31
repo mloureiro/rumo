@@ -1,3 +1,4 @@
+import { runsClaudeCode } from '@rumo/contract';
 import { eq } from 'drizzle-orm';
 
 import { schedule } from '../../db/schema/index.js';
@@ -35,7 +36,9 @@ export const addSchedule = async (
         'the schedule to run after has ended, so this one would never run',
       );
   }
-  const run = await filledRunSettings(tx, projectId, draft);
+  const run = runsClaudeCode(draft.engine)
+    ? await filledRunSettings(tx, projectId, draft)
+    : { model: draft.model ?? null, effort: draft.effort ?? null };
   const [inserted] = await tx
     .insert(schedule)
     .values({
@@ -43,6 +46,7 @@ export const addSchedule = async (
       title: draft.title,
       input: draft.input,
       priority: draft.priority ?? 'normal',
+      engine: draft.engine ?? null,
       model: run.model,
       effort: run.effort,
       requestedLane: draft.lane ?? null,

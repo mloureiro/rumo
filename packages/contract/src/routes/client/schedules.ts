@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { emptyResult } from '../../schemas/common.js';
 import { projectId, scheduleId } from '../../schemas/ids.js';
+import { queryBoolean } from '../../schemas/query.js';
 import { SCHEDULE_OUTCOMES } from '../../schemas/schedule.js';
 import { uiSchedule, uiScheduleUpdate } from '../../schemas/ui.js';
 import { clientCommand, clientQuery } from '../route.js';
@@ -9,7 +10,9 @@ import { clientCommand, clientQuery } from '../route.js';
 const scheduling = { feature: 'schedules', module: 'scheduling' } as const;
 
 export const listClientSchedulesRoute = clientQuery('schedules/list', {
-  request: z.object({ project: projectId.optional() }).strict(),
+  request: z
+    .object({ project: projectId.optional(), withEngine: queryBoolean.optional() })
+    .strict(),
   response: z.object({ schedules: z.array(uiSchedule) }).strict(),
   errors: ['not-found'],
   ...scheduling,

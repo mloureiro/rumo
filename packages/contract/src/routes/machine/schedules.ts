@@ -21,7 +21,7 @@ export const addScheduleRoute = machineCommand('add-schedule', {
 });
 
 export const listSchedulesRoute = machineCommand('list-schedules', {
-  request: z.object({}).strict(),
+  request: z.object({ withEngine: z.literal(true).optional() }).strict(),
   response: z.object({ schedules: z.array(wireSchedule) }).strict(),
   ...scheduling,
 });

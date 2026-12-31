@@ -40,6 +40,7 @@ export const FEATURE_LABELS = {
   'message-note-id': 'messages that can be sent again',
   'epic-root': 'the root task of an epic',
   'run-defaults': 'default model and effort',
+  engines: 'engines on tasks and machines',
 } as const;
 
 export type Feature = keyof typeof FEATURE_LABELS;
