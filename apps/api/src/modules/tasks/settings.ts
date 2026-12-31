@@ -247,12 +247,8 @@ export const configureTask = async (
           'conflict',
           `the task is ${current.status}: stop it first, then change its engine`,
         );
-      const resumesOwnSession = current.next === 'resume' && current.sessionId !== null;
-      if (current.forkOf !== null && !resumesOwnSession)
-        throw new ApiError(
-          'conflict',
-          "the task is a fork that continues its parent's session: a fork runs on its parent's engine",
-        );
+      if (current.forkOf !== null)
+        throw new ApiError('conflict', "the task is a fork: a fork runs on its parent's engine");
       if (current.sessionId !== null) Object.assign(set, { sessionId: null, next: 'fresh' });
     }
     set.engine = engine;

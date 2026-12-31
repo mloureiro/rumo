@@ -1165,6 +1165,24 @@ describe('resuming and forking', () => {
       'which runs on codex while this task runs on claude',
     );
   });
+
+  it('[cli-166] a fork with a session of its own still starts on its parent engine after a refused change', async () => {
+    const { rigged, stub, context, fast, args } = await setup('fork prompt', {
+      forkOf: 'parentAA',
+    });
+    await stub.addTask({ id: 'parentAA', status: 'needs-me', machine: 'test-machine' });
+    createSessionStore(context.dirs.state).record(TASK, SESSION);
+    stub.patch(TASK, { status: 'needs-me', sessionId: SESSION, next: 'resume' });
+    expect(await rigged.cli.run('task', TASK, 'set', 'engine', 'codex', '--drop-session')).toBe(2);
+    expect(rigged.cli.stderr()).toContain("a fork runs on its parent's engine");
+    expect(stub.bodies('configure-task')).toEqual([]);
+    stub.patch(TASK, { status: 'running' });
+    expect(await runWorker(context, TASK, fast)).toBe(0);
+    expect(args().slice(args().indexOf('--resume'), args().indexOf('--resume') + 2)).toEqual([
+      '--resume',
+      SESSION,
+    ]);
+  });
 });
 
 describe('watch events and worktrees of a run', () => {

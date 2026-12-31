@@ -392,26 +392,33 @@ describe('changing the engine of a task', () => {
     }
   });
 
-  it("[api-199] a fork that still continues its parent's session refuses another engine and changes nothing", async () => {
+  it('[api-199] a fork refuses another engine and changes nothing, with or without a session of its own', async () => {
     const parentId = await withSession(null, 'needs-me');
     const id = uniqueName('fork');
     await ok(call(board, 'client.tasks.fork', { id, parentId, ...sealed(), directoryId: null }));
-    for (const [route, options] of [
-      ['client.tasks.configure', {}],
-      ['machine.configure-task', { token }],
-    ] as const) {
-      const refused = await call(board, route, { id, engine: 'codex' }, options);
-      expect(refused.status).toBe(409);
-      expect(errorCode(refused)).toBe('conflict');
-    }
-    expect(await storedTask(id)).toMatchObject({ engine: null, forkOf: parentId });
-    await ok(call(board, 'client.tasks.configure', { id, engine: 'claude' }));
     const ran = await withSession(null, 'needs-me');
     await board.database.withOwner(OWNER, (tx) =>
       tx.update(schema.task).set({ forkOf: parentId }).where(eq(schema.task.id, ran)),
     );
-    await ok(call(board, 'client.tasks.configure', { id: ran, engine: 'codex' }));
-    expect(await storedTask(ran)).toMatchObject({ engine: 'codex', sessionId: null });
+    const before = await storedTask(ran);
+    for (const fork of [id, ran]) {
+      for (const [route, options] of [
+        ['client.tasks.configure', {}],
+        ['machine.configure-task', { token }],
+      ] as const) {
+        const refused = await call(board, route, { id: fork, engine: 'codex' }, options);
+        expect(refused.status).toBe(409);
+        expect(errorCode(refused)).toBe('conflict');
+      }
+    }
+    expect(await storedTask(id)).toMatchObject({ engine: null, forkOf: parentId });
+    expect(await storedTask(ran)).toMatchObject({
+      engine: null,
+      forkOf: parentId,
+      sessionId: before.sessionId,
+      next: 'resume',
+    });
+    await ok(call(board, 'client.tasks.configure', { id, engine: 'claude' }));
   });
 
   it('[api-196] a machine configures the engine of a task as the user does', async () => {

@@ -211,12 +211,10 @@ async function engineChange(
       `${id} is ${wire.status}: stop it first, then change its engine; its session is held by the run`,
     );
   }
-  const dropsSession = wire.next === 'resume' && wire.sessionId !== null;
-  if (wire.forkOf !== undefined && !dropsSession) {
-    throw new UsageError(
-      `${id} is a fork of ${wire.forkOf} and continues its session: a fork runs on its parent's engine`,
-    );
+  if (wire.forkOf !== undefined) {
+    throw new UsageError(`${id} is a fork of ${wire.forkOf}: a fork runs on its parent's engine`);
   }
+  const dropsSession = wire.next === 'resume' && wire.sessionId !== null;
   if (dropsSession && !dropSession) {
     throw new UsageError(
       `${id} resumes its ${effectiveEngine(wire.engine)} session; a session never moves to another engine. Add --drop-session to start fresh on ${shown} at its next run.`,
