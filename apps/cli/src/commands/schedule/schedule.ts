@@ -28,7 +28,7 @@ import { isAgentName } from '../../agents/definition.js';
 import { readLocalDirectories } from '../../directories/index.js';
 import type { Context } from '../context.js';
 import { place } from '../tasks/add.js';
-import { noteMissingEngine } from '../tasks/engine.js';
+import { agentEngine, noteMissingEngine } from '../tasks/engine.js';
 import { sealedNote } from '../tasks/notes.js';
 import { openTask } from '../tasks/open.js';
 import { confirm, newTaskId, refuseInRun, session, taskLink } from '../tasks/support.js';
@@ -400,9 +400,14 @@ export async function runSchedule(
   words: readonly string[],
 ): Promise<void> {
   refuseInRun(ctx, 'rumo schedule');
-  const args = parseScheduleArgs(flags, words, new Date());
-  const fields = checkedFields(args);
+  const parsed = parseScheduleArgs(flags, words, new Date());
+  const fields = checkedFields(parsed);
   const s = await session(ctx);
+  const copied =
+    parsed.engine === undefined && s.supports('engines')
+      ? agentEngine(ctx, parsed.agent)
+      : undefined;
+  const args = copied === undefined ? parsed : { ...parsed, engine: copied };
   if (args.engine !== undefined) {
     s.require('engines');
     noteMissingEngine(ctx, args.engine, ctx.err);

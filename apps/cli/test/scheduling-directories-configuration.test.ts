@@ -17,6 +17,18 @@ const PROJECT = '00000000-0000-4000-8000-0000000000aa';
 const A = '11111111-1111-4111-8111-111111111111';
 const B = '22222222-2222-4222-8222-222222222222';
 const OTHER_PROJECT = '00000000-0000-4000-8000-0000000000bb';
+const AGENTS = [
+  'machine: test-machine',
+  'agents:',
+  '  coder:',
+  '    description: writes code',
+  '    tools: [Bash, Edit]',
+  '    engine: codex',
+  '  plain:',
+  '    description: reads code',
+  '    tools: [Bash]',
+  '',
+].join('\n');
 
 function configOf(cli: { test: { path(...segments: string[]): string } }): Record<string, unknown> {
   return parse(readFileSync(cli.test.path('config', 'config.yaml'), 'utf8')) as Record<
@@ -455,10 +467,11 @@ describe('rumo projects', () => {
 });
 
 describe('rumo schedules', () => {
-  async function seeded(features?: readonly string[]) {
+  async function seeded(features?: readonly string[], config?: string) {
     const work = tmpDir();
     const made = await rig({
       cwd: work,
+      ...(config === undefined ? {} : { config }),
       ...(features === undefined ? {} : { board: { features } }),
     });
     await made.cli.run('dirs', 'add', '--no-repo');
@@ -582,6 +595,32 @@ describe('rumo schedules', () => {
     expect(kept).not.toHaveProperty('engine');
     expect(await cli.run('schedules', 'edit', first, '--engine', 'Not An Engine')).toBe(2);
     expect(sent()).toHaveLength(3);
+  });
+
+  it('[cli-180] edit --agent copies the key of a Codex agent when --engine is not given, and leaves the engine alone otherwise', async () => {
+    const { stub, cli, first } = await seeded(undefined, AGENTS);
+    const sent = () =>
+      stub.bodies('edit-schedule').map((body) => body.settings as { engine?: unknown });
+    expect(await cli.run('schedules', 'edit', first, '--agent', 'coder')).toBe(0);
+    expect(
+      await cli.run('schedules', 'edit', first, '--agent', 'coder', '--engine', 'claude'),
+    ).toBe(0);
+    expect(await cli.run('schedules', 'edit', first, '--agent', 'plain')).toBe(0);
+    expect(await cli.run('schedules', 'edit', first, '--agent', 'none')).toBe(0);
+    const [copied, chosen, plain, none] = sent();
+    expect(copied?.engine).toBe('codex');
+    expect(chosen?.engine).toBe('claude');
+    expect(plain).not.toHaveProperty('engine');
+    expect(none).not.toHaveProperty('engine');
+  });
+
+  it('[cli-180] edit --agent on a server without engines sends no engine and still succeeds', async () => {
+    const { stub, cli, first } = await seeded(
+      FEATURES.filter((feature) => feature !== 'engines'),
+      AGENTS,
+    );
+    expect(await cli.run('schedules', 'edit', first, '--agent', 'coder')).toBe(0);
+    expect(stub.bodies('edit-schedule')[0]?.settings).not.toHaveProperty('engine');
   });
 
   it('[cli-167] edit --engine fails with the missing-feature message and sends nothing on a server without engines', async () => {

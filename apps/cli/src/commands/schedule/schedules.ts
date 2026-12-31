@@ -35,7 +35,7 @@ import { describeRepeat } from '../../scheduling/describe.js';
 import { openSchedule, type OpenSchedule } from '../../scheduling/open.js';
 import type { Session } from '../../transport/session.js';
 import type { Context } from '../context.js';
-import { noteMissingEngine } from '../tasks/engine.js';
+import { agentEngine, noteMissingEngine } from '../tasks/engine.js';
 import { confirm, refuseInRun, session } from '../tasks/support.js';
 import path from 'node:path';
 
@@ -182,9 +182,13 @@ async function changeSettings(
   );
   if (touched.length === 0) return undefined;
 
+  const agentCopy =
+    options.agent !== undefined && options.agent !== 'none' && s.supports('engines')
+      ? agentEngine(ctx, options.agent)
+      : undefined;
   const engine =
     options.engine === undefined
-      ? undefined
+      ? agentCopy
       : options.engine === 'default'
         ? null
         : checkedEngine(options.engine);

@@ -36,7 +36,27 @@ import { TransportError } from '../src/transport/request.js';
 import { openSession, type Session } from '../src/transport/session.js';
 import { WatchStore, type WatchDef } from '../src/watch/store.js';
 import { readStoredUsage } from '../src/dispatch/usage.js';
+import { createCodexEngine } from '../src/worker/engines/codex/engine.js';
+import { engineHost } from '../src/worker/engines/registry.js';
 import type { ApiStub } from './support/api-stub.js';
+import {
+  THREAD as CODEX_THREAD,
+  TURN as CODEX_TURN,
+  agentMessage,
+  commandCompleted,
+  commandStarted,
+  fileChange,
+  itemCompleted,
+  itemStarted,
+  turnCompleted,
+  turnStarted,
+} from './support/codex-notifications.js';
+import {
+  fakeCodexStarter,
+  readFakeLog,
+  writeScenario,
+  type FakeScenario,
+} from './support/fake-codex.js';
 import { useRig } from './support/harness.js';
 import { tmpDir } from './support/files.js';
 
@@ -846,8 +866,8 @@ describe('the engine of a task', () => {
 
   it.each([
     {
-      engine: 'codex',
-      note: 'The worker could not start: Codex is not installed on test-machine.',
+      engine: 'gemini',
+      note: 'The worker could not start: Gemini is not installed on test-machine.',
     },
     {
       engine: 'claude:kimi',
@@ -2064,5 +2084,327 @@ describe('a run on an engine that picks its own session id', () => {
     expect(createSessionStore(context.dirs.state).has(TASK, REPORTED)).toBe(true);
     expect(sent).toHaveLength(1);
     expect(sent[0]).toContain('first');
+  });
+});
+
+describe('a run on Codex', () => {
+  const CODER = [
+    'agents:',
+    '  coder:',
+    '    description: writes code',
+    '    tools: [Bash, Edit]',
+    '    prompt: You write code.',
+    '    engine: codex',
+    '',
+  ].join('\n');
+  const SHORT = { closeGraceMs: 50, interruptGraceMs: 50 };
+
+  const handshake: FakeScenario['answers'] = {
+    initialize: { result: { userAgent: 'fake' } },
+    'thread/start': { result: { thread: { id: CODEX_THREAD }, model: 'gpt-fake' } },
+    'thread/resume': { result: { thread: { id: SESSION }, model: 'gpt-fake' } },
+    'turn/start': { result: { turn: { id: CODEX_TURN } } },
+    'turn/steer': { result: { turnId: CODEX_TURN } },
+  };
+
+  const finishes = [
+    turnStarted(),
+    itemStarted(commandStarted('call/1', 'ls')),
+    itemCompleted(commandCompleted('call/1', 'ls', 'listing')),
+    itemStarted(fileChange('patch-1', 'inProgress')),
+    itemCompleted(fileChange('patch-1', 'completed')),
+    itemCompleted(agentMessage('msg-1', 'all done')),
+    turnCompleted('completed'),
+  ];
+
+  async function onCodex(
+    scenario: FakeScenario,
+    options: {
+      prompt?: string;
+      config?: string;
+      agent?: string;
+      forkOf?: string;
+      env?: Record<string, string>;
+    } = {},
+  ) {
+    const bin = tmpDir();
+    writeFileSync(path.join(bin, 'codex'), '#!/bin/sh\n', { mode: 0o755 });
+    const made = await setup(options.prompt ?? 'hello', {
+      env: { PATH: bin, ...options.env },
+      ...(options.config === undefined ? {} : { config: options.config }),
+      ...(options.agent === undefined ? {} : { agent: options.agent }),
+      ...(options.forkOf === undefined ? {} : { forkOf: options.forkOf }),
+    });
+    if (options.agent === undefined) made.stub.patch(TASK, { engine: 'codex' });
+    const files = tmpDir();
+    const scenarioFile = path.join(files, 'scenario.json');
+    const logFile = path.join(files, 'requests.jsonl');
+    writeScenario(scenarioFile, scenario);
+    const starter = fakeCodexStarter(scenarioFile, logFile);
+    const engine = createCodexEngine(engineHost(made.context, starter), SHORT);
+    const requests = (method?: string): Record<string, unknown>[] =>
+      readFakeLog(logFile).filter((entry) => method === undefined || entry.method === method);
+    return { ...made, engine, requests, deps: { ...made.fast, engine } satisfies WorkerDeps };
+  }
+
+  it('[cli-181] runs a fresh task of a Codex agent: the thread id reaches the board and the transcript, tools show as tool use and result, and the reply is posted', async () => {
+    const { stub, context, deps, requests } = await onCodex(
+      { answers: handshake, then: { 'turn/start': finishes } },
+      { config: CODER, agent: 'coder' },
+    );
+    stub.patch(TASK, { autoDone: false });
+    expect(await runWorker(context, TASK, deps)).toBe(0);
+    expect(requests().map((entry) => entry.method)).toEqual([
+      'initialize',
+      'initialized',
+      'thread/start',
+      'turn/start',
+    ]);
+    expect(requests('thread/start')[0]?.params).toMatchObject({
+      developerInstructions: expect.stringMatching(/^You write code\.\n\n/),
+      approvalPolicy: 'never',
+      sandbox: 'workspace-write',
+    });
+    expect(requests('turn/start')[0]?.params).toMatchObject({
+      threadId: CODEX_THREAD,
+      sandboxPolicy: { type: 'workspaceWrite' },
+      input: [{ type: 'text', text: expect.stringContaining('hello') }],
+    });
+    expect(stub.bodies('update-task').some((body) => body.sessionId === CODEX_THREAD)).toBe(true);
+    expect(createSessionStore(context.dirs.state).has(TASK, CODEX_THREAD)).toBe(true);
+    expect(await agentReplies(stub)).toEqual(['all done']);
+    const [run] = stub.uploads(TASK);
+    expect(run?.sessionId).toBe(CODEX_THREAD);
+    expect(run?.events.map((event) => event.kind)).toEqual([
+      'tool_use',
+      'tool_result',
+      'tool_use',
+      'tool_result',
+      'text',
+      'result',
+    ]);
+    const open = async (field: 'tr.data' | 'tr.output', seq: number, value: string) =>
+      openEnvelope(
+        stub.keys,
+        bindings.transcript({ field, taskId: TASK, runId: run?.runId ?? '', seq }),
+        value,
+      );
+    expect(JSON.parse(await open('tr.data', 0, run?.events[0]?.data ?? ''))).toMatchObject({
+      id: 'call_1',
+      name: 'Bash',
+      input: { command: 'ls' },
+    });
+    expect(await open('tr.output', 1, run?.events[1]?.output ?? '')).toBe('listing');
+    expect(await open('tr.output', 3, run?.events[3]?.output ?? '')).toBe(
+      'update src/a.ts\nadd src/b.ts',
+    );
+  });
+
+  it('[cli-181] a user task runs without a sandbox', async () => {
+    const { context, deps, requests } = await onCodex({
+      answers: handshake,
+      then: { 'turn/start': finishes },
+    });
+    expect(await runWorker(context, TASK, deps)).toBe(0);
+    expect(requests('thread/start')[0]?.params).toMatchObject({ sandbox: 'danger-full-access' });
+    expect(requests('turn/start')[0]?.params).toMatchObject({
+      sandboxPolicy: { type: 'dangerFullAccess' },
+    });
+  });
+
+  it('[cli-181] a failed turn fails the task with the neutral note and posts no reply', async () => {
+    const { stub, context, deps } = await onCodex({
+      answers: handshake,
+      then: {
+        'turn/start': [
+          turnStarted(),
+          turnCompleted('failed', { message: 'sandbox broke', codexErrorInfo: 'sandboxError' }),
+        ],
+      },
+    });
+    expect(await runWorker(context, TASK, deps)).toBe(1);
+    expect(await agentReplies(stub)).toEqual([]);
+    expect(await plain(stub, String(stub.bodies('fail')[0]?.body))).toContain(
+      'The agent stopped with an error on test-machine: sandbox broke.',
+    );
+  });
+
+  it('[cli-181] an app-server that refuses the thread ends the run as a failure naming the error', async () => {
+    const { stub, context, deps } = await onCodex({
+      answers: {
+        ...handshake,
+        'thread/start': { error: { code: -32000, message: 'no such model' } },
+      },
+    });
+    expect(await runWorker(context, TASK, deps)).toBe(1);
+    expect(await plain(stub, String(stub.bodies('fail')[0]?.body))).toContain('no such model');
+  });
+
+  it('[cli-181] an app-server that exits before it answers fails the task with the exit note', async () => {
+    const { stub, context, deps } = await onCodex({
+      answers: { ...handshake, 'thread/start': { exit: 3 } },
+    });
+    expect(await runWorker(context, TASK, deps)).toBe(1);
+    expect(await plain(stub, String(stub.bodies('fail')[0]?.body))).toContain(
+      '`codex` exited on test-machine before it finished (exit 3).',
+    );
+  });
+
+  it('[cli-182] a message sent while a turn runs goes in as turn/steer and is acknowledged from its answer', async () => {
+    const { stub, context, deps, requests } = await onCodex({
+      answers: handshake,
+      then: {
+        'turn/start': [turnStarted(), itemStarted(commandStarted('call/1', 'sleep 5'))],
+        'turn/steer': [itemCompleted(agentMessage('msg-1', 'steered')), turnCompleted('completed')],
+      },
+    });
+    stub.patch(TASK, { autoDone: false });
+    const done = runWorker(context, TASK, deps);
+    await until(() => requests('turn/start').length === 1, 'the turn');
+    await stub.sendToRun(TASK, 'also check the docs');
+    await until(() => stub.bodies('ack-messages').length > 0, 'the acknowledgement');
+    expect(await done).toBe(0);
+    const [steer] = requests('turn/steer');
+    expect(steer?.params).toMatchObject({
+      threadId: CODEX_THREAD,
+      expectedTurnId: 'turn-1',
+      input: [{ type: 'text', text: expect.stringContaining('also check the docs') }],
+    });
+    expect(stub.bodies('ack-messages')[0]).toMatchObject({ ids: ['n1'] });
+    expect(requests('turn/start')).toHaveLength(1);
+    expect(await agentReplies(stub)).toEqual(['steered']);
+  });
+
+  it('[cli-182] a steer the app-server refuses because the turn ended goes in again as a new turn', async () => {
+    const { stub, context, deps, requests } = await onCodex({
+      answers: {
+        ...handshake,
+        'turn/steer': { error: { code: -32000, message: 'no active turn to steer' } },
+      },
+      then: { 'turn/start': [turnStarted(), itemCompleted(agentMessage('msg-1', 'working'))] },
+    });
+    const done = runWorker(context, TASK, deps);
+    await until(() => requests('turn/start').length === 1, 'the turn');
+    await stub.sendToRun(TASK, 'one more thing');
+    await until(() => requests('turn/start').length === 2, 'the second turn');
+    expect(requests('turn/steer')).toHaveLength(1);
+    expect(requests('turn/start')[1]?.params).toMatchObject({
+      input: [{ type: 'text', text: expect.stringContaining('one more thing') }],
+    });
+    stub.requestStop(TASK);
+    await done;
+  });
+
+  it('[cli-182] a message that arrives once the turn is over starts the next turn on the same thread', async () => {
+    const { stub, context, deps, requests } = await onCodex({
+      answers: handshake,
+      then: { 'turn/start': finishes },
+    });
+    const release = stub.holdCommand('add-note');
+    const done = runWorker(context, TASK, { ...deps, tickMs: 60_000 });
+    await until(() => stub.commands().includes('add-note'), 'the reply');
+    await stub.sendToRun(TASK, 'Pause now');
+    release();
+    expect(await done).toBe(0);
+    expect(requests('turn/start')).toHaveLength(2);
+    expect(requests('turn/start')[1]?.params).toMatchObject({
+      threadId: CODEX_THREAD,
+      input: [{ type: 'text', text: expect.stringContaining('Pause now') }],
+    });
+    expect(requests('turn/steer')).toHaveLength(0);
+    expect(requests('thread/start')).toHaveLength(1);
+  });
+
+  it('[cli-183] a stop interrupts the turn, the thread ends, and the card says stopped', async () => {
+    const { stub, context, deps, requests } = await onCodex({
+      answers: handshake,
+      then: {
+        'turn/start': [turnStarted(), itemStarted(commandStarted('call/1', 'sleep 60'))],
+        'turn/interrupt': [turnCompleted('interrupted')],
+      },
+    });
+    const done = runWorker(context, TASK, { ...deps, stopKillMs: 5_000 });
+    await until(() => requests('turn/start').length === 1, 'the turn');
+    stub.requestStop(TASK);
+    expect(await done).toBe(0);
+    expect(requests('turn/interrupt')[0]?.params).toEqual({
+      threadId: CODEX_THREAD,
+      turnId: 'turn-1',
+    });
+    expect(stub.bodies('ack-messages').some((body) => body.stop === true)).toBe(true);
+    expect(await plain(stub, String(stub.bodies('stopped')[0]?.body))).toBe('Stopped by you.');
+    expect(stub.tasks.get(TASK)?.status).toBe('needs-me');
+  });
+
+  it('[cli-183] an app-server that does not answer the interrupt is signalled after the grace, before the kill', async () => {
+    const { stub, context, deps, requests } = await onCodex({
+      answers: { ...handshake, 'turn/interrupt': { silent: true } },
+      then: { 'turn/start': [turnStarted(), itemStarted(commandStarted('call/1', 'sleep 60'))] },
+    });
+    const done = runWorker(context, TASK, { ...deps, stopKillMs: 10_000 });
+    await until(() => requests('turn/start').length === 1, 'the turn');
+    stub.requestStop(TASK);
+    const stoppedAt = Date.now();
+    expect(await done).toBe(0);
+    expect(Date.now() - stoppedAt).toBeGreaterThanOrEqual(SHORT.interruptGraceMs - 10);
+    expect(Date.now() - stoppedAt).toBeLessThan(5_000);
+    expect(requests('turn/interrupt')).toHaveLength(1);
+    expect(stub.commands()).toContain('stopped');
+  });
+
+  it('[cli-184] a resume sends thread/resume with the stored thread id and starts no new thread', async () => {
+    const { stub, context, deps, requests } = await onCodex({
+      answers: handshake,
+      then: { 'turn/start': finishes },
+    });
+    createSessionStore(context.dirs.state).record(TASK, SESSION);
+    stub.patch(TASK, { sessionId: SESSION, next: 'resume' });
+    await stub.addNote(TASK, { author: 'user', kind: 'comment', text: 'use the second option' });
+    expect(await runWorker(context, TASK, deps)).toBe(0);
+    expect(requests('thread/resume')[0]?.params).toMatchObject({
+      threadId: SESSION,
+      approvalPolicy: 'never',
+    });
+    expect(requests('thread/start')).toHaveLength(0);
+    expect(requests('turn/start')[0]?.params).toMatchObject({
+      input: [{ type: 'text', text: expect.stringContaining('use the second option') }],
+    });
+  });
+
+  it('[cli-184] a fork of a Codex thread is refused with a note until it is built', async () => {
+    const { stub, context, deps, requests } = await onCodex(
+      { answers: handshake },
+      { forkOf: 'parentAA' },
+    );
+    await stub.addTask({
+      id: 'parentAA',
+      status: 'needs-me',
+      machine: 'test-machine',
+      sessionId: SESSION,
+      engine: 'codex',
+    });
+    createSessionStore(context.dirs.state).record('parentAA', SESSION);
+    expect(await runWorker(context, TASK, deps)).toBe(1);
+    expect(requests()).toEqual([]);
+    expect(await plain(stub, String(stub.bodies('fail')[0]?.body))).toContain(
+      'forking a Codex thread arrives in a later release',
+    );
+  });
+
+  it('[cli-185] a machine whose PATH has no codex fails the task with the install note and starts nothing', async () => {
+    const { stub, context, entries } = await setup('hello', { env: { PATH: tmpDir() } });
+    stub.patch(TASK, { engine: 'codex' });
+    expect(await runWorker(context, TASK, { tickMs: 20, uploadMs: 30, stopKillMs: 150 })).toBe(1);
+    expect(entries()).toEqual([]);
+    expect(await plain(stub, String(stub.bodies('fail')[0]?.body))).toBe(
+      'The worker could not start: Codex is not installed on test-machine. Install it and sign in with `codex login`, then Retry.',
+    );
+  });
+
+  it('[cli-185] an engine on the task itself beats the engine of its agent', async () => {
+    const { stub, context, fast, args } = await setup('hello', { agent: 'coder', config: CODER });
+    stub.patch(TASK, { engine: 'claude' });
+    expect(await runWorker(context, TASK, fast)).toBe(0);
+    expect(args()).toEqual(expect.arrayContaining(['--agent', 'coder', '--permission-mode']));
   });
 });

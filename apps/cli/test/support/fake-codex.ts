@@ -26,6 +26,8 @@ export type FakeLogEntry = Record<string, unknown>;
 
 const FAKE_PATH = fileURLToPath(import.meta.url);
 
+export const ORDINAL = '$call';
+
 export function fakeCodexStarter(scenarioFile: string, logFile: string): ProcessStarter {
   return (_args, { cwd, env }) =>
     spawn(process.execPath, [FAKE_PATH, scenarioFile, logFile], {
@@ -58,15 +60,23 @@ function runFake(scenarioFile: string, logFile: string): void {
     else if ('error' in outcome) emit({ id, error: outcome.error });
   };
 
+  const calls = new Map<string, number>();
+  const numbered = <T>(value: T, ordinal: number): T =>
+    JSON.parse(JSON.stringify(value).replaceAll(ORDINAL, String(ordinal))) as T;
+
   const lines = readline.createInterface({ input: process.stdin });
   lines.on('line', (line) => {
     appendFileSync(logFile, `${line}\n`);
     const message = JSON.parse(line) as { id?: RequestId; method?: string };
     if (message.method === undefined) return;
+    const ordinal = (calls.get(message.method) ?? 0) + 1;
+    calls.set(message.method, ordinal);
     const outcome = scenario.answers?.[message.method];
     if (outcome !== undefined && 'exit' in outcome) process.exit(outcome.exit);
-    if (message.id !== undefined) reply(message.id, outcome);
-    for (const next of scenario.then?.[message.method] ?? []) {
+    if (message.id !== undefined) {
+      reply(message.id, outcome === undefined ? undefined : numbered(outcome, ordinal));
+    }
+    for (const next of numbered(scenario.then?.[message.method] ?? [], ordinal)) {
       emit('notification' in next ? next.notification : next.request);
     }
   });

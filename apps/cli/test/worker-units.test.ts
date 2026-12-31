@@ -68,6 +68,7 @@ async function keys(): Promise<Keys> {
 
 interface Posted {
   runId: string;
+  sessionId: string | null;
   events: { seq: number; kind: string; data: string; output?: string }[];
 }
 
@@ -284,7 +285,7 @@ describe('the engine registry', () => {
 
   it.each([
     ['an endpoint profile', 'claude:kimi', /kimi/],
-    ['an unknown engine', 'codex', /codex/],
+    ['an unknown engine', 'gemini', /gemini/],
     ['a value outside the grammar', 'Bad', /not valid/],
   ])('[cli-156] refuses %s', (_, value, message) => {
     expect(() => selectEngine(value, host)).toThrow(message);
@@ -316,6 +317,17 @@ describe('the transcript uploader', () => {
         batch?.events[0]?.data ?? '',
       ),
     ).toBe('{"text":"one"}');
+  });
+
+  it('[cli-186] posts the session id the engine reported after the first batch with the batches that follow', async () => {
+    const { value, posted } = await sink({ sessionId: null });
+    const transcript = createTranscript(value);
+    transcript.add([text('before')]);
+    await transcript.flush();
+    transcript.setSession(SESSION);
+    transcript.add([text('after')]);
+    await transcript.flush();
+    expect(posted.map((batch) => batch.sessionId)).toEqual([null, SESSION]);
   });
 
   it('[cli-077] keeps what the board did not take for the next upload', async () => {

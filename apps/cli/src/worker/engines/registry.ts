@@ -4,12 +4,22 @@ import { CliError } from '../../errors.js';
 import type { TitleWriter } from '../auto-title.js';
 import { claudeFamily } from './claude/family.js';
 import { smallModelTitleWriter } from './claude/title.js';
+import { codexFamily } from './codex/family.js';
 import type { Context } from '../../commands/context.js';
 import type { Engine, EngineFamily, EngineHost, ProcessStarter } from './engine.js';
 
 const ENGINE_VALUE = /^([a-z][a-z0-9-]{0,15})(?::([a-z0-9][a-z0-9-]{0,31}))?$/;
 
-const FAMILIES: readonly EngineFamily[] = [claudeFamily];
+const FAMILIES: readonly EngineFamily[] = [claudeFamily, codexFamily];
+const REPORTED_FAMILIES: readonly EngineFamily[] = [claudeFamily];
+
+export function runEngineValue(
+  task: { readonly engine?: string | null | undefined },
+  agent: string | null,
+  agents: Readonly<Record<string, { readonly engine?: string | undefined }>>,
+): string | null {
+  return task.engine ?? (agent === null ? null : (agents[agent]?.engine ?? null));
+}
 
 export function parseEngineValue(value: string | null): { family: string; option: string | null } {
   if (value === null) return { family: claudeFamily.id, option: null };
@@ -44,7 +54,7 @@ export function missingEngine(value: string | null): string | null {
 }
 
 export function localEngines(host: EngineHost): CatalogEngine[] {
-  return FAMILIES.map((family) => ({
+  return REPORTED_FAMILIES.map((family) => ({
     id: family.select(null, host).value,
     version: null,
     supported: true,

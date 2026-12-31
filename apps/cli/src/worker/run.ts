@@ -39,7 +39,14 @@ import { createLastStartStore } from './last-start.js';
 import { knownContextWindow, recordContextWindows } from './context-window.js';
 import { deliverKept, type DeliverDeps, type Delivery } from './deliver.js';
 import type { Engine, EngineEvent, PreparedRun, ProcessStarter } from './engines/engine.js';
-import { engineHost, missingEngine, selectEngine, titleWriterFor } from './engines/registry.js';
+import { ProgramMissingError } from './engines/errors.js';
+import {
+  engineHost,
+  missingEngine,
+  runEngineValue,
+  selectEngine,
+  titleWriterFor,
+} from './engines/registry.js';
 import {
   LANE_PAUSE_NOTICE,
   NOT_MARKED_DONE,
@@ -255,14 +262,11 @@ export async function runWorker(
   let plan: RunPlan;
   let agent: { name: string; definition: ReturnType<typeof localAgents>[string] } | undefined;
   try {
-    const chosen = wire.engine ?? null;
-    const missing = missingEngine(chosen);
-    if (missing !== null) throw new CliError(`${missing} is not installed on ${s.machine}.`);
-    engine = deps.engine ?? selectEngine(chosen, host);
+    const agents = localAgents(ctx.dirs.config);
     if (prompt === null) throw new CliError('the prompt cannot be decrypted with this data key');
     cwd = workingDirectory(ctx, opened);
     if (opened.agent !== null) {
-      const definition = localAgents(ctx.dirs.config)[opened.agent];
+      const definition = agents[opened.agent];
       if (definition === undefined) {
         throw new CliError(
           `the task runs as agent ${opened.agent}, which is not defined on this machine`,
@@ -270,6 +274,10 @@ export async function runWorker(
       }
       agent = { name: opened.agent, definition };
     }
+    const chosen = runEngineValue(wire, opened.agent, agents);
+    const missing = missingEngine(chosen);
+    if (missing !== null) throw new CliError(`${missing} is not installed on ${s.machine}.`);
+    engine = deps.engine ?? selectEngine(chosen, host);
     const notes =
       (wire.next === 'resume' && wire.sessionId !== null) || wire.forkOf === undefined
         ? await Promise.all(
@@ -344,7 +352,9 @@ export async function runWorker(
       agent,
     });
   } catch (error) {
-    return startFailure(describe(error));
+    return startFailure(
+      error instanceof ProgramMissingError ? error.note(s.machine) : describe(error),
+    );
   }
 
   const startedAt = clock();
@@ -544,6 +554,7 @@ export async function runWorker(
           recordedSession = event.id.toLowerCase();
           try {
             sessions.record(task, recordedSession);
+            transcript.setSession(recordedSession);
             void s
               .command(updateTaskRoute, { id: task, ...fence, sessionId: recordedSession })
               .catch((error: unknown) => {
