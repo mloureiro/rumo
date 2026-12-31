@@ -15,9 +15,9 @@ describe('the List filter in the address', () => {
     ['one status', 'backlog', ['backlog']],
     ['several, in any order', 'closed,proposals', ['proposals', 'closed']],
     ['a repeated one', 'todo,todo', ['todo']],
-    ['unknown values, dropped', 'blocked,done,Todo', ['done']],
-    ['only unknown values', 'blocked', []],
-    ['all eight', LIST_KEYS.join(','), []],
+    ['unknown values, dropped', 'stuck,done,Todo', ['done']],
+    ['only unknown values', 'stuck', []],
+    ['all nine', LIST_KEYS.join(','), []],
   ])('[web-471] reads %s', (_name, value, expected) => {
     expect(parseFilter(value)).toEqual(expected);
   });
@@ -34,7 +34,7 @@ describe('the List filter in the address', () => {
     expect(toggleFilter(['proposals'], 'proposals')).toEqual([]);
   });
 
-  it('[web-471] adding the eighth status is the same as All', () => {
+  it('[web-471] adding the ninth status is the same as All', () => {
     expect(toggleFilter(LIST_KEYS.slice(0, -1), 'closed')).toEqual([]);
   });
 
@@ -43,6 +43,7 @@ describe('the List filter in the address', () => {
       'proposals',
       'backlog',
       'todo',
+      'blocked',
       'running',
       'waiting',
       'needs-me',

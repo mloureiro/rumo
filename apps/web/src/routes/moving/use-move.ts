@@ -15,6 +15,7 @@ import { useMarkSeen } from '../list/proposal-seen.js';
 import { featuresOf, useServers } from '../../servers/index.js';
 import {
   cardUid,
+  isBlocked,
   sealPromptAsUser,
   type BoardCard,
   type OpenedPrompt,
@@ -90,6 +91,13 @@ export function originAnchors(plan: Mover['plan'], card: BoardCard, boxes: BoxGr
   return origin.kind === 'place' ? origin.anchors : {};
 }
 
+const queuedFrom = (box: MoveBox): boolean => box === 'todo' || box === 'blocked';
+
+const landingOf = (card: BoardCard, planned: PlacePlan | TopPlan): MoveBox =>
+  planned.box === 'todo' && isBlocked({ ...card, task: { ...card.task, status: 'todo' } })
+    ? 'blocked'
+    : planned.box;
+
 const ENDS_WATCHES: readonly MoveBox[] = ['backlog', 'done', 'closed'];
 
 // What the server does on a move and a move back does not restore: it drops the pause, the start time and
@@ -98,11 +106,11 @@ const ENDS_WATCHES: readonly MoveBox[] = ['backlog', 'done', 'closed'];
 const cannotUndo = (card: BoardCard, box: MoveBox, now: number): boolean => {
   const from = boxOf(card);
   if (card.watches > 0 && ENDS_WATCHES.includes(box)) return true;
-  if (from === 'todo' && box !== 'todo' && card.task.scheduleId !== null) return true;
+  if (queuedFrom(from) && box !== 'todo' && card.task.scheduleId !== null) return true;
   if (box === from || box === 'closed') return false;
   if (from === 'needs-me') return card.task.openQuestion;
   return (
-    from === 'todo' &&
+    queuedFrom(from) &&
     (card.task.paused ||
       card.task.woken ||
       (card.task.notBefore !== null && Date.parse(card.task.notBefore) > now))
@@ -316,7 +324,8 @@ export function useMove(context: MoveContext): Mover {
     clear();
     const names = namesFor(card);
     const before = { box: from, priority: card.task.priority };
-    const sentence = movedSentence(card.title, planned, before, names);
+    const landing = landingOf(card, planned);
+    const sentence = movedSentence(card.title, planned, before, names, landing);
     const priority = planned.kind === 'place' ? planned.priority : card.task.priority;
     const origin = originAnchors(plan, card, boxes);
     const status =
@@ -351,7 +360,7 @@ export function useMove(context: MoveContext): Mover {
       source,
       card.task.id,
       sentence,
-      { box: planned.box, priority },
+      { box: landing, priority },
       cannotUndo(card, planned.box, now) ? null : () => undoMove(source, card, planned, origin),
     );
   };

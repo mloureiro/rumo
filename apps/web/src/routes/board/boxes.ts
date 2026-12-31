@@ -1,7 +1,7 @@
 import { STATUS_LOOKS, type BadgeLook } from '../../components/badge-maps.js';
-import { Sparkle } from '../../components/icons.js';
+import { Prohibit, Sparkle } from '../../components/icons.js';
 import type { MoveBox } from '../moving/drag-plan.js';
-import { isOpenProposal, type BoardCard } from '../../tasks/card-model.js';
+import { isBlocked, isOpenProposal, type BoardCard } from '../../tasks/card-model.js';
 
 export type BoardBox = MoveBox;
 
@@ -9,7 +9,7 @@ export type BoxGroups = Readonly<Record<BoardBox, readonly BoardCard[]>>;
 
 export const BOARD_TRACKS: readonly (readonly BoardBox[])[] = [
   ['proposals', 'backlog'],
-  ['todo'],
+  ['todo', 'blocked'],
   ['running', 'waiting'],
   ['needs-me'],
   ['done'],
@@ -21,6 +21,7 @@ export const PHONE_SECTIONS: readonly BoardBox[] = [
   'running',
   'waiting',
   'todo',
+  'blocked',
   'proposals',
   'backlog',
   'done',
@@ -29,7 +30,8 @@ export const PHONE_SECTIONS: readonly BoardBox[] = [
 
 export const boxOf = (card: BoardCard): BoardBox => {
   if (card.task.closed) return 'closed';
-  return isOpenProposal(card.task) ? 'proposals' : card.task.status;
+  if (isOpenProposal(card.task)) return 'proposals';
+  return isBlocked(card) ? 'blocked' : card.task.status;
 };
 
 export function groupByBox(cards: readonly BoardCard[]): Record<BoardBox, BoardCard[]> {
@@ -37,6 +39,7 @@ export function groupByBox(cards: readonly BoardCard[]): Record<BoardBox, BoardC
     proposals: [],
     backlog: [],
     todo: [],
+    blocked: [],
     running: [],
     waiting: [],
     'needs-me': [],
@@ -47,12 +50,14 @@ export function groupByBox(cards: readonly BoardCard[]): Record<BoardBox, BoardC
   return groups;
 }
 
-export function withoutIdleWaiting(
+const HIDDEN_WHEN_EMPTY: readonly BoardBox[] = ['waiting', 'blocked'];
+
+export function withoutIdleBoxes(
   tracks: readonly (readonly BoardBox[])[],
   groups: BoxGroups,
 ): (readonly BoardBox[])[] {
   return tracks.map((track) =>
-    track.filter((box) => box !== 'waiting' || groups.waiting.length > 0),
+    track.filter((box) => !HIDDEN_WHEN_EMPTY.includes(box) || groups[box].length > 0),
   );
 }
 
@@ -61,6 +66,7 @@ type BoxLook = Pick<BadgeLook, 'label' | 'icon' | 'weight'>;
 export const BOX_LOOKS: Readonly<Record<BoardBox, BoxLook>> = {
   ...STATUS_LOOKS,
   proposals: { label: 'Proposals', icon: Sparkle, weight: 'fill' },
+  blocked: { label: 'Blocked', icon: Prohibit, weight: 'bold' },
 };
 
 export const boxLabel = (box: BoardBox): string => BOX_LOOKS[box].label;
@@ -69,6 +75,7 @@ export const EMPTY_LINES: Readonly<Record<BoardBox, string>> = {
   proposals: "No proposals. An agent's follow-up tasks land here.",
   backlog: 'No tasks.',
   todo: 'No tasks.',
+  blocked: 'No task waits for another.',
   running: 'No agent is running. A task starts here when a worker takes it.',
   waiting: 'No tasks.',
   'needs-me': 'Nothing needs you. A task lands here when its agent finishes or asks a question.',

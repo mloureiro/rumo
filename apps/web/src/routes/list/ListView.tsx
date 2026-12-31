@@ -103,7 +103,11 @@ export function ListView(props: {
   const all = useMemo(() => groupsOf(open, closed, LIST_KEYS), [open, closed]);
   const cardsOf = (key: ListKey): readonly BoardCard[] =>
     all.find((group) => group.key === key)?.cards ?? [];
-  const shown = shownKeys(filter).filter((key) => !unloaded || (key === 'closed' && closedKnown));
+  const shown = shownKeys(filter).filter(
+    (key) =>
+      (!unloaded || (key === 'closed' && closedKnown)) &&
+      (key !== 'blocked' || filter.includes(key) || cardsOf(key).length > 0),
+  );
   const loadingOf = (key: ListKey): boolean =>
     key === 'closed' ? !closedKnown && !closedUnread : loading;
 
@@ -515,7 +519,11 @@ export function ListView(props: {
     );
   };
 
-  const offline: OfflineSignal[] = [...cardsOf('todo'), ...cardsOf('running')].flatMap((card) => {
+  const offline: OfflineSignal[] = [
+    ...cardsOf('todo'),
+    ...cardsOf('blocked'),
+    ...cardsOf('running'),
+  ].flatMap((card) => {
     const machine = offlineOf(card);
     return machine === null ? [] : [{ card, offline: machine }];
   });

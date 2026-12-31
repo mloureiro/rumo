@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  BLOCKED_BY_ITSELF,
+  BLOCKED_ONLY,
   ONLY_AGENT,
   ONLY_WORKER,
   PROPOSAL_ONLY,
@@ -306,6 +308,29 @@ describe('planMove', () => {
   });
 
   it.each([
+    { from: 'todo', box: 'blocked', reason: BLOCKED_ONLY },
+    { from: 'backlog', box: 'blocked', reason: BLOCKED_ONLY },
+    { from: 'proposals', box: 'blocked', reason: BLOCKED_ONLY },
+    { from: 'blocked', box: 'blocked', reason: BLOCKED_ONLY },
+    { from: 'blocked', box: 'todo', reason: BLOCKED_BY_ITSELF },
+    { from: 'blocked', box: 'running', reason: ONLY_WORKER },
+    { from: 'blocked', box: 'waiting', reason: ONLY_WORKER },
+    { from: 'blocked', box: 'proposals', reason: ONLY_AGENT },
+  ] as const)('[web-761] refuses a $from card on $box', ({ from, box, reason }) => {
+    const plan = planMove(moving('n9', from), box, 0, [], options);
+    expect(plan).toEqual({ kind: 'refuse', box, reason });
+  });
+
+  it.each([
+    { box: 'backlog', kind: 'place' },
+    { box: 'needs-me', kind: 'top' },
+    { box: 'done', kind: 'top' },
+    { box: 'closed', kind: 'top' },
+  ] as const)('[web-761] takes a blocked card dropped on $box', ({ box, kind }) => {
+    expect(planMove(moving('n9', 'blocked'), box, 0, cards('n1'), options).kind).toBe(kind);
+  });
+
+  it.each([
     { from: 'todo', box: 'needs-me', says: 'Needs me · Newest first: it lands on top' },
     { from: 'todo', box: 'done', says: 'Done · Newest first: it lands on top' },
     { from: 'proposals', box: 'closed', says: 'Closed · Closes the task' },
@@ -362,5 +387,14 @@ describe('the sentence after a move', () => {
     const plan = planMove(moving('n9', 'todo'), box, at, cards(list), options);
     if (plan.kind === 'refuse') throw new Error(plan.reason);
     expect(movedSentence('Fix it', plan, from, NAMES)).toBe(says);
+  });
+
+  it('[web-762] says why a card that lands in Blocked is not in Todo', () => {
+    const plan = planMove(moving('n9', 'backlog'), 'todo', 0, cards('n1'), options);
+    if (plan.kind === 'refuse') throw new Error(plan.reason);
+
+    expect(
+      movedSentence('Fix it', plan, { box: 'backlog', priority: 'normal' }, NAMES, 'blocked'),
+    ).toBe('Fix it moved to Blocked until what it waits for is done.');
   });
 });

@@ -1,6 +1,6 @@
 import { PRIORITY_LABELS } from '../../components/badge-maps.js';
 import { boxLabel } from '../board/boxes.js';
-import type { MovePlan, PlacePlan, Stopped, TopPlan } from './drag-plan.js';
+import type { MoveBox, MovePlan, PlacePlan, Stopped, TopPlan } from './drag-plan.js';
 
 export const STOPPED_LINES: Readonly<Record<Stopped, string>> = {
   resumes: 'Resumes stay first',
@@ -53,8 +53,10 @@ export function movedSentence(
   plan: PlacePlan | TopPlan,
   from: { readonly box: MovePlan['box']; readonly priority: PlacePlan['priority'] },
   names: MoveNames,
+  landing: MoveBox = plan.box,
 ): string {
   if (plan.box === 'closed') return `${title} closed.`;
+  if (landing === 'blocked') return `${title} moved to Blocked until what it waits for is done.`;
   if (plan.kind === 'top' || plan.box !== from.box) {
     return `${title} moved to ${boxLabel(plan.box)}.`;
   }
