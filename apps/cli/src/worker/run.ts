@@ -139,8 +139,11 @@ export function limitReached(input: RunLimitsInput): string | null {
 
 async function forkParentOf(s: Session, id: string): Promise<ForkParent | undefined> {
   try {
-    const parent = await s.query(getTaskRoute, { id });
-    return { id: parent.id, sessionId: parent.sessionId };
+    const parent = await s.query(getTaskRoute, {
+      id,
+      ...(s.supports('engines') ? { withEngine: true as const } : {}),
+    });
+    return { id: parent.id, sessionId: parent.sessionId, engine: parent.engine };
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) return undefined;
     throw error;

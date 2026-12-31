@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
+import { effectiveEngine, sameEngine } from '@rumo/contract';
+
 import type { OpenNote, OpenTask } from '../commands/tasks/open.js';
 import { freshPrompt, resumePrompt, type Handed } from './prompt.js';
 import type { SessionStore } from './sessions.js';
@@ -7,6 +9,7 @@ import type { SessionStore } from './sessions.js';
 export interface ForkParent {
   readonly id: string;
   readonly sessionId: string | null;
+  readonly engine?: string | null | undefined;
 }
 
 export type RunPlan =
@@ -56,6 +59,11 @@ export function planRun(input: {
     const { parent } = input;
     if (parent === undefined) return blocked('which is not on the board any more');
     if (parent.id !== wire.forkOf) return blocked('but the board answered with another task');
+    if (!sameEngine(parent.engine, wire.engine)) {
+      return blocked(
+        `which runs on ${effectiveEngine(parent.engine)} while this task runs on ${effectiveEngine(wire.engine)}, and a session never moves to another engine`,
+      );
+    }
     if (parent.sessionId === null) return blocked(`which has no ${session}`);
     if (!sessions.has(parent.id, parent.sessionId)) {
       return blocked(

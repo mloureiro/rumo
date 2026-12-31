@@ -1145,6 +1145,29 @@ describe('resuming and forking', () => {
       'forked from task parentAA',
     );
   });
+
+  it('[cli-166] a fork whose parent runs on another engine is not started', async () => {
+    const { stub, context, fast, entries } = await setup('fork prompt', {
+      forkOf: 'parentAA',
+      engine: 'claude',
+    });
+    await stub.addTask({
+      id: 'parentAA',
+      status: 'needs-me',
+      machine: 'test-machine',
+      sessionId: SESSION,
+      engine: 'codex',
+    });
+    createSessionStore(context.dirs.state).record('parentAA', SESSION);
+    expect(await runWorker(context, TASK, fast)).toBe(1);
+    expect(entries()).toHaveLength(0);
+    expect(stub.bodies('get-task').find((body) => body.id === 'parentAA')).toMatchObject({
+      withEngine: true,
+    });
+    expect(await plain(stub, String(stub.bodies('fail')[0]?.body))).toContain(
+      'which runs on codex while this task runs on claude',
+    );
+  });
 });
 
 describe('watch events and worktrees of a run', () => {

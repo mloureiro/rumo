@@ -670,6 +670,28 @@ describe('the run plan', () => {
     }
   });
 
+  it('[cli-166] a fork whose parent runs on another engine is blocked naming both engines', () => {
+    const sessions = store([['parentAA', SESSION]]);
+    const plan = (engine: string | null | undefined, parentEngine: string | null | undefined) =>
+      planRun({
+        task: task({ forkOf: 'parentAA', engine }),
+        input: 'go',
+        notes: [],
+        sessions,
+        parent: { id: 'parentAA', sessionId: SESSION, engine: parentEngine },
+        newSessionId: () => OTHER_SESSION,
+      });
+    expect(plan('codex', null)).toEqual({
+      kind: 'blocked',
+      reason: expect.stringContaining(
+        'which runs on claude while this task runs on codex, and a session never moves to another engine',
+      ),
+    });
+    expect(plan(null, 'claude:kimi')).toMatchObject({ kind: 'blocked' });
+    expect(plan('claude', null)).toMatchObject({ kind: 'fork' });
+    expect(plan(undefined, undefined)).toMatchObject({ kind: 'fork' });
+  });
+
   it('[cli-076] a fresh run gets a new session id', () => {
     expect(
       planRun({
