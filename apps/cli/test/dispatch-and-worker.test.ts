@@ -508,6 +508,168 @@ describe('dispatch tick', () => {
     expect(stub.bodies('set-catalog')).toHaveLength(1);
   });
 
+  type Listed = { name: string; description: string | null };
+  type CatalogDoc = { skills: Listed[]; dirs: Record<string, Listed[]> };
+
+  function put(file: string, text: string): void {
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, text);
+  }
+
+  const skillText = (description: string, extra = '') =>
+    `---\ndescription: ${description}\n${extra}---\n\nBody\n`;
+
+  function installPlugin(config: string, entries: Record<string, unknown[]>): void {
+    put(
+      path.join(config, 'plugins', 'installed_plugins.json'),
+      JSON.stringify({ version: 2, plugins: entries }),
+    );
+  }
+
+  async function publishedCatalog(
+    config: string,
+    directories: readonly string[] = [],
+  ): Promise<CatalogDoc> {
+    const dirsYaml = directories
+      .map(
+        (directory, index) =>
+          `  - id: 11111111-1111-4111-8111-11111111111${index}\n    path: ${directory}\n`,
+      )
+      .join('');
+    const { stub, cli } = await rig({
+      env: { ...PROCESS, CLAUDE_CONFIG_DIR: config },
+      config: `machine: test-machine\n${directories.length > 0 ? `dirs:\n${dirsYaml}` : ''}`,
+    });
+    expect(await cli.run('internal', 'dispatch')).toBe(0);
+    const [sent] = stub.bodies('set-catalog');
+    return JSON.parse(
+      await stub.open(
+        bindings.machineDocument('machine.catalog', 'test-machine'),
+        sent?.catalog as string,
+      ),
+    ) as CatalogDoc;
+  }
+
+  const tempDir = (prefix: string) => mkdtempSync(path.join(os.tmpdir(), prefix));
+
+  it('[cli-148] the catalog lists the skills and commands of the enabled plugins as plugin:name, from the install path recorded for the user', async () => {
+    const config = tempDir('board-claude-');
+    const live = tempDir('plugin-live-');
+    const unlisted = tempDir('plugin-unlisted-');
+    put(
+      path.join(config, 'settings.json'),
+      JSON.stringify({
+        enabledPlugins: { 'p@market': true, 'off@market': false, 'ghost@market': true },
+      }),
+    );
+    installPlugin(config, {
+      'p@market': [{ scope: 'user', installPath: live }],
+      'off@market': [{ scope: 'user', installPath: unlisted }],
+    });
+    put(path.join(live, 'skills', 's', 'SKILL.md'), skillText('Plugin skill'));
+    put(
+      path.join(live, 'skills', 'hidden', 'SKILL.md'),
+      skillText('No', 'user-invocable: false\n'),
+    );
+    put(path.join(live, 'commands', 'c.md'), skillText('Plugin command'));
+    put(path.join(live, 'commands', 'sub', 'deep.md'), skillText('Nested'));
+    put(path.join(unlisted, 'skills', 'o', 'SKILL.md'), skillText('Disabled'));
+
+    expect((await publishedCatalog(config)).skills).toEqual([
+      { name: 'p:s', description: 'Plugin skill' },
+      { name: 'p:c', description: 'Plugin command' },
+    ]);
+
+    put(path.join(live, '.claude-plugin', 'plugin.json'), JSON.stringify({ name: 'q' }));
+    expect((await publishedCatalog(config)).skills.map((skill) => skill.name)).toEqual([
+      'q:s',
+      'q:c',
+    ]);
+  });
+
+  it('[cli-149] a directory lists its own plugins, commands and skills with the install path recorded for it, minus the names of the general list', async () => {
+    const config = tempDir('board-claude-');
+    const directory = tempDir('board-project-');
+    const user = tempDir('plugin-user-');
+    const local = tempDir('plugin-local-');
+    put(path.join(config, 'settings.json'), JSON.stringify({ enabledPlugins: { 'p1@m': true } }));
+    put(
+      path.join(directory, '.claude', 'settings.local.json'),
+      JSON.stringify({ enabledPlugins: { 'p2@m': true } }),
+    );
+    installPlugin(config, {
+      'p1@m': [{ scope: 'user', installPath: user }],
+      'p2@m': [
+        { scope: 'user', installPath: user },
+        { scope: 'local', projectPath: '/elsewhere', installPath: user },
+        { scope: 'local', projectPath: directory, installPath: local },
+      ],
+    });
+    put(path.join(user, '.claude-plugin', 'plugin.json'), JSON.stringify({ name: 'p1' }));
+    put(path.join(user, 'skills', 'shared', 'SKILL.md'), skillText('Shared'));
+    put(path.join(local, '.claude-plugin', 'plugin.json'), JSON.stringify({ name: 'p2' }));
+    put(path.join(local, 'skills', 'mine', 'SKILL.md'), skillText('Project plugin skill'));
+    put(path.join(config, 'commands', 'dup.md'), skillText('From the config folder'));
+    put(path.join(directory, '.claude', 'commands', 'dup.md'), skillText('Same name'));
+    put(path.join(directory, '.claude', 'commands', 'y.md'), skillText('Project command'));
+    put(path.join(directory, '.claude', 'skills', 'own', 'SKILL.md'), skillText('Own'));
+
+    const empty = tempDir('board-empty-');
+    const document = await publishedCatalog(config, [directory, empty]);
+
+    expect(document.skills.map((skill) => skill.name)).toEqual(['dup', 'p1:shared']);
+    expect(document.dirs).toEqual({
+      [directory]: [
+        { name: 'own', description: 'Own' },
+        { name: 'y', description: 'Project command' },
+        { name: 'p2:mine', description: 'Project plugin skill' },
+      ],
+    });
+  });
+
+  it('[cli-150] the catalog lists the config folder commands and synced skills, and keeps going past an unreadable settings or plugin file', async () => {
+    const config = tempDir('board-claude-');
+    const install = tempDir('plugin-broken-');
+    put(path.join(config, 'commands', 'x.md'), skillText('Legacy command'));
+    put(path.join(config, 'commands', 'notes.txt'), 'not a command');
+    put(path.join(config, 'skills', 'synced', 'some-id', 'z', 'SKILL.md'), skillText('Synced'));
+    put(path.join(config, 'skills', 'synced', 'some-id', 'manifest.json'), '{}');
+    put(path.join(config, 'skills', 'plain', 'SKILL.md'), skillText('Plain'));
+    put(path.join(config, 'settings.json'), '{ not json');
+    expect((await publishedCatalog(config)).skills).toEqual([
+      { name: 'plain', description: 'Plain' },
+      { name: 'z', description: 'Synced' },
+      { name: 'x', description: 'Legacy command' },
+    ]);
+
+    put(path.join(config, 'settings.json'), JSON.stringify({ enabledPlugins: { 'b@m': true } }));
+    put(path.join(config, 'plugins', 'installed_plugins.json'), '[[');
+    expect((await publishedCatalog(config)).skills).toHaveLength(3);
+
+    installPlugin(config, { 'b@m': [{ scope: 'user', installPath: install }] });
+    put(path.join(install, '.claude-plugin', 'plugin.json'), 'nope');
+    put(path.join(install, 'skills', 's', 'SKILL.md'), skillText('Falls back to the key'));
+    expect((await publishedCatalog(config)).skills.map((skill) => skill.name)).toContain('b:s');
+  });
+
+  it('[cli-151] the catalog cuts a description to 200 characters on one line and drops every description when over its sealed cap', async () => {
+    const config = tempDir('board-claude-');
+    put(path.join(config, 'skills', 'long', 'SKILL.md'), skillText(`"${'word '.repeat(80)}"`));
+    const [cut] = (await publishedCatalog(config)).skills;
+    expect(cut?.description).toHaveLength(200);
+    expect(cut?.description?.endsWith('…')).toBe(true);
+
+    for (let index = 0; index < 1_500; index += 1) {
+      put(
+        path.join(config, 'skills', `s${index}`, 'SKILL.md'),
+        skillText(`"${'x'.repeat(190)} ${index}"`),
+      );
+    }
+    const { skills } = await publishedCatalog(config);
+    expect(skills).toHaveLength(1_501);
+    expect(skills.every((skill) => skill.description === null)).toBe(true);
+  });
+
   it('[cli-086] a tick publishes the lanes, name and default only, and resends only when they change', async () => {
     const rigged = await rig({
       env: PROCESS,

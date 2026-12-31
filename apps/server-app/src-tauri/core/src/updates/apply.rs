@@ -9,6 +9,7 @@ use std::thread::{self, sleep};
 use std::time::{Duration, Instant};
 
 use crate::backup::Backups;
+use crate::load;
 use crate::lock::{self, Acquired, InstanceLock};
 use crate::log_file::AppLog;
 use crate::orphans;
@@ -42,6 +43,8 @@ const INTERRUPTED: &str = "the update was interrupted before the app was replace
 pub struct Limits {
     pub lock: Duration,
     pub report: Duration,
+    pub longest: Duration,
+    pub busy_load: u64,
     pub steady: Duration,
     pub start: Duration,
     pub stop: Duration,
@@ -54,6 +57,8 @@ impl Limits {
         Limits {
             lock: Duration::from_secs(150),
             report: Duration::from_secs(180),
+            longest: Duration::from_secs(15 * 60),
+            busy_load: 200,
             steady: Duration::from_secs(30),
             start: Duration::from_secs(30),
             stop: Duration::from_secs(60),
@@ -66,10 +71,13 @@ impl Limits {
         let mut limits = Limits::production();
         for pair in text.split(',') {
             let (key, value) = pair.split_once('=')?;
-            let value = Duration::from_millis(value.parse().ok()?);
+            let number = value.parse().ok()?;
+            let value = Duration::from_millis(number);
             match key {
                 "lock" => limits.lock = value,
                 "report" => limits.report = value,
+                "longest" => limits.longest = value,
+                "busyLoad" => limits.busy_load = number,
                 "steady" => limits.steady = value,
                 "start" => limits.start = value,
                 "stop" => limits.stop = value,
@@ -669,7 +677,15 @@ impl Updater<'_> {
         let mut holding = None;
         let mut seen = None;
         let mut was_good = false;
+        let mut calm = Duration::ZERO;
+        let mut turned = asked;
         loop {
+            let now = Instant::now();
+            if !load::is_high(self.limits.busy_load) {
+                calm += now - turned;
+            }
+            turned = now;
+            let waited_out = calm >= self.limits.report || asked.elapsed() >= self.limits.longest;
             let report = Report::read(&self.paths).filter(|report| {
                 report.version == task.job.to
                     && bundle::app_processes(&task.swap.app).contains(&report.pid)
@@ -688,12 +704,12 @@ impl Updater<'_> {
             was_good |= good.is_some();
             if good != holding {
                 hold.reset();
-                holding = good.filter(|_| asked.elapsed() < self.limits.report);
+                holding = good.filter(|_| !waited_out);
             }
             if holding.is_some() && hold.observe(true, Instant::now(), self.limits.steady) {
                 return Ok(());
             }
-            if holding.is_none() && asked.elapsed() >= self.limits.report {
+            if holding.is_none() && waited_out {
                 break;
             }
             sleep(self.limits.poll);

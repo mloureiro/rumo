@@ -828,7 +828,7 @@ describe('the limits of a run inside the worker', () => {
 });
 
 describe('an agent that cannot be started', () => {
-  it('[cli-153] fails the task with a note naming the spawn error and ends the worker', async () => {
+  it('[cli-157] fails the task with a note naming the spawn error and ends the worker', async () => {
     const { stub, context, home, fast } = await setup('go');
     const missing = path.join(home, 'no-such-claude');
     const startClaude: NonNullable<WorkerDeps['startClaude']> = (args, startOptions) =>
@@ -1935,7 +1935,7 @@ describe('where a resume starts', () => {
 describe('a run on an engine that picks its own session id', () => {
   const REPORTED = '44444444-4444-4444-8444-444444444444';
 
-  it('[cli-148] records the session id the engine reports after it started and still sends the prompt', async () => {
+  it('[cli-152] records the session id the engine reports after it started and still sends the prompt', async () => {
     const { stub, context, fast } = await setup('first');
     const sent: string[] = [];
     const engine: Engine = {

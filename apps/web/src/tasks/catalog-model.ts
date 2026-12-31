@@ -106,7 +106,12 @@ export function catalogOf(source: string): Catalog | null {
 
 export function matchSkills(skills: readonly Skill[], query: string): readonly Skill[] {
   const wanted = query.toLowerCase();
-  return skills.filter((skill) => skill.name.toLowerCase().startsWith(wanted));
+  const byWholeName = skills.filter((skill) => skill.name.toLowerCase().startsWith(wanted));
+  const byLastPart = skills.filter((skill) => {
+    const name = skill.name.toLowerCase();
+    return !name.startsWith(wanted) && name.slice(name.lastIndexOf(':') + 1).startsWith(wanted);
+  });
+  return [...byWholeName, ...byLastPart];
 }
 
 export interface SlashToken {

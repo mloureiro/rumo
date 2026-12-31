@@ -17,10 +17,12 @@ use rumo_server_core::settings::Settings;
 use rumo_server_core::spec::{self, ChildSpec};
 use rumo_server_core::status::{RowState, Status};
 use rumo_server_core::supervisor::{Plan, Supervisor};
+use rumo_server_core::updates::apply::Limits;
 use rumo_server_core::updates::web_slot::WebSlot;
 use tempfile::TempDir;
 
 const STUB: &str = env!("CARGO_BIN_EXE_stub_child");
+const DOWN: &str = "Down \u{2014} it keeps failing, Rumo Server keeps trying";
 
 fn ms(value: u64) -> Duration {
     Duration::from_millis(value)
@@ -258,7 +260,7 @@ fn server_app_025_a_crashing_process_restarts_after_the_set_delays_and_the_fourt
     std::thread::sleep(ms(800));
     assert_eq!(rig.starts("api").len(), 4);
     assert_eq!(supervisor.status().api.state, RowState::GaveUp);
-    assert_eq!(supervisor.status().api.text, "Gave up after 4 crashes");
+    assert_eq!(supervisor.status().api.text, DOWN);
     assert!(rig.app_log().contains("gave up"));
 }
 
@@ -271,6 +273,103 @@ fn server_app_025_a_give_up_leaves_the_worker_running() {
     assert!(eventually(10, || supervisor.status().gave_up.api));
     assert!(rig.starts("worker").is_empty());
     supervisor.stop();
+}
+
+#[test]
+fn server_app_252_a_silent_api_that_starts_to_answer_comes_back_by_itself() {
+    let rig = Rig::new();
+    rig.write("api", "health=hang");
+    let mut durations = fast();
+    durations.probe_timeout = ms(200);
+    durations.startup_deadline = Duration::from_secs(1);
+    durations.api_retry = ms(500);
+    let supervisor = rig.start(rig.plan(false, durations));
+    wait_for(&rig, &supervisor, "the give-up", 30, || {
+        supervisor.status().gave_up.api
+    });
+
+    rig.write("api", "");
+
+    wait_running(&rig, &supervisor, 30);
+    assert!(!supervisor.status().gave_up.api);
+}
+
+#[test]
+fn server_app_253_a_broken_api_is_tried_again_at_the_retry_pace_and_stays_shown_as_down() {
+    let rig = Rig::new();
+    rig.write("api", "health=none\ncrash_after_ms=200");
+    let mut durations = fast();
+    durations.api_retry = ms(500);
+    let supervisor = rig.start(rig.plan(false, durations));
+
+    wait_for(&rig, &supervisor, "a seventh start", 30, || {
+        rig.starts("api").len() >= 7
+    });
+    let starts = rig.starts("api");
+    let history = rig.statuses.lock().unwrap().clone();
+    supervisor.stop();
+
+    for index in 4..starts.len() {
+        let gap = starts[index] - starts[index - 1];
+        assert!(gap >= 500, "start {} came after {gap} ms", index + 1);
+    }
+    let since_down: Vec<&Status> = history
+        .iter()
+        .skip_while(|status| !status.gave_up.api)
+        .collect();
+    assert!(!since_down.is_empty());
+    for status in since_down {
+        assert_eq!(status.api.state, RowState::GaveUp);
+        assert_eq!(status.api.text, DOWN);
+        assert!(status.gave_up.api);
+    }
+}
+
+#[test]
+fn server_app_254_a_port_in_use_is_looked_at_again_until_it_is_free() {
+    let rig = Rig::new();
+    rig.write("api", "");
+    let holder = TcpListener::bind(("127.0.0.1", rig.port)).unwrap();
+    let mut durations = fast();
+    durations.api_retry = ms(200);
+    let supervisor = rig.start(rig.plan(false, durations));
+    wait_for(&rig, &supervisor, "the port row", 10, || {
+        let statuses = rig.statuses.lock().unwrap();
+        statuses
+            .last()
+            .is_some_and(|status| status.api.state == RowState::Failed)
+    });
+    let published = rig.statuses.lock().unwrap().len();
+
+    std::thread::sleep(ms(700));
+    assert!(rig.starts("api").is_empty());
+    assert_eq!(rig.statuses.lock().unwrap().len(), published);
+    drop(holder);
+
+    wait_running(&rig, &supervisor, 10);
+    let line = format!("Port {} in use", rig.port);
+    assert_eq!(rig.app_log().matches(&line).count(), 1);
+}
+
+#[test]
+fn server_app_255_no_try_is_made_while_a_backup_holds_the_api() {
+    let rig = Rig::new();
+    rig.write("api", "health=none\ncrash_after_ms=20");
+    let mut durations = fast();
+    durations.api_retry = Duration::from_secs(1);
+    let supervisor = rig.start(rig.plan(false, durations));
+    wait_for(&rig, &supervisor, "the give-up", 10, || {
+        supervisor.status().gave_up.api
+    });
+
+    supervisor.set_hold(true);
+    std::thread::sleep(ms(2300));
+    assert_eq!(rig.starts("api").len(), 4);
+
+    supervisor.set_hold(false);
+    wait_for(&rig, &supervisor, "a fifth start", 10, || {
+        rig.starts("api").len() >= 5
+    });
 }
 
 #[test]
@@ -661,6 +760,43 @@ fn server_app_033_the_production_stop_budget_stays_inside_a_minute() {
     let production = Durations::production();
     assert_eq!(production.stop_grace, Duration::from_secs(10));
     assert!(production.worst_case_stop(2) <= Duration::from_secs(60));
+}
+
+#[test]
+fn server_app_256_the_production_times_outlast_the_slowest_answer_seen() {
+    let production = Durations::production();
+    assert!(production.probe_timeout > Duration::from_secs(36));
+    assert_eq!(production.startup_deadline, Duration::from_secs(5 * 60));
+    assert_eq!(production.api_retry, Duration::from_secs(60));
+    let update = Limits::production();
+    assert_eq!(update.longest, Duration::from_secs(15 * 60));
+    assert_eq!(update.busy_load, 200);
+}
+
+#[test]
+fn server_app_260_an_api_that_answers_late_but_inside_the_probe_time_is_healthy() {
+    let rig = Rig::new();
+    rig.write("api", "answer_delay_ms=300");
+    let mut durations = fast();
+    durations.probe_timeout = Duration::from_secs(3);
+    durations.startup_deadline = Duration::from_secs(30);
+    let supervisor = rig.start(rig.plan(false, durations));
+    wait_running(&rig, &supervisor, 30);
+    let pid = rig.pid("api");
+
+    // One probe is out at a time, so a fifth answer means the supervisor has judged four.
+    wait_for(&rig, &supervisor, "a fifth late answer", 30, || {
+        fs::read_to_string(rig.path("logs/api.log"))
+            .unwrap_or_default()
+            .matches("stub answering late")
+            .count()
+            >= 5
+    });
+
+    assert!(running(&supervisor));
+    assert_eq!(rig.pid("api"), pid);
+    assert_eq!(rig.starts("api").len(), 1);
+    assert!(!rig.app_log().contains("missed its health probes"));
 }
 
 #[test]

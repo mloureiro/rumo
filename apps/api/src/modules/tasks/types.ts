@@ -45,6 +45,7 @@ export interface NewTask {
   input: string;
   status?: Extract<TaskStatus, 'backlog' | 'todo' | 'needs-me'> | undefined;
   priority?: TaskRow['priority'] | undefined;
+  engine?: string | null | undefined;
   model?: string | null | undefined;
   effort?: TaskRow['effort'] | undefined;
   lane?: string | undefined;

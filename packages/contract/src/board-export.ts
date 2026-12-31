@@ -22,6 +22,7 @@ import {
 } from './limits.js';
 import {
   directoryId,
+  engineName,
   epicId,
   isoTime,
   modelName,
@@ -205,6 +206,7 @@ const taskRow = z
     input: sealedField('input'),
     status: z.enum(TASK_STATUSES),
     priority: z.enum(PRIORITIES),
+    engine: nullable(engineName).optional(),
     model: nullable(modelName),
     effort: nullable(z.enum(EFFORTS)),
     requestedLane: nullable(machineRef),
@@ -305,6 +307,7 @@ const scheduleRow = z
     title: sealedField('title'),
     input: sealedField('input'),
     priority: z.enum(PRIORITIES),
+    engine: nullable(engineName).optional(),
     model: nullable(modelName),
     effort: nullable(z.enum(EFFORTS)),
     requestedLane: nullable(machineRef),

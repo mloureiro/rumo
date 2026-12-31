@@ -5,7 +5,13 @@ export { edgePosition } from './positions.js';
 export { markProposalsSeen } from './proposal-seen.js';
 export { getTask, listTasks, lockTask, taskOrder } from './queries.js';
 export { formatServerEvent, recordServerEvent, type ServerEvent } from './server-events.js';
-export { leaveOutInput, presentListItems, presentUiTasks, presentWireTasks } from './present.js';
+export {
+  leaveOutInput,
+  presentListItems,
+  presentUiTasks,
+  presentWireTasks,
+  withEngines,
+} from './present.js';
 export { requireNotIntoWaiting, transitionTask } from './transition.js';
 export { updateTask, type TaskCaller } from './update.js';
 export { toUiTask, toWireTask } from './wire.js';

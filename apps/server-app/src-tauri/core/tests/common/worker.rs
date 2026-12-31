@@ -34,6 +34,7 @@ pub fn fast() -> Durations {
         probe_misses: 3,
         startup_probe_interval: ms(10),
         startup_deadline: Duration::from_secs(5),
+        api_retry: ms(500),
         stop_grace: ms(300),
         tick: ms(5),
         log_check: ms(10_000),

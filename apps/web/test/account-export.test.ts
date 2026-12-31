@@ -210,6 +210,20 @@ describe('account export', () => {
   );
 
   it.each([
+    { features: FEATURES, asked: ['schedule', 'task'] },
+    { features: FEATURES.filter((feature) => feature !== 'engines'), asked: [] },
+  ])(
+    '[web-759] asks for the engine on the reads $asked, only where the server offers it',
+    async ({ features, asked }) => {
+      const { page, calls } = snapshotPage({ features });
+      await buildAccountExport(page, 'owner', '1.0.0', new Date(0));
+      const asking = calls.filter((entry) => 'withEngine' in entry.input);
+      expect(asking.map((entry) => entry.input.table).sort()).toEqual(asked);
+      expect(asking.every((entry) => entry.input.withEngine === 'true')).toBe(true);
+    },
+  );
+
+  it.each([
     {
       features: FEATURES,
       account: { model: 'opus', effort: 'high' },

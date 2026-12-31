@@ -17,7 +17,7 @@ function sources(directory: string): string[] {
 }
 
 describe('the engine boundary', () => {
-  it('[cli-150] only the Claude engine folder spells the program name', () => {
+  it('[cli-154] only the Claude engine folder spells the program name', () => {
     const offenders = sources(SRC)
       .filter((file) => !file.startsWith(CLAUDE_FOLDER))
       .filter((file) => {

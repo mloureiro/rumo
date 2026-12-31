@@ -69,10 +69,10 @@ describe('supervision through the headless runner', () => {
 
   const apiPid = (): number | undefined => apiPids()[0];
 
-  function start(): Session {
+  function start(timings = ''): Session {
     const session = launch(root, {
       RUMO_SERVER_RESOURCES: resources.dir,
-      RUMO_SUPERVISION_TIMINGS: FAST_TIMINGS,
+      RUMO_SUPERVISION_TIMINGS: `${FAST_TIMINGS},${timings}`,
     });
     sessions.push(session);
     return session;
@@ -142,10 +142,10 @@ describe('supervision through the headless runner', () => {
 
   it('[server-app-025] a fourth crash gives up and Restart server clears it [server-app-017]', async () => {
     resources.configure('health=none\ncrash_after_ms=20');
-    const session = start();
+    const session = start('apiRetry=600000');
     const gaveUp = await untilSupervision(session, (value) => value.gaveUp.api, 'the give-up');
     expect(gaveUp.api.state).toBe('gave-up');
-    expect(gaveUp.api.text).toContain('Gave up');
+    expect(gaveUp.api.text).toBe('Down — it keeps failing, Rumo Server keeps trying');
     expect(gaveUp.worker.state).toBe('off');
 
     resources.configure('');
@@ -155,6 +155,22 @@ describe('supervision through the headless runner', () => {
       (value) => value.api.state === 'running',
       'the API running again',
     );
+    expect(recovered.gaveUp.api).toBe(false);
+    expect(await healthz()).toBe(200);
+  });
+
+  it('[server-app-252] a silent API that starts to answer comes back by itself', async () => {
+    resources.configure('health=hang');
+    const session = start('startupDeadline=1000');
+    await untilSupervision(session, (value) => value.gaveUp.api, 'the give-up');
+
+    resources.configure('');
+    const recovered = await untilSupervision(
+      session,
+      (value) => value.api.state === 'running',
+      'the API running again',
+    );
+
     expect(recovered.gaveUp.api).toBe(false);
     expect(await healthz()).toBe(200);
   });

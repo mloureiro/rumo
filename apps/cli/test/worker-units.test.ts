@@ -217,7 +217,7 @@ describe('the Claude engine translator', () => {
       [{ kind: 'taken', id: 'u-1' }],
     ],
     ['an unreadable line gives nothing', ['not json', '[]'], []],
-  ])('[cli-151] %s', (_, lines, expected) => {
+  ])('[cli-155] %s', (_, lines, expected) => {
     const translate = createClaudeTranslator();
     const events = lines.flatMap((line) => translate(line));
     expect(events).toHaveLength(expected.length);
@@ -237,7 +237,7 @@ describe('the engine registry', () => {
   it.each([
     ['null', null],
     ['claude', 'claude'],
-  ])('[cli-152] %s picks Claude Code', (_, value) => {
+  ])('[cli-156] %s picks Claude Code', (_, value) => {
     expect(selectEngine(value, host).value).toBe('claude');
   });
 
@@ -245,11 +245,11 @@ describe('the engine registry', () => {
     ['2.1.3 (Claude Code)\n', 0, { installed: true, version: '2.1.3' }],
     ['', 0, { installed: true, version: null }],
     ['command failed', 1, { installed: false, version: null }],
-  ])('[cli-149] probes the program: %j exit %i', async (stdout, code, expected) => {
+  ])('[cli-153] probes the program: %j exit %i', async (stdout, code, expected) => {
     expect(await probeClaude(async () => ({ code, stdout }))).toEqual(expected);
   });
 
-  it('[cli-149] probes a program that is not installed as absent', async () => {
+  it('[cli-153] probes a program that is not installed as absent', async () => {
     const missing = async (): Promise<never> => {
       throw Object.assign(new Error('spawn claude ENOENT'), { code: 'ENOENT' });
     };
@@ -260,7 +260,7 @@ describe('the engine registry', () => {
     ['an endpoint profile', 'claude:kimi', /kimi/],
     ['an unknown engine', 'codex', /codex/],
     ['a value outside the grammar', 'Bad', /not valid/],
-  ])('[cli-152] refuses %s', (_, value, message) => {
+  ])('[cli-156] refuses %s', (_, value, message) => {
     expect(() => selectEngine(value, host)).toThrow(message);
   });
 });

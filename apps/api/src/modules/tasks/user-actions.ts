@@ -317,6 +317,7 @@ export const forkTask = async (
       machine: parent.machine,
       projectId: parent.projectId,
       directoryId: parent.directoryId,
+      engine: parent.engine,
       model: parent.model ?? undefined,
       effort: parent.effort ?? undefined,
       lane: parent.requestedLane ?? undefined,

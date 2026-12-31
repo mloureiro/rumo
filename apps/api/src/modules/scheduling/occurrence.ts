@@ -25,6 +25,7 @@ const insertOccurrence = async (
       priority: row.priority,
       createdBy: 'user',
       projectId: row.projectId,
+      ...(row.engine === null ? {} : { engine: row.engine }),
       ...(row.model === null ? {} : { model: row.model }),
       ...(row.effort === null ? {} : { effort: row.effort }),
       ...(row.requestedLane === null ? {} : { lane: row.requestedLane }),
