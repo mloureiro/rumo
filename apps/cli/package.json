@@ -10,6 +10,7 @@
     "build:bun": "bun build --compile src/main.ts --outfile dist/rumo-bun",
     "build:binary": "node scripts/compile.ts",
     "smoke": "node scripts/smoke.ts",
+    "codex-protocol": "node scripts/codex-protocol.ts",
     "release": "node scripts/release.ts",
     "release:sign": "node scripts/release-sign.ts",
     "spike:bun": "bun spike/bun-sealing.ts",

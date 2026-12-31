@@ -24,6 +24,7 @@ export default tseslint.config(
       '.claude/worktrees/**',
       'apps/mobile/src-tauri/**/*.js',
       'apps/mobile/dist-web/**',
+      'apps/cli/src/worker/engines/codex/protocol/**',
     ],
   },
   js.configs.recommended,

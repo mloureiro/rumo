@@ -7,3 +7,4 @@ README.md
 **/dist-bridge/**
 apps/migrate/fixtures/data
 apps/server-app/frontend/vendor/
+apps/cli/src/worker/engines/codex/protocol/
