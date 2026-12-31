@@ -236,7 +236,7 @@ describe('columns and counts', () => {
     expect(running.nextElementSibling).toBe(columnNamed(COLUMN.waiting));
   });
 
-  it('[web-760] a task waiting on another sits in Blocked under Todo, which keeps only what can start', async () => {
+  it('[web-761] a task waiting on another sits in Blocked under Todo, which keeps only what can start', async () => {
     world.features = ['dependencies'];
     await world.seed({ id: 'r1', title: 'The blocker', status: 'running' });
     await world.seed({ id: 't1', title: 'Can start', status: 'todo' });
@@ -255,7 +255,7 @@ describe('columns and counts', () => {
     expect(document.querySelector('[data-rest="todo"]')).toBeNull();
   });
 
-  it('[web-760] Blocked is not rendered while nothing waits on another, and Todo keeps the rest under it', async () => {
+  it('[web-761] Blocked is not rendered while nothing waits on another, and Todo keeps the rest under it', async () => {
     world.features = ['dependencies'];
     await world.seed({ id: 't1', title: 'Can start', status: 'todo' });
     openBoard();
@@ -265,7 +265,7 @@ describe('columns and counts', () => {
     expect(document.querySelector('[data-rest="todo"]')).not.toBeNull();
   });
 
-  it('[web-760] a blocked task whose only blocker is done is in Todo, with no Blocked box', async () => {
+  it('[web-761] a blocked task whose only blocker is done is in Todo, with no Blocked box', async () => {
     world.features = ['dependencies'];
     await world.seed({ id: 'd1', title: 'The blocker', status: 'done' });
     await world.seed({ id: 't2', title: 'Free now', status: 'todo' });
@@ -277,7 +277,7 @@ describe('columns and counts', () => {
     expect(screen.queryByRole('region', { name: COLUMN.blocked })).not.toBeInTheDocument();
   });
 
-  it('[web-760] on a phone the Blocked section and its jump come right after Todo, and only while a task is blocked', async () => {
+  it('[web-761] on a phone the Blocked section and its jump come right after Todo, and only while a task is blocked', async () => {
     media.phone = true;
     world.features = ['dependencies'];
     await world.seed({ id: 'r1', title: 'The blocker', status: 'running' });

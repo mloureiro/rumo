@@ -374,7 +374,7 @@ describe('moving to and from Blocked', () => {
     world.dependencies.set('t1', ['r1']);
   };
 
-  it('[web-761] writes nothing for a card dropped on Blocked or a blocked card dropped on Todo', async () => {
+  it('[web-762] writes nothing for a card dropped on Blocked or a blocked card dropped on Todo', async () => {
     await seedBlocked();
     openBoard();
     await screen.findByRole('link', { name: 'Waits' });
@@ -389,7 +389,7 @@ describe('moving to and from Blocked', () => {
     expect(cardsIn(columnNamed(TODO))).toEqual(['Free']);
   });
 
-  it('[web-761] takes a blocked card dropped on Backlog', async () => {
+  it('[web-762] takes a blocked card dropped on Backlog', async () => {
     await seedBlocked();
     openBoard();
     await screen.findByRole('link', { name: 'Waits' });
@@ -400,7 +400,7 @@ describe('moving to and from Blocked', () => {
     expect(world.moves).toEqual([expect.objectContaining({ id: 't1', status: 'backlog' })]);
   });
 
-  it('[web-762] says a Backlog card with open blockers dropped on Todo lands in Blocked, and offers Undo', async () => {
+  it('[web-763] says a Backlog card with open blockers dropped on Todo lands in Blocked, and offers Undo', async () => {
     await seedBlocked();
     await world.seed({ id: 'b1', title: 'Parked', status: 'backlog' });
     world.dependencies.set('b1', ['r1']);
@@ -415,7 +415,7 @@ describe('moving to and from Blocked', () => {
     await waitFor(() => expect(cardsIn(columnNamed(BLOCKED))).toContain('Parked'));
   });
 
-  it('[web-763] names the box in the grip menu of a blocked card and offers no place moves and no Todo', async () => {
+  it('[web-764] names the box in the grip menu of a blocked card and offers no place moves and no Todo', async () => {
     await seedBlocked();
     const { user } = openBoard();
     await screen.findByRole('link', { name: 'Waits' });
@@ -431,7 +431,7 @@ describe('moving to and from Blocked', () => {
     ).toEqual(['Backlog', 'Needs me', 'Done', 'Closed']);
   });
 
-  it('[web-763] offers no Undo for a repeating blocked task moved to Done', async () => {
+  it('[web-764] offers no Undo for a repeating blocked task moved to Done', async () => {
     await seedBlocked({ scheduleId: 's1' });
     const { user } = openBoard();
     await screen.findByRole('link', { name: 'Waits' });
@@ -443,7 +443,7 @@ describe('moving to and from Blocked', () => {
     expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
   });
 
-  it('[web-763] offers no Undo for a paused blocked task moved to Backlog', async () => {
+  it('[web-764] offers no Undo for a paused blocked task moved to Backlog', async () => {
     await seedBlocked({ paused: true });
     const { user } = openBoard();
     await screen.findByRole('link', { name: 'Waits' });

@@ -40,16 +40,16 @@ describe('the box of a card', () => {
       blockers: WAITS,
       box: 'running',
     },
-  ])('[web-759] puts $name in $box', ({ task, blockers, box }) => {
+  ])('[web-760] puts $name in $box', ({ task, blockers, box }) => {
     expect(boxOf(card(task, blockers))).toBe(box);
   });
 
-  it('[web-759] moves a task from Blocked to Todo once its last blocker is gone', () => {
+  it('[web-760] moves a task from Blocked to Todo once its last blocker is gone', () => {
     expect(boxOf(card({}, WAITS))).toBe('blocked');
     expect(boxOf(card({}, []))).toBe('todo');
   });
 
-  it('[web-760] leaves Blocked out while it holds nothing and keeps it beside Todo otherwise', () => {
+  it('[web-761] leaves Blocked out while it holds nothing and keeps it beside Todo otherwise', () => {
     const tracks = [
       ['todo', 'blocked'],
       ['running', 'waiting'],

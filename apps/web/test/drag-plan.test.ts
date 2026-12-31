@@ -316,7 +316,7 @@ describe('planMove', () => {
     { from: 'blocked', box: 'running', reason: ONLY_WORKER },
     { from: 'blocked', box: 'waiting', reason: ONLY_WORKER },
     { from: 'blocked', box: 'proposals', reason: ONLY_AGENT },
-  ] as const)('[web-761] refuses a $from card on $box', ({ from, box, reason }) => {
+  ] as const)('[web-762] refuses a $from card on $box', ({ from, box, reason }) => {
     const plan = planMove(moving('n9', from), box, 0, [], options);
     expect(plan).toEqual({ kind: 'refuse', box, reason });
   });
@@ -326,7 +326,7 @@ describe('planMove', () => {
     { box: 'needs-me', kind: 'top' },
     { box: 'done', kind: 'top' },
     { box: 'closed', kind: 'top' },
-  ] as const)('[web-761] takes a blocked card dropped on $box', ({ box, kind }) => {
+  ] as const)('[web-762] takes a blocked card dropped on $box', ({ box, kind }) => {
     expect(planMove(moving('n9', 'blocked'), box, 0, cards('n1'), options).kind).toBe(kind);
   });
 
@@ -389,7 +389,7 @@ describe('the sentence after a move', () => {
     expect(movedSentence('Fix it', plan, from, NAMES)).toBe(says);
   });
 
-  it('[web-762] says why a card that lands in Blocked is not in Todo', () => {
+  it('[web-763] says why a card that lands in Blocked is not in Todo', () => {
     const plan = planMove(moving('n9', 'backlog'), 'todo', 0, cards('n1'), options);
     if (plan.kind === 'refuse') throw new Error(plan.reason);
 

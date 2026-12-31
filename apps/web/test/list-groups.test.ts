@@ -38,7 +38,7 @@ describe('the groups of the List', () => {
     });
   });
 
-  it('[web-764] puts a todo task with an open blocker in Blocked only, and one parked in Backlog stays there', () => {
+  it('[web-765] puts a todo task with an open blocker in Blocked only, and one parked in Backlog stays there', () => {
     const waits = [{ id: 'b0', title: 'Blocker', status: 'running' }];
     const groups = groupsOf(
       [
