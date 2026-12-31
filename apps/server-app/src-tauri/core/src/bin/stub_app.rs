@@ -70,7 +70,7 @@ fn main() {
     let report = Report {
         version: version.clone(),
         pid: std::process::id(),
-        api: !is("noapi"),
+        api: !is("noapi") && after(&behaviour, "late").is_none(),
         worker: !is("noworker"),
         stopped: behaviour
             .split_whitespace()
@@ -107,6 +107,15 @@ fn main() {
         sleep(time);
         fs::write(&back, "").unwrap();
         report.write(&paths).unwrap();
+    }
+    if let Some(time) = after(&behaviour, "late") {
+        sleep(time);
+        Report {
+            api: true,
+            ..report.clone()
+        }
+        .write(&paths)
+        .unwrap();
     }
     // Dies once, and is started again as launchd would.
     if let Some(time) = after(&behaviour, "respawns")

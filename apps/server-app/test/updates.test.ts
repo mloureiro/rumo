@@ -288,7 +288,7 @@ describe('an update of the server with the real binaries', { timeout: 420_000 },
       updatedBefore: true,
       deskTimings: 'first=1000,every=2000,spread=0,gap=0,poll=200,hold=1000,look=500,tick=100',
       updateTimings:
-        'lock=60000,report=60000,steady=10000,start=60000,stop=60000,relaunch=90000,poll=200',
+        'lock=60000,report=60000,busyLoad=1000000,steady=10000,start=60000,stop=60000,relaunch=90000,poll=200',
     });
     apps.push(app);
     sources.push(source);

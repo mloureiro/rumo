@@ -22,6 +22,7 @@ pub mod health;
 pub mod keychain_helper;
 pub mod keychain_protocol;
 pub mod launchctl;
+pub mod load;
 pub mod lock;
 pub mod log_file;
 pub mod login_item;

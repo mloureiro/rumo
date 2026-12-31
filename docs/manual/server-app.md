@@ -484,7 +484,8 @@ Needed only when neither app can do it, for example a new version that cannot ru
 before the updater gave up on it.
 
 1. Quit the app and check that `pgrep -fl "Rumo Server.app"` and `pgrep -fl rumo-updater` print nothing. During an
-   update there are two `rumo-updater` processes: give them up to 5 minutes to end.
+   update there are two `rumo-updater` processes: give them up to 5 minutes to end,
+   or 20 on an overloaded Mac.
 2. Read the last lines of `<root>/logs/updater.log`, then remove `<root>/updates/state.json`, so that no update is
    resumed at the next start.
 3. `mv "<app>" "<app>.failed"`, then `ditto "<root>/updates/previous/<version>" "<app>"`.
