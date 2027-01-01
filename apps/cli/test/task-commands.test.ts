@@ -612,7 +612,12 @@ describe('rumo add', () => {
   const WITHOUT_FOLLOW_UP_START = FEATURES.filter((feature) => feature !== 'follow-up-start');
 
   async function withDirectories(
-    options: { env?: Record<string, string>; features?: readonly string[] } = {},
+    options: {
+      env?: Record<string, string>;
+      features?: readonly string[];
+      config?: string;
+      parent?: { agent?: string; engine?: string };
+    } = {},
   ) {
     const first = tmpDir();
     const second = tmpDir();
@@ -628,7 +633,7 @@ describe('rumo add', () => {
         `    path: ${first}`,
         `  - id: ${uuid(2)}`,
         `    path: ${second}`,
-        '',
+        options.config ?? '',
       ].join('\n'),
     });
     made.stub.directories.set(uuid(1), { id: uuid(1), path: 'x', repo: null, projectId: projectA });
@@ -639,6 +644,7 @@ describe('rumo add', () => {
       projectId: projectA,
       directoryId: uuid(1),
       machine: 'test-machine',
+      ...options.parent,
     });
     return { ...made, first, second, elsewhere };
   }
@@ -807,6 +813,39 @@ describe('rumo add', () => {
     expect(cli.stderr()).toContain('is not an engine name');
     expect(stub.bodies('add-task')).toHaveLength(2);
   });
+
+  it.each([
+    ['a parent whose agent says Codex', { agent: 'coder' }, {}, 'codex'],
+    ['an explicit --engine over the agent', { agent: 'coder' }, { flag: 'claude' }, 'claude'],
+    ['a parent with its own engine', { agent: 'coder', engine: 'claude' }, {}, undefined],
+    ['a parent with no agent', {}, {}, undefined],
+    ['a command outside a run', { agent: 'coder' }, { outside: true }, undefined],
+  ])(
+    '[cli-229] a follow-up added in a run takes the engine its parent runs on: %s',
+    async (_, parent, how: { flag?: string; outside?: boolean }, sent) => {
+      const { stub, cli } = await withDirectories({
+        config: 'agents:\n  coder:\n    description: d\n    tools: [Bash]\n    engine: codex\n',
+        parent,
+        ...(how.outside === true ? { env: {} } : {}),
+      });
+      const flag = how.flag === undefined ? [] : ['--engine', how.flag];
+      expect(
+        await cli.run(
+          'add',
+          '--title',
+          't',
+          '--file',
+          tmpFile('b'),
+          '--parent',
+          'parentAA',
+          ...flag,
+        ),
+      ).toBe(0);
+      const [body] = stub.bodies('add-task');
+      if (sent === undefined) expect(body).not.toHaveProperty('engine');
+      else expect(body?.engine).toBe(sent);
+    },
+  );
 
   it('[cli-167] add --engine fails with the missing-feature message and sends nothing on a server without engines', async () => {
     const { stub, cli } = await withDirectories({ features: WITHOUT_ENGINES });
