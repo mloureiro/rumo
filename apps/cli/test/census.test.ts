@@ -100,6 +100,7 @@ describe('the census of cli-review section 1', () => {
       'transcript',
       'machines',
       'projects',
+      'engines',
     ]);
     for (const command of program.commands) {
       expect(known.has(command.name()) || added.has(command.name()), command.name()).toBe(true);
