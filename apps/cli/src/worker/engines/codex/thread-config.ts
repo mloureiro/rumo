@@ -1,4 +1,4 @@
-import { EFFORTS, MODEL_ALIASES } from '@rumo/contract';
+import { EFFORTS, MODEL_ALIASES, type CatalogEngine } from '@rumo/contract';
 
 import { shellQuote } from '../../shell-quote.js';
 import type { EngineRunInput } from '../engine.js';
@@ -40,10 +40,13 @@ export function codexSandboxFor(
   };
 }
 
+export type CodexModel = NonNullable<CatalogEngine['models']>[number];
+
 export interface ThreadSettings {
   readonly hookCommand: string;
   readonly encodedRules: string | null;
   readonly writableRoots: readonly string[];
+  readonly models?: readonly CodexModel[] | undefined;
 }
 
 type ThreadConfig = NonNullable<ThreadStartParams['config']>;
@@ -57,10 +60,29 @@ function modelFor(input: EngineRunInput): string | null {
   return chosen === null || isClaudeModel(chosen) ? null : chosen;
 }
 
-function effortFor(input: EngineRunInput): string | null {
+function requestedEffort(input: EngineRunInput): string | null {
   return input.effort !== null && (EFFORTS as readonly string[]).includes(input.effort)
     ? input.effort
     : null;
+}
+
+export function unlistedEffort(
+  input: EngineRunInput,
+  models: readonly CodexModel[] | undefined,
+): { readonly effort: string; readonly model: string } | null {
+  const effort = requestedEffort(input);
+  if (effort === null || models === undefined) return null;
+  const chosen = modelFor(input);
+  const found =
+    chosen === null
+      ? models.find((candidate) => candidate.default === true)
+      : models.find((candidate) => candidate.id === chosen);
+  if (found === undefined || (found.efforts as readonly string[]).includes(effort)) return null;
+  return { effort, model: found.id };
+}
+
+function effortFor(input: EngineRunInput, settings: ThreadSettings): string | null {
+  return unlistedEffort(input, settings.models) === null ? requestedEffort(input) : null;
 }
 
 function toolOff(agent: NonNullable<EngineRunInput['agent']>, names: readonly string[]): boolean {
@@ -94,7 +116,7 @@ function threadConfig(input: EngineRunInput, settings: ThreadSettings): ThreadCo
       Stop: [{ hooks: [{ type: 'command', command: hookCommand }] }],
     },
     project_doc_fallback_filenames: ['CLAUDE.md'],
-    ...(agent !== undefined ? { 'features.hooks': true } : {}),
+    'features.hooks': true,
     ...(agent !== undefined && toolOff(agent, ['WebSearch']) ? { web_search: 'disabled' } : {}),
     ...(agent !== undefined && toolOff(agent, AGENT_TOOLS) ? { 'agents.enabled': false } : {}),
   };
@@ -125,7 +147,7 @@ export function turnParameters(
   settings: ThreadSettings,
 ): Omit<TurnStartParams, 'threadId' | 'input'> {
   const model = modelFor(input);
-  const effort = effortFor(input);
+  const effort = effortFor(input, settings);
   return {
     cwd: input.cwd,
     approvalPolicy: APPROVAL_POLICY,

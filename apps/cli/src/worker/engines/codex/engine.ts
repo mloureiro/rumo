@@ -4,6 +4,7 @@ import path from 'node:path';
 import type { Engine, EngineHost, EngineRunInput, PreparedRun } from '../engine.js';
 import { fileUsageStore } from '../../rate-limit.js';
 import { ProgramMissingError } from '../errors.js';
+import { readProbes } from '../probe-store.js';
 import { codexAttachCommand } from './attach.js';
 import { codexFailureReason } from './failure.js';
 import { probeCodex } from './probe.js';
@@ -51,6 +52,7 @@ function prepareRun(input: EngineRunInput, host: EngineHost, timing: RunTiming):
       runDir: input.runDir,
       stateDir: host.stateDir,
     }),
+    models: readProbes(host.stateDir)?.find((entry) => entry.id === 'codex')?.models,
   };
   return {
     start: (onEvent) => startCodexRun({ input, host, settings, timing, onEvent }),

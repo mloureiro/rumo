@@ -13,7 +13,9 @@ import { METHOD_NOT_FOUND, RpcError } from '../src/worker/engines/codex/rpc.ts';
 import {
   codexSandboxFor,
   threadParameters,
+  type CodexModel,
   turnParameters,
+  unlistedEffort,
 } from '../src/worker/engines/codex/thread-config.ts';
 import { createCodexTranslator } from '../src/worker/engines/codex/translate.ts';
 import { gitCommonDir, writableRootsFor } from '../src/worker/engines/codex/writable-roots.ts';
@@ -451,6 +453,39 @@ describe('the thread parameters of a Codex run', () => {
     expect(turnParameters(runInput({ effort }), settings).effort).toBe(expected);
   });
 
+  it.each([
+    ['sends the effort the chosen model lists', { model: 'gpt-x', effort: 'low' }, 'low'],
+    [
+      'drops an effort the chosen model does not list',
+      { model: 'gpt-x', effort: 'max' },
+      undefined,
+    ],
+    [
+      'drops an effort the default model does not list when no model is chosen',
+      { model: null, effort: 'max' },
+      undefined,
+    ],
+    [
+      'keeps the effort for a model the list does not know',
+      { model: 'gpt-new', effort: 'max' },
+      'max',
+    ],
+  ])('[cli-226] %s', (_, fields, expected) => {
+    const models: CodexModel[] = [
+      { id: 'gpt-x', name: 'GPT X', efforts: ['low', 'medium'], default: true },
+      { id: 'gpt-y', name: 'GPT Y', efforts: ['max'] },
+    ];
+    const input = runInput(fields);
+    expect(turnParameters(input, { ...settings, models }).effort).toBe(expected);
+    expect(unlistedEffort(input, models) === null).toBe(expected !== undefined);
+  });
+
+  it('[cli-226] keeps the effort when no models were recorded', () => {
+    const input = runInput({ effort: 'max' });
+    expect(turnParameters(input, settings).effort).toBe('max');
+    expect(turnParameters(input, { ...settings, models: [] }).effort).toBe('max');
+  });
+
   it('[cli-174] installs the hook for every tool and for the stop, trusts it, and reads CLAUDE.md as a project doc', () => {
     expect(threadParameters(runInput(), settings).config).toEqual({
       bypass_hook_trust: true,
@@ -461,11 +496,12 @@ describe('the thread parameters of a Codex run', () => {
         Stop: [{ hooks: [{ type: 'command', command: settings.hookCommand }] }],
       },
       project_doc_fallback_filenames: ['CLAUDE.md'],
+      'features.hooks': true,
     });
   });
 
   it.each([
-    ['a user task leaves the hooks feature to the Codex config', undefined, undefined],
+    ['a user task turns the hooks feature on', undefined, true],
     ['an agent run turns the hooks feature on', DEFINITION({ tools: ['Bash'] }), true],
   ])('[cli-174] %s', (_, definition, expected) => {
     const agent = definition === undefined ? undefined : { name: 'a', definition };

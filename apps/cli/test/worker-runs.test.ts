@@ -28,6 +28,7 @@ import {
   saveEndpointProfile,
   type EndpointProfile,
 } from '../src/worker/engines/claude/profiles.js';
+import { probesFile } from '../src/worker/engines/probe-store.js';
 import { engineHost } from '../src/worker/engines/registry.js';
 import { contextWindowsFile } from '../src/worker/context-window.js';
 import type { Engine, EngineRunInput } from '../src/worker/engines/engine.js';
@@ -2306,13 +2307,53 @@ describe('a run on Codex', () => {
     );
   });
 
-  it('[cli-181] a user task runs without a sandbox', async () => {
-    const { context, deps, requests } = await onCodex({
+  it('[cli-226] a run whose effort the chosen model does not list sends no effort and logs that the default applies', async () => {
+    const { stub, context, deps, requests } = await onCodex({
+      answers: handshake,
+      then: { 'turn/start': finishes },
+    });
+    mkdirSync(context.dirs.state, { recursive: true });
+    writeFileSync(
+      probesFile(context.dirs.state),
+      JSON.stringify([
+        {
+          id: 'codex',
+          version: '0.180.0',
+          supported: true,
+          models: [{ id: 'gpt-x', name: 'GPT X', efforts: ['low'], default: true }],
+        },
+      ]),
+    );
+    stub.patch(TASK, { effort: 'max' });
+    expect(await runWorker(context, TASK, deps)).toBe(0);
+    expect(requests('turn/start')[0]?.params).not.toHaveProperty('effort');
+    expect(readFileSync(workerLogFile(context, TASK), 'utf8')).toContain(
+      'effort max is not offered by gpt-x; its default applies',
+    );
+  });
+
+  it('[cli-181] a user task runs without a sandbox, with the hooks feature on at the start and at the resume', async () => {
+    const { stub, context, deps, requests } = await onCodex({
       answers: handshake,
       then: { 'turn/start': finishes },
     });
     expect(await runWorker(context, TASK, deps)).toBe(0);
-    expect(requests('thread/start')[0]?.params).toMatchObject({ sandbox: 'danger-full-access' });
+    expect(requests('thread/start')[0]?.params).toMatchObject({
+      sandbox: 'danger-full-access',
+      config: { 'features.hooks': true },
+    });
+    createSessionStore(context.dirs.state).record(TASK, SESSION);
+    stub.patch(TASK, {
+      status: 'running',
+      run: 'runBBBBBBBBBBBBBB',
+      sessionId: SESSION,
+      next: 'resume',
+    });
+    await stub.addNote(TASK, { author: 'user', kind: 'comment', text: 'again' });
+    expect(await runWorker(context, TASK, deps)).toBe(0);
+    expect(requests('thread/resume')[0]?.params).toMatchObject({
+      config: { 'features.hooks': true },
+    });
     expect(requests('turn/start')[0]?.params).toMatchObject({
       sandboxPolicy: { type: 'dangerFullAccess' },
     });

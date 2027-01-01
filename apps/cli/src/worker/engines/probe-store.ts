@@ -5,6 +5,7 @@ import { catalogEngines, type CatalogEngine } from '@rumo/contract';
 
 import { writeAtomic } from '../../profile/files.js';
 import type { EngineFamily, EngineHost, EngineProbe } from './engine.js';
+import { listCodexModels } from './codex/models.js';
 import { probeRange, type VersionRange } from './codex/probe.js';
 
 const PROBES_FILE = 'engines.json';
@@ -14,6 +15,12 @@ const MAX_PROBLEM = 512;
 
 const RANGES: Readonly<Record<string, (version: string | null) => VersionRange>> = {
   codex: probeRange,
+};
+
+const MODEL_LISTS: Readonly<
+  Record<string, (host: EngineHost) => Promise<NonNullable<CatalogEngine['models']> | null>>
+> = {
+  codex: listCodexModels,
 };
 
 export function probesFile(stateDir: string): string {
@@ -51,12 +58,21 @@ async function probeOf(family: EngineFamily, host: EngineHost): Promise<EnginePr
   }
 }
 
+async function withModels(entry: CatalogEngine, host: EngineHost): Promise<CatalogEngine> {
+  const list = MODEL_LISTS[entry.id];
+  if (list === undefined || !entry.supported) return entry;
+  const models = await list(host);
+  return models === null || models.length === 0 ? entry : { ...entry, models };
+}
+
 export async function recordProbes(
   host: EngineHost,
   families: readonly EngineFamily[],
 ): Promise<void> {
   const entries = await Promise.all(
-    families.map(async (family) => entryOf(family.id, await probeOf(family, host))),
+    families.map(async (family) =>
+      withModels(entryOf(family.id, await probeOf(family, host)), host),
+    ),
   );
   writeAtomic(probesFile(host.stateDir), `${JSON.stringify(entries)}\n`, 0o600);
 }

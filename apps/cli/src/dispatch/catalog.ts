@@ -95,6 +95,31 @@ function withoutDescriptions(skills: readonly CatalogSkill[]): CatalogSkill[] {
   return skills.map(({ name }) => ({ name, description: null }));
 }
 
+function bareDirs(
+  dirs: Readonly<Record<string, readonly CatalogSkill[]>>,
+): Record<string, CatalogSkill[]> {
+  return Object.fromEntries(
+    Object.entries(dirs).map(([directory, listed]) => [directory, withoutDescriptions(listed)]),
+  );
+}
+
+function codexSkills(
+  host: EngineHost,
+  directories: readonly string[],
+): { skills: CatalogSkill[]; dirs: Record<string, CatalogSkill[]> } {
+  const roots = selectEngine('codex', host).skillRoots();
+  const skills = unique(skillsIn(path.join(roots.user, 'skills'), ''));
+  const general = new Set(skills.map((skill) => skill.name));
+  const dirs: Record<string, CatalogSkill[]> = {};
+  for (const directory of directories) {
+    const listed = unique(skillsIn(path.join(roots.project(directory), 'skills'), '')).filter(
+      (skill) => !general.has(skill.name),
+    );
+    if (listed.length > 0) dirs[directory] = listed;
+  }
+  return { skills, dirs };
+}
+
 export function catalogDocument(
   host: EngineHost,
   directories: readonly string[],
@@ -127,15 +152,29 @@ export function catalogDocument(
   }
   const laneList = lanes.map(({ name, default: isDefault }) => ({ name, default: isDefault }));
   const engineList = catalogEngines.parse(engines);
-  const full = JSON.stringify({ skills, dirs, lanes: laneList, engines: engineList });
+  const codex = engineList.some((entry) => entry.id === 'codex' && entry.supported)
+    ? codexSkills(host, directories)
+    : null;
+  const full = JSON.stringify({
+    skills,
+    dirs,
+    lanes: laneList,
+    engines: engineList,
+    ...(codex === null ? {} : { engineSkills: { codex } }),
+  });
   if (Buffer.byteLength(full, 'utf8') <= SEALED_LIMITS['machine.catalog']) return full;
   return JSON.stringify({
     skills: withoutDescriptions(skills),
-    dirs: Object.fromEntries(
-      Object.entries(dirs).map(([directory, listed]) => [directory, withoutDescriptions(listed)]),
-    ),
+    dirs: bareDirs(dirs),
     lanes: laneList,
     engines: engineList,
+    ...(codex === null
+      ? {}
+      : {
+          engineSkills: {
+            codex: { skills: withoutDescriptions(codex.skills), dirs: bareDirs(codex.dirs) },
+          },
+        }),
   });
 }
 

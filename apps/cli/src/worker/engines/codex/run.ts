@@ -14,7 +14,12 @@ import { answerServerRequest } from './approvals.js';
 import { CODEX_PROGRAM } from './program.js';
 import type { ServerNotification } from './protocol/ServerNotification.ts';
 import { openRpcPeer } from './rpc.js';
-import { threadParameters, turnParameters, type ThreadSettings } from './thread-config.js';
+import {
+  threadParameters,
+  turnParameters,
+  unlistedEffort,
+  type ThreadSettings,
+} from './thread-config.js';
 import { createCodexTranslator } from './translate.js';
 
 export const STOP_KILL_MS = 30_000;
@@ -39,7 +44,7 @@ interface Queued {
   readonly id: string | undefined;
 }
 
-const defaultStarter: ProcessStarter = (args, options) =>
+export const defaultStarter: ProcessStarter = (args, options) =>
   spawn(CODEX_PROGRAM, [...args], {
     cwd: options.cwd,
     env: options.env,
@@ -47,7 +52,7 @@ const defaultStarter: ProcessStarter = (args, options) =>
     stdio: ['pipe', 'pipe', 'pipe'],
   });
 
-function signalGroup(child: ChildProcess, signal: NodeJS.Signals): void {
+export function signalGroup(child: ChildProcess, signal: NodeJS.Signals): void {
   if (child.pid === undefined) return;
   try {
     process.kill(-child.pid, signal);
@@ -243,6 +248,13 @@ export function startCodexRun(options: CodexRunOptions): EngineRun {
         capabilities: null,
       });
       rpc.notify('initialized');
+      const dropped = unlistedEffort(input, settings.models);
+      if (dropped !== null) {
+        onEvent({
+          kind: 'diagnostic',
+          line: `effort ${dropped.effort} is not offered by ${dropped.model}; its default applies`,
+        });
+      }
       const { plan } = input;
       const answer =
         plan.kind === 'resume'
