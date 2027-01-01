@@ -7,7 +7,7 @@ import { createRunRecords } from '../dispatch/run-record.js';
 import { isRecord } from '../domain/values.js';
 import { ReportedFailure } from '../errors.js';
 import { now as clockNow } from '../transport/clock.js';
-import { decideToolCall, readToolRules } from './engines/codex/tool-rules.js';
+import { decideToolCall, decodeToolRules } from './engines/codex/tool-rules.js';
 import { createWorktreeLocks } from './worktree-locks.js';
 
 const EXIT_BLOCKED = 2;
@@ -31,12 +31,16 @@ function forThisRun(ctx: Context, dir: string, task: string): boolean {
   return ctx.runTask === task && path.resolve(ctx.dirs.run) === path.resolve(dir);
 }
 
-function enforce(ctx: Context, rulesFile: string, stdin: string): void {
+function enforce(ctx: Context, encodedRules: string, stdin: string): void {
   const payload: unknown = JSON.parse(stdin);
   if (!isRecord(payload)) throw new Error('the hook input is not an object');
   if (payload.hook_event_name !== 'PreToolUse') return;
   if (typeof payload.tool_name !== 'string') throw new Error('the hook input names no tool');
-  const reason = decideToolCall(readToolRules(rulesFile), payload.tool_name, payload.tool_input);
+  const reason = decideToolCall(
+    decodeToolRules(encodedRules),
+    payload.tool_name,
+    payload.tool_input,
+  );
   if (reason === null) return;
   ctx.out(
     JSON.stringify({
@@ -50,7 +54,7 @@ function enforce(ctx: Context, rulesFile: string, stdin: string): void {
 }
 
 export async function runHook(ctx: Context, args: readonly string[]): Promise<void> {
-  const [, , rulesFile] = args;
+  const [, , encodedRules] = args;
   try {
     const [dir, task] = args;
     if (dir === undefined || task === undefined)
@@ -58,7 +62,10 @@ export async function runHook(ctx: Context, args: readonly string[]): Promise<vo
     if (!path.isAbsolute(dir) || !taskId.safeParse(task).success) {
       throw new Error('the run directory must be absolute and the task id valid');
     }
-    if (!forThisRun(ctx, dir, task)) return;
+    if (!forThisRun(ctx, dir, task)) {
+      if (encodedRules !== undefined) throw new Error('the hook was called for another run');
+      return;
+    }
     const records = createRunRecords(dir);
     records.touchActive(task, new Date(clockNow(ctx.rt.env)));
     const stdin = await ctx.rt.readStdin();
@@ -69,9 +76,9 @@ export async function runHook(ctx: Context, args: readonly string[]): Promise<vo
       }
       records.writeCwd(task, cwd);
     }
-    if (rulesFile !== undefined) enforce(ctx, rulesFile, stdin);
+    if (encodedRules !== undefined) enforce(ctx, encodedRules, stdin);
   } catch (error) {
     ctx.err(`rumo internal hook: ${error instanceof Error ? error.message : String(error)}`);
-    if (rulesFile !== undefined) throw new ReportedFailure(EXIT_BLOCKED);
+    if (encodedRules !== undefined) throw new ReportedFailure(EXIT_BLOCKED);
   }
 }

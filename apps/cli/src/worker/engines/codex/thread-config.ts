@@ -9,6 +9,8 @@ import type { TurnStartParams } from './protocol/v2/TurnStartParams.ts';
 
 export const WRITING_TOOLS: readonly string[] = ['Edit', 'Write', 'NotebookEdit', 'MultiEdit'];
 
+export const AGENT_TOOLS: readonly string[] = ['Agent', 'Task'];
+
 export const APPROVAL_POLICY = 'never';
 
 export interface CodexSandbox {
@@ -40,7 +42,7 @@ export function codexSandboxFor(
 
 export interface ThreadSettings {
   readonly hookCommand: string;
-  readonly rulesFile: string | null;
+  readonly encodedRules: string | null;
   readonly writableRoots: readonly string[];
 }
 
@@ -61,12 +63,12 @@ function effortFor(input: EngineRunInput): string | null {
     : null;
 }
 
-function webSearchOff(agent: NonNullable<EngineRunInput['agent']>): boolean {
+function toolOff(agent: NonNullable<EngineRunInput['agent']>, names: readonly string[]): boolean {
   const { tools, disallowedTools } = agent.definition;
-  const named = (disallowedTools ?? []).some(
-    (rule) => rule === 'WebSearch' || rule.startsWith('WebSearch('),
+  const denied = (disallowedTools ?? []).some((rule) =>
+    names.some((name) => rule === name || rule.startsWith(`${name}(`)),
   );
-  return !tools.includes('WebSearch') || named;
+  return !tools.some((tool) => names.includes(tool)) || denied;
 }
 
 function developerInstructions(input: EngineRunInput): string {
@@ -75,16 +77,25 @@ function developerInstructions(input: EngineRunInput): string {
 }
 
 function threadConfig(input: EngineRunInput, settings: ThreadSettings): ThreadConfig {
-  const { hookCommand, rulesFile } = settings;
-  const enforcing = rulesFile === null ? hookCommand : `${hookCommand} ${shellQuote(rulesFile)}`;
+  const { hookCommand, encodedRules } = settings;
+  const preToolUse =
+    encodedRules === null
+      ? { type: 'command', command: hookCommand }
+      : {
+          type: 'command',
+          command: `${hookCommand} ${shellQuote(encodedRules)}`,
+          onFailure: 'block',
+        };
+  const { agent } = input;
   return {
     bypass_hook_trust: true,
     hooks: {
-      PreToolUse: [{ matcher: '.*', hooks: [{ type: 'command', command: enforcing }] }],
+      PreToolUse: [{ matcher: '.*', hooks: [preToolUse] }],
       Stop: [{ hooks: [{ type: 'command', command: hookCommand }] }],
     },
     project_doc_fallback_filenames: ['CLAUDE.md'],
-    ...(input.agent !== undefined && webSearchOff(input.agent) ? { web_search: 'disabled' } : {}),
+    ...(agent !== undefined && toolOff(agent, ['WebSearch']) ? { web_search: 'disabled' } : {}),
+    ...(agent !== undefined && toolOff(agent, AGENT_TOOLS) ? { 'agents.enabled': false } : {}),
   };
 }
 

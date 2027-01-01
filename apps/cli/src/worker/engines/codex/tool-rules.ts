@@ -1,10 +1,7 @@
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import path from 'node:path';
-
 import type { AgentDefinition } from '../../../agents/definition.js';
 import { isRecord, isStringList } from '../../../domain/values.js';
 import { agentRules } from '../claude/invocation.js';
-import { WRITING_TOOLS } from './thread-config.js';
+import { AGENT_TOOLS, WRITING_TOOLS } from './thread-config.js';
 
 export interface ToolRules {
   readonly agent: string;
@@ -15,9 +12,11 @@ export interface ToolRules {
 
 const SHELL_TOOLS: readonly string[] = ['Bash', 'Read', 'Grep', 'Glob'];
 const PATCH_TOOL = 'apply_patch';
+const SPAWN_TOOL = 'spawn_agent';
 const MCP_PREFIX = 'mcp__';
 const SEGMENT_SEPARATORS = /;|&&?|\|\|?|\n|\(|\)|`/;
 const LEADING_ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=(?:"[^"]*"|'[^']*'|\S*)\s+/;
+const LEADING_REDIRECTION = /^\d*(?:&>>?|>>?|<<?|>&|<&)\s*\S+\s+/;
 const LEADING_WORD = /^(\S+)\s+/;
 const KEYWORDS: readonly string[] = [
   '!',
@@ -46,10 +45,6 @@ const WRAPPER_OPTION = /^(?:-\S*|\d+[smhd]?)$/;
 const PROGRAM_PATH = /^\\?(?:\S*\/)?/;
 const RULE = /^([^(]+)\((.*)\)$/s;
 
-export function toolRulesFile(runDir: string, task: string): string {
-  return path.join(runDir, `${task}.codex-rules.json`);
-}
-
 export function toolRulesOf(
   agent: { readonly name: string; readonly definition: AgentDefinition },
   home: string,
@@ -63,17 +58,12 @@ export function toolRulesOf(
   };
 }
 
-export function writeToolRules(file: string, rules: ToolRules): void {
-  mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
-  writeFileSync(file, JSON.stringify(rules), { mode: 0o600 });
+export function encodeToolRules(rules: ToolRules): string {
+  return Buffer.from(JSON.stringify(rules), 'utf8').toString('base64url');
 }
 
-export function removeToolRules(file: string): void {
-  rmSync(file, { force: true });
-}
-
-export function readToolRules(file: string): ToolRules {
-  const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'));
+export function decodeToolRules(encoded: string): ToolRules {
+  const parsed: unknown = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8'));
   if (
     !isRecord(parsed) ||
     typeof parsed.agent !== 'string' ||
@@ -81,7 +71,7 @@ export function readToolRules(file: string): ToolRules {
     !isStringList(parsed.mcpServers) ||
     !isStringList(parsed.disallowed)
   ) {
-    throw new Error('the tool rules file is not valid');
+    throw new Error('the tool rules are not valid');
   }
   return {
     agent: parsed.agent,
@@ -104,6 +94,8 @@ function leadingPrefix(
 ): { length: number; wrapped: boolean } | null {
   const assignment = LEADING_ASSIGNMENT.exec(rest);
   if (assignment !== null) return { length: assignment[0].length, wrapped };
+  const redirection = LEADING_REDIRECTION.exec(rest);
+  if (redirection !== null) return { length: redirection[0].length, wrapped };
   const word = LEADING_WORD.exec(rest);
   const name = word?.[1];
   if (word !== null && name !== undefined && WRAPPERS.includes(name)) {
@@ -138,7 +130,7 @@ function segmentsOf(command: string): string[] {
 
 function matchesCommand(specifier: string, segment: string): boolean {
   if (specifier.endsWith(':*')) {
-    return new RegExp(`^${globSource(specifier.slice(0, -2))}(?: .*)?$`, 's').test(segment);
+    return new RegExp(`^${globSource(specifier.slice(0, -2))}(?:\\s.*)?$`, 's').test(segment);
   }
   return new RegExp(`^${globSource(specifier)}$`, 's').test(segment);
 }
@@ -167,6 +159,7 @@ function namesTool(rule: string, toolName: string): boolean {
     return new RegExp(`^${globSource(rule)}$`).test(toolName) || toolName.startsWith(`${rule}__`);
   }
   if (isPatch(toolName)) return isPatch(rule);
+  if (toolName === SPAWN_TOOL) return rule === SPAWN_TOOL || AGENT_TOOLS.includes(rule);
   return rule === toolName;
 }
 
@@ -199,6 +192,9 @@ function capabilityRefusal(rules: ToolRules, toolName: string): string | null {
   }
   if (isPatch(toolName) && !rules.tools.some((tool) => WRITING_TOOLS.includes(tool))) {
     return refusal(rules, 'its tools list none that can change a file');
+  }
+  if (toolName === SPAWN_TOOL && !rules.tools.some((tool) => AGENT_TOOLS.includes(tool))) {
+    return refusal(rules, 'its tools list none that can start an agent');
   }
   if (toolName.startsWith(MCP_PREFIX)) {
     const server = mcpServerOf(toolName);

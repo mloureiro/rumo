@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -8,7 +8,7 @@ import { createCodexEngine } from '../src/worker/engines/codex/engine.ts';
 import type { EngineRunInput } from '../src/worker/engines/engine.ts';
 import {
   decideToolCall,
-  toolRulesFile,
+  encodeToolRules,
   toolRulesOf,
   type ToolRules,
 } from '../src/worker/engines/codex/tool-rules.ts';
@@ -49,6 +49,9 @@ describe('the tool rules of a Codex agent', () => {
     ['fed by xargs', 'find . -name "*.tmp" | xargs -0 rm -f', true],
     ['named by its path', '/bin/rm x', true],
     ['escaped with a backslash', '\\rm x', true],
+    ['followed by a tab', 'rm\t-rf x', true],
+    ['after a redirection', '2>/dev/null rm x', true],
+    ['after a spaced redirection', '> out.txt rm x', true],
     ['a command that only starts with the same letters', 'rmdir x', false],
     ['a command that mentions the word as an argument', 'git rm-free status', false],
     ['an unrelated command', 'ls -la', false],
@@ -80,6 +83,20 @@ describe('the tool rules of a Codex agent', () => {
     expect(
       decideToolCall(rules({ disallowed: ['Edit(src/**)'] }), 'apply_patch', { command: 'patch' }),
     ).toBeNull();
+  });
+
+  it('[cli-187] starting a Codex sub-agent needs Task or Agent in the tools, and a bare Task or Agent rule refuses it', () => {
+    const spawn = (overrides: Partial<ToolRules>) =>
+      decideToolCall(rules(overrides), 'spawn_agent', { message: 'go' });
+    expect(spawn({})).toBe('refused by agent coder: its tools list none that can start an agent');
+    expect(spawn({ tools: ['Bash', 'Task'] })).toBeNull();
+    expect(spawn({ tools: ['Agent'] })).toBeNull();
+    expect(spawn({ tools: ['Task'], disallowed: ['Agent'] })).toBe(
+      "refused by agent coder's rule Agent",
+    );
+    expect(spawn({ tools: ['Agent'], disallowed: ['Task'] })).toBe(
+      "refused by agent coder's rule Task",
+    );
   });
 
   it('[cli-187] a command given as words is read as one command line', () => {
@@ -148,8 +165,11 @@ describe('the tool rules of a Codex agent', () => {
 describe('the hook of a Codex agent run', () => {
   const rig = useRig();
 
-  async function hookContext(stdin: string) {
-    const made = await rig({ stdin });
+  async function hookContext(stdin: string, runTask?: string) {
+    const made = await rig({
+      stdin,
+      ...(runTask === undefined ? {} : { env: { RUMO_TASK: runTask } }),
+    });
     const ctx = buildContext(made.cli.test.rt, {});
     mkdirSync(ctx.dirs.run, { recursive: true });
     return { ...made, ctx };
@@ -158,15 +178,9 @@ describe('the hook of a Codex agent run', () => {
   const payload = (toolName: string, command: string, event = 'PreToolUse'): string =>
     JSON.stringify({ hook_event_name: event, tool_name: toolName, tool_input: { command } });
 
-  function rulesAt(dir: string, value: ToolRules): string {
-    const file = path.join(dir, 'rules.json');
-    writeFileSync(file, JSON.stringify(value));
-    return file;
-  }
-
   it('[cli-188] prints the deny answer naming the rule when a call is refused, and nothing for a call that is allowed', async () => {
     const refused = await hookContext(payload('Bash', 'ls && rm x'));
-    const file = rulesAt(refused.ctx.dirs.run, rules({ disallowed: ['Bash(rm:*)'] }));
+    const file = encodeToolRules(rules({ disallowed: ['Bash(rm:*)'] }));
     await runHook(refused.ctx, [refused.ctx.dirs.run, TASK, file]);
     expect(JSON.parse(refused.cli.stdout())).toEqual({
       hookSpecificOutput: {
@@ -179,26 +193,27 @@ describe('the hook of a Codex agent run', () => {
     await runHook(allowed.ctx, [
       allowed.ctx.dirs.run,
       TASK,
-      rulesAt(allowed.ctx.dirs.run, rules({ disallowed: ['Bash(rm:*)'] })),
+      encodeToolRules(rules({ disallowed: ['Bash(rm:*)'] })),
     ]);
     expect(allowed.cli.stdout()).toBe('');
   });
 
   it('[cli-188] decides only for a PreToolUse call', async () => {
     const stop = await hookContext(payload('Bash', 'rm x', 'Stop'));
-    const file = rulesAt(stop.ctx.dirs.run, rules({ disallowed: ['Bash(rm:*)'] }));
+    const file = encodeToolRules(rules({ disallowed: ['Bash(rm:*)'] }));
     await runHook(stop.ctx, [stop.ctx.dirs.run, TASK, file]);
     expect(stop.cli.stdout()).toBe('');
   });
 
   it.each([
-    ['a rules file that is not there', (dir: string) => path.join(dir, 'missing.json')],
-    ['a rules file that is not valid', (dir: string) => rulesAt(dir, {} as ToolRules)],
+    ['rules that are not encoded JSON', () => 'not-json'],
+    ['rules that are not valid', () => encodeToolRules({} as ToolRules)],
+    ['a call for another run', () => encodeToolRules(rules()), 'otherAAA'],
   ])(
     '[cli-188] exits 2 with the reason on stderr for %s, so the call is blocked',
-    async (_, make) => {
-      const { ctx, cli } = await hookContext(payload('Bash', 'ls'));
-      await expect(runHook(ctx, [ctx.dirs.run, TASK, make(ctx.dirs.run)])).rejects.toMatchObject({
+    async (_, make, task?: string) => {
+      const { ctx, cli } = await hookContext(payload('Bash', 'ls'), task);
+      await expect(runHook(ctx, [ctx.dirs.run, TASK, make()])).rejects.toMatchObject({
         exitCode: 2,
       });
       expect(cli.stderr()).toContain('rumo internal hook: ');
@@ -208,11 +223,11 @@ describe('the hook of a Codex agent run', () => {
 
   it('[cli-188] exits 2 for an input that is not a tool call object', async () => {
     const { ctx } = await hookContext('nonsense');
-    const file = rulesAt(ctx.dirs.run, rules());
+    const file = encodeToolRules(rules());
     await expect(runHook(ctx, [ctx.dirs.run, TASK, file])).rejects.toMatchObject({ exitCode: 2 });
   });
 
-  it('[cli-188] without a rules file prints nothing and never fails, whatever the call is', async () => {
+  it('[cli-188] without rules prints nothing and never fails, whatever the call is', async () => {
     const { ctx, cli } = await hookContext(payload('Bash', 'rm x'));
     await runHook(ctx, [ctx.dirs.run, TASK]);
     await runHook(ctx, ['relative', TASK]);
@@ -220,7 +235,7 @@ describe('the hook of a Codex agent run', () => {
   });
 });
 
-describe('the rules file of a run', () => {
+describe('the rules of a run', () => {
   const agent = {
     name: 'coder',
     definition: { description: 'd', tools: ['Bash'], disallowedTools: ['Bash(rm:*)'] },
@@ -254,16 +269,10 @@ describe('the rules file of a run', () => {
     return createCodexEngine(host).prepare(input);
   }
 
-  it('[cli-188] an agent run writes the file private to its owner and cleanup removes it; a user run writes none', () => {
+  it('[cli-188] an agent run writes no rules file, so no writable root holds what the hook enforces', () => {
     const runDir = path.join(tmpDir(), 'run');
-    const run = prepared(runDir, true);
-    const file = toolRulesFile(runDir, TASK);
-    expect(statSync(file).mode & 0o777).toBe(0o600);
-    expect(statSync(runDir).mode & 0o777).toBe(0o700);
-    run.cleanup();
-    expect(existsSync(file)).toBe(false);
-    const userDir = path.join(tmpDir(), 'run');
-    prepared(userDir, false);
-    expect(existsSync(userDir)).toBe(false);
+    mkdirSync(runDir);
+    prepared(runDir, true).cleanup();
+    expect(readdirSync(runDir)).toEqual([]);
   });
 });

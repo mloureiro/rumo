@@ -15,7 +15,7 @@ import {
   startCodexRun,
   type RunTiming,
 } from './run.js';
-import { removeToolRules, toolRulesFile, toolRulesOf, writeToolRules } from './tool-rules.js';
+import { encodeToolRules, toolRulesOf } from './tool-rules.js';
 import { writableRootsFor } from './writable-roots.js';
 
 const DEFAULT_TIMING: RunTiming = {
@@ -47,12 +47,10 @@ function prepareRun(input: EngineRunInput, host: EngineHost, timing: RunTiming):
         `Codex is not installed on ${machine}. Install it and sign in with \`codex login\`, then Retry.`,
     );
   }
-  const rules = input.agent === undefined ? null : toolRulesOf(input.agent, input.home);
-  const rulesFile = rules === null ? null : toolRulesFile(input.runDir, input.task);
-  if (rules !== null && rulesFile !== null) writeToolRules(rulesFile, rules);
   const settings = {
     hookCommand: input.hookCommand,
-    rulesFile,
+    encodedRules:
+      input.agent === undefined ? null : encodeToolRules(toolRulesOf(input.agent, input.home)),
     writableRoots: writableRootsFor({
       cwd: input.cwd,
       runDir: input.runDir,
@@ -61,9 +59,7 @@ function prepareRun(input: EngineRunInput, host: EngineHost, timing: RunTiming):
   };
   return {
     start: (onEvent) => startCodexRun({ input, host, settings, timing, onEvent }),
-    cleanup: () => {
-      if (rulesFile !== null) removeToolRules(rulesFile);
-    },
+    cleanup: () => undefined,
   };
 }
 

@@ -276,7 +276,11 @@ function runInput(fields: Partial<EngineRunInput> = {}): EngineRunInput {
 }
 
 const ROOTS = ['/repo/.git', '/state', '/run'];
-const settings = { hookCommand: "'rumo' 'internal' 'hook'", rulesFile: null, writableRoots: ROOTS };
+const settings = {
+  hookCommand: "'rumo' 'internal' 'hook'",
+  encodedRules: null,
+  writableRoots: ROOTS,
+};
 
 describe('the Codex sandbox of a run', () => {
   it('[cli-173] a user task runs with full access', () => {
@@ -376,9 +380,9 @@ describe('the thread parameters of a Codex run', () => {
     });
   });
 
-  it('[cli-174] an agent run gives the rules file to the hook of each tool call and not to the hook of the stop', () => {
+  it('[cli-174] an agent run puts its rules in the hook command of each tool call, blocks the call when that hook fails, and gives the stop the plain command', () => {
     const agent = { name: 'coder', definition: DEFINITION({ tools: ['Bash'] }) };
-    const enforcing = { ...settings, rulesFile: "/run/it's.codex-rules.json" };
+    const enforcing = { ...settings, encodedRules: 'eyJhIjoxfQ' };
     expect(threadParameters(runInput({ agent }), enforcing).config?.hooks).toEqual({
       PreToolUse: [
         {
@@ -386,7 +390,8 @@ describe('the thread parameters of a Codex run', () => {
           hooks: [
             {
               type: 'command',
-              command: `${settings.hookCommand} '/run/it'\\''s.codex-rules.json'`,
+              command: `${settings.hookCommand} 'eyJhIjoxfQ'`,
+              onFailure: 'block',
             },
           ],
         },
@@ -407,6 +412,23 @@ describe('the thread parameters of a Codex run', () => {
   ])('[cli-174] %s', (_, definition, expected) => {
     const agent = definition === undefined ? undefined : { name: 'a', definition };
     expect(threadParameters(runInput({ agent }), settings).config?.web_search).toBe(expected);
+  });
+
+  it.each([
+    ['a user task keeps sub-agents', undefined, undefined],
+    ['an agent without Task or Agent turns them off', DEFINITION({ tools: ['Bash'] }), false],
+    ['an agent with Task keeps them', DEFINITION({ tools: ['Bash', 'Task'] }), undefined],
+    ['an agent with Agent keeps them', DEFINITION({ tools: ['Agent'] }), undefined],
+    [
+      'an agent that lists Task and denies Agent turns them off',
+      DEFINITION({ tools: ['Task'], disallowedTools: ['Agent'] }),
+      false,
+    ],
+  ])('[cli-174] %s', (_, definition, expected) => {
+    const agent = definition === undefined ? undefined : { name: 'a', definition };
+    expect(threadParameters(runInput({ agent }), settings).config?.['agents.enabled']).toBe(
+      expected,
+    );
   });
 });
 
