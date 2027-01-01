@@ -597,7 +597,7 @@ describe('rumo schedules', () => {
     expect(sent()).toHaveLength(3);
   });
 
-  it('[cli-180] edit --agent copies the key of a Codex agent when --engine is not given, and leaves the engine alone otherwise', async () => {
+  it('[cli-180] edit --agent copies the engine key of the new agent when --engine is not given, and clears the engine for an agent without one or for none', async () => {
     const { stub, cli, first } = await seeded(undefined, AGENTS);
     const sent = () =>
       stub.bodies('edit-schedule').map((body) => body.settings as { engine?: unknown });
@@ -610,8 +610,8 @@ describe('rumo schedules', () => {
     const [copied, chosen, plain, none] = sent();
     expect(copied?.engine).toBe('codex');
     expect(chosen?.engine).toBe('claude');
-    expect(plain).not.toHaveProperty('engine');
-    expect(none).not.toHaveProperty('engine');
+    expect(plain).toHaveProperty('engine', null);
+    expect(none).toHaveProperty('engine', null);
   });
 
   it('[cli-180] edit --agent on a server without engines sends no engine and still succeeds', async () => {

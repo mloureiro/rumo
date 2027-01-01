@@ -183,8 +183,8 @@ async function changeSettings(
   if (touched.length === 0) return undefined;
 
   const agentCopy =
-    options.agent !== undefined && options.agent !== 'none' && s.supports('engines')
-      ? agentEngine(ctx, options.agent)
+    options.agent !== undefined && s.supports('engines')
+      ? (agentEngine(ctx, options.agent === 'none' ? undefined : options.agent) ?? null)
       : undefined;
   const engine =
     options.engine === undefined
