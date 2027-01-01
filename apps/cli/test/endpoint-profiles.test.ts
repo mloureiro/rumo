@@ -190,6 +190,21 @@ describe('rumo engines profile', () => {
     }
   });
 
+  it('[cli-198] reads a store whose URL carries user info as no version 1 file', async () => {
+    const test = runtime();
+    expect(await add(test, 'kimi', ...ALL_MODELS)).toBe(0);
+    const stored = readFileSync(storeOf(test), 'utf8').replace(
+      URL,
+      'https://user:secret@gateway.example/anthropic',
+    );
+    writeFileSync(storeOf(test), stored, { mode: 0o600 });
+
+    const read = readEndpointProfiles(test.path('config'));
+    expect(read.profiles).toEqual([]);
+    expect(read.problem).toContain('is not a version 1 endpoint profiles file');
+    expect(read.problem).not.toContain('secret');
+  });
+
   it('[cli-199] refuses an existing name without --replace, replaces with it and removes', async () => {
     const test = runtime();
     expect(await add(test, 'kimi', ...ALL_MODELS)).toBe(0);

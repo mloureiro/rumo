@@ -30,7 +30,7 @@ export interface EndpointProfile {
 
 const storedProfile = z
   .object({
-    baseUrl: z.string().min(1),
+    baseUrl: z.string().refine(acceptedBaseUrl),
     key: z.string().min(1).max(KEY_MAX).regex(KEY_CHARACTERS),
     models: z
       .object({
@@ -83,6 +83,15 @@ export function checkBaseUrl(raw: string): string {
     );
   }
   return `${url.protocol}//${url.host}${url.pathname.replace(/\/+$/, '')}`;
+}
+
+function acceptedBaseUrl(raw: string): boolean {
+  try {
+    checkBaseUrl(raw);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function checkProfile(profile: EndpointProfile): EndpointProfile {
