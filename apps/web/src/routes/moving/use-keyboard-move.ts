@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 
-import { boxOf, type BoxGroups } from '../board/boxes.js';
+import { boxLabel, boxOf, type BoxGroups } from '../board/boxes.js';
 import { canDragFrom } from '../board/columns.js';
 import { cardUid, type BoardCard } from '../../tasks/card-model.js';
 import type { DropAt, MoveBox, MovePlan } from './drag-plan.js';
@@ -50,6 +50,8 @@ export interface KeyboardMove {
   cancel(): void;
 }
 
+const NO_PLACES_IN_BLOCKED = 'Blocked has no places to move to.';
+
 const controlUnder = (target: EventTarget): CardControl | null => {
   const found = target instanceof Element ? target.closest('[data-move-focus]') : null;
   const control = found?.getAttribute('data-move-focus');
@@ -92,6 +94,11 @@ export function useKeyboardMove(options: KeyboardOptions): KeyboardMove {
   const positionIn = (moving: BoardCard, box: MoveBox): number =>
     boxes[box].findIndex((other) => cardUid(other) === cardUid(moving));
 
+  const describeAt = (moving: BoardCard, box: MoveBox, slot: DropAt): string =>
+    box === 'blocked'
+      ? `${boxLabel(box)}: ${positionIn(moving, box) + 1} of ${boxes[box].length}.`
+      : describe(moving, planAt(moving)(box, slot));
+
   const nextTo = (moving: BoardCard): string | null => {
     const box = boxOf(moving);
     const at = positionIn(moving, box);
@@ -122,7 +129,7 @@ export function useKeyboardMove(options: KeyboardOptions): KeyboardMove {
       control,
     });
     focus.keep({ uid, control, next: nextTo(moving), box: from });
-    announced.current = describe(moving, planAt(moving)(from, slot));
+    announced.current = describeAt(moving, from, slot);
     mover.say(`${moving.title} lifted. ${announced.current}`);
   };
 
@@ -146,7 +153,7 @@ export function useKeyboardMove(options: KeyboardOptions): KeyboardMove {
     const current = holding.current;
     if (current === null) return;
     hold({ ...current, box, slot });
-    announced.current = describe(moving, planAt(moving)(box, slot));
+    announced.current = describeAt(moving, box, slot);
     mover.say(announced.current);
   };
 
@@ -154,7 +161,7 @@ export function useKeyboardMove(options: KeyboardOptions): KeyboardMove {
     const at = planAt(moving);
     const plan = at(current.box, current.slot);
     if (plan.kind !== 'place') {
-      mover.say(describe(moving, plan));
+      mover.say(current.box === 'blocked' ? NO_PLACES_IN_BLOCKED : describe(moving, plan));
       return;
     }
     const here = { slot: current.slot === 'own' ? plan.index : (current.slot ?? plan.index), plan };
@@ -219,7 +226,9 @@ export function useKeyboardMove(options: KeyboardOptions): KeyboardMove {
   }, [lost, held, hold, report]);
 
   const shown =
-    lost !== null || card === undefined || planned === null ? null : describe(card, planned);
+    lost !== null || card === undefined || held === null
+      ? null
+      : describeAt(card, held.box, held.slot);
   const { say } = mover;
   useEffect(() => {
     if (shown === null || shown === announced.current) return;

@@ -200,6 +200,12 @@
   --col-tone: var(--rumo-status-todo);
 }
 
+.rumo-col[data-column='blocked'],
+.rumo-rail [data-box='blocked'],
+.rumo-jump[data-box='blocked'] {
+  --col-tone: var(--rumo-text-muted);
+}
+
 .rumo-col[data-column='running'],
 .rumo-rail [data-box='running'],
 .rumo-jump[data-box='running'] {

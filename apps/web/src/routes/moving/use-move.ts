@@ -10,7 +10,7 @@ import { useCallback, useState } from 'react';
 import { callRoute } from '../../auth/api.js';
 import { failureSentence, useToasts, WHEN_RUNNING } from '../../components/index.js';
 import { usePromptOf, useTaskWrite, type BoardSource } from '../board/board-data.js';
-import { boxLabel, boxOf, type BoxGroups } from '../board/boxes.js';
+import { boxLabel, boxOf, todoLandingOf, type BoxGroups } from '../board/boxes.js';
 import { useMarkSeen } from '../list/proposal-seen.js';
 import { featuresOf, useServers } from '../../servers/index.js';
 import {
@@ -32,7 +32,7 @@ import {
   type PlanCard,
   type TopPlan,
 } from './drag-plan.js';
-import { movedSentence, type MoveNames } from './move-words.js';
+import { movedSentence, startedSentence, type MoveNames } from './move-words.js';
 import { useKeepFocus, type KeptFocus } from './use-keep-focus.js';
 import { placedCards } from './placed-cards.js';
 
@@ -81,14 +81,29 @@ const planCardOf = (card: BoardCard): PlanCard => ({
   notBefore: card.task.notBefore,
 });
 
+const queuedAmongBlocked = (
+  card: BoardCard,
+  boxes: BoxGroups,
+): { readonly card: BoardCard; readonly boxes: BoxGroups } =>
+  boxOf(card) === 'blocked'
+    ? { card: { ...card, blockers: [] }, boxes: { ...boxes, todo: boxes.blocked } }
+    : { card, boxes };
+
 export function originAnchors(plan: Mover['plan'], card: BoardCard, boxes: BoxGroups): Anchors {
-  const from = boxOf(card);
-  const own = boxes[from].filter((other) => other.serverId === card.serverId);
+  const queued = queuedAmongBlocked(card, boxes);
+  const from = boxOf(queued.card);
+  const box = queued.boxes[from];
+  const own = box.filter((other) => other.serverId === card.serverId);
   const at = own.findIndex((other) => cardUid(other) === cardUid(card));
-  const start = boxes[from].findIndex((other) => other.serverId === card.serverId);
-  const origin = plan(card, from, start + at, boxes);
+  const start = box.findIndex((other) => other.serverId === card.serverId);
+  const origin = plan(queued.card, from, start + at, queued.boxes);
   return origin.kind === 'place' ? origin.anchors : {};
 }
+
+const queuedFrom = (box: MoveBox): boolean => box === 'todo' || box === 'blocked';
+
+const landingOf = (card: BoardCard, planned: PlacePlan | TopPlan): MoveBox =>
+  planned.box === 'todo' ? todoLandingOf(card) : planned.box;
 
 const ENDS_WATCHES: readonly MoveBox[] = ['backlog', 'done', 'closed'];
 
@@ -98,11 +113,11 @@ const ENDS_WATCHES: readonly MoveBox[] = ['backlog', 'done', 'closed'];
 const cannotUndo = (card: BoardCard, box: MoveBox, now: number): boolean => {
   const from = boxOf(card);
   if (card.watches > 0 && ENDS_WATCHES.includes(box)) return true;
-  if (from === 'todo' && box !== 'todo' && card.task.scheduleId !== null) return true;
+  if (queuedFrom(from) && box !== 'todo' && card.task.scheduleId !== null) return true;
   if (box === from || box === 'closed') return false;
   if (from === 'needs-me') return card.task.openQuestion;
   return (
-    from === 'todo' &&
+    queuedFrom(from) &&
     (card.task.paused ||
       card.task.woken ||
       (card.task.notBefore !== null && Date.parse(card.task.notBefore) > now))
@@ -316,7 +331,8 @@ export function useMove(context: MoveContext): Mover {
     clear();
     const names = namesFor(card);
     const before = { box: from, priority: card.task.priority };
-    const sentence = movedSentence(card.title, planned, before, names);
+    const landing = landingOf(card, planned);
+    const sentence = movedSentence(card.title, planned, before, names, landing);
     const priority = planned.kind === 'place' ? planned.priority : card.task.priority;
     const origin = originAnchors(plan, card, boxes);
     const status =
@@ -351,7 +367,7 @@ export function useMove(context: MoveContext): Mover {
       source,
       card.task.id,
       sentence,
-      { box: planned.box, priority },
+      { box: landing, priority },
       cannotUndo(card, planned.box, now) ? null : () => undoMove(source, card, planned, origin),
     );
   };
@@ -394,11 +410,12 @@ export function useMove(context: MoveContext): Mover {
       report(sentenceOf(card.title, failed.cause, lead), cardUid(card));
       return;
     }
+    const landing = anyway ? 'todo' : todoLandingOf(card);
     await offerUndo(
       source,
       card.task.id,
-      `${card.title} started. It is in Todo.`,
-      { box: 'todo', priority: planned.priority },
+      startedSentence(card.title, landing),
+      { box: landing, priority: planned.priority },
       null,
     );
   };

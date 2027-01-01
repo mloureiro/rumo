@@ -24,6 +24,7 @@ const GROUPS = [
   'Proposed by agents',
   'Backlog',
   'Todo',
+  'Blocked',
   'Running',
   'Waiting',
   'Needs me',
@@ -128,7 +129,7 @@ describe('the address and the chips', () => {
   });
 
   it('[web-471] drops an unknown status from the address and keeps another parameter on a chip', async () => {
-    const { user, router } = openList('/list?status=blocked,done&x=1');
+    const { user, router } = openList('/list?status=stuck,done&x=1');
     await chips();
     expect(pressedChips()).toEqual(['Done']);
 
@@ -139,12 +140,12 @@ describe('the address and the chips', () => {
 });
 
 describe('groups', () => {
-  it('[web-472] shows all eight in order, each empty one with its sentence or its add box', async () => {
+  it('[web-472] shows every group but an empty Blocked in order, each empty one with its sentence or its add box', async () => {
     openList();
     await group('Closed');
     await screen.findByText('There are no closed tasks.');
 
-    expect(shownGroups()).toEqual(GROUPS);
+    expect(shownGroups()).toEqual(GROUPS.filter((name) => name !== 'Blocked'));
     expect(screen.getByRole('button', { name: 'New task in Backlog' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'New task in Todo' })).toBeEnabled();
     for (const sentence of [
@@ -156,6 +157,41 @@ describe('groups', () => {
     ]) {
       expect(screen.getByText(sentence)).toBeVisible();
     }
+  });
+
+  it('[web-773] puts a task waiting on another in the Blocked group after Todo, with its chip, and no other', async () => {
+    world.features = ['proposal-seen', 'dependencies'];
+    await world.seed({ id: 'r1', title: 'The blocker', status: 'running' });
+    await world.seed({ id: 't1', title: 'Waits', status: 'todo' });
+    await world.seed({ id: 't2', title: 'Free', status: 'todo' });
+    world.dependencies.set('t1', ['r1']);
+    openList();
+
+    const blocked = await group('Blocked');
+    await rowOf('Free');
+
+    expect(shownGroups()).toEqual(GROUPS);
+    expect(within(blocked).getByRole('listitem', { name: 'Waits' })).toBeInTheDocument();
+    expect(within(await group('Todo')).queryByRole('listitem', { name: 'Waits' })).toBeNull();
+    const labels = within(screen.getByRole('group', { name: 'Filters' }))
+      .getAllByRole('button')
+      .map((button) => button.textContent);
+    expect(labels.slice(0, 5)).toEqual(['All', 'Proposals', 'Backlog', 'Todo1', 'Blocked1']);
+  });
+
+  it('[web-773] hides Blocked while nothing is blocked, unless its chip is on, and then says so', async () => {
+    world.features = ['proposal-seen', 'dependencies'];
+    await world.seed({ id: 't2', title: 'Free', status: 'todo' });
+    const { user } = openList();
+    await rowOf('Free');
+
+    expect(shownGroups()).not.toContain('Blocked');
+
+    await user.click(chip('Blocked'));
+
+    const blocked = await group('Blocked');
+    expect(within(blocked).getByText('No task waits for another.')).toBeVisible();
+    expect(within(blocked).queryByRole('button', { name: /New task/ })).toBeNull();
   });
 
   it('[web-473] asks for closed tasks only while the Closed group shows, over one open-task poll', async () => {
@@ -324,7 +360,7 @@ describe('a usage hold on a row', () => {
     await world.seed({ id: 'b0', title: 'The blocker', status: 'running' });
     await world.seed({ id: 't1', title: 'Held back', status: 'todo', labels: ['frontend'] });
     world.dependencies.set('t1', ['b0']);
-    openList('/list?status=todo');
+    openList('/list?status=blocked');
 
     await waitFor(async () =>
       expect((await rowOf('Held back')).textContent).toMatch(

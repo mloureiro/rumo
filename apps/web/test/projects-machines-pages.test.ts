@@ -71,7 +71,7 @@ describe('the project page', () => {
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/list'));
     expect(router.state.location.search).toBe(
-      '?status=proposals,backlog,todo,running,waiting,needs-me,done',
+      '?status=proposals,backlog,todo,blocked,running,waiting,needs-me,done',
     );
     expect(await screen.findByRole('link', { name: /Alpha chore/ })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Home chore/ })).not.toBeInTheDocument();

@@ -80,6 +80,11 @@
   color: var(--rumo-status-todo);
 }
 
+[data-tone='blocked'] > svg,
+[data-tone='blocked'] .rumo-list-head-icon {
+  color: var(--rumo-text-muted);
+}
+
 [data-tone='running'] > svg,
 [data-tone='running'] .rumo-list-head-icon {
   color: var(--rumo-status-running);

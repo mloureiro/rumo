@@ -33,7 +33,7 @@ test.describe('dependencies', () => {
     worker = null;
   });
 
-  test('[api-138] a task that waits for another sits in Todo unstarted until that task is Done, then a worker starts it', async ({
+  test('[api-138] a task that waits for another sits unstarted until that task is Done, then a worker starts it', async ({
     page,
   }) => {
     test.setTimeout(RUN_TIMEOUT_MS * 3);
@@ -55,7 +55,10 @@ test.describe('dependencies', () => {
     await account.user.ok('client.tasks.move', { id: waiter, status: 'todo' });
 
     await openBoard(page, account);
-    const waiting = cardIn(page, 'todo', waiterTitle);
+    const waiting = page
+      .getByRole('region', { name: /^blocked/i })
+      .getByRole('article')
+      .filter({ hasText: waiterTitle });
     await expect(waiting).toBeVisible({ timeout: UI_TIMEOUT_MS });
     await expect(waiting).toContainText(`Waits for ${blockerTitle}`);
 
