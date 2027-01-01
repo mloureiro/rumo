@@ -79,6 +79,24 @@ describe('what a tick asks for and claims by engine', () => {
     expect(claimed(stub)).toEqual(['codexAAA']);
     expect(stub.bodies('claim-task')[0]?.engines).toEqual(['claude', 'codex']);
   });
+
+  it('[cli-228] a task whose agent says Codex is left by a machine without Codex and claimed by one with it, with Codex in the claim list', async () => {
+    reported.extra = [];
+    const { stub, cli } = await rig({
+      env: PROCESS,
+      config:
+        'agents:\n  coder:\n    description: writes code\n    tools: [Bash]\n    engine: codex\n',
+    });
+    await stub.addTask({ id: 'codexAgt', status: 'todo', agent: 'coder' });
+    expect(await cli.run('internal', 'dispatch')).toBe(0);
+    expect(claimed(stub)).toEqual([]);
+    expect(stub.tasks.get('codexAgt')?.status).toBe('todo');
+    expect(cli.stdout()).toContain('SKIP codexAgt runs on codex, which this machine does not have');
+    reported.extra = [CODEX];
+    expect(await cli.run('internal', 'dispatch')).toBe(0);
+    expect(claimed(stub)).toEqual(['codexAgt']);
+    expect(stub.bodies('claim-task')[0]?.engines).toEqual(['claude', 'codex']);
+  });
 });
 
 const KIMI: EndpointProfile = {

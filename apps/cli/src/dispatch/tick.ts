@@ -68,10 +68,8 @@ function pinnedElsewhere(task: OpenTask['wire'], machine: string): string | unde
   return pin !== null && pin !== machine ? `pinned to ${pin}` : undefined;
 }
 
-function pinnedProfile(wire: OpenTask['wire'], machine: string): boolean {
-  return (
-    pinnedTo(wire) === machine && parseEngineValue(effectiveEngine(wire.engine)).option !== null
-  );
+function pinnedProfile(wire: OpenTask['wire'], engine: string, machine: string): boolean {
+  return pinnedTo(wire) === machine && parseEngineValue(engine).option !== null;
 }
 
 type Verdict =
@@ -81,6 +79,7 @@ type Verdict =
 function judge(
   env: TickEnv,
   task: OpenTask,
+  engine: string,
   active: ReadonlySet<string>,
   claimable: readonly string[] | null,
 ): Verdict {
@@ -99,8 +98,11 @@ function judge(
   if (unreadable.length > 0) {
     return { kind: 'skip', why: `cannot decrypt its ${unreadable.join(' and ')}` };
   }
-  const engine = effectiveEngine(wire.engine);
-  if (claimable !== null && !claimable.includes(engine) && !pinnedProfile(wire, env.s.machine)) {
+  if (
+    claimable !== null &&
+    !claimable.includes(engine) &&
+    !pinnedProfile(wire, engine, env.s.machine)
+  ) {
     return { kind: 'skip', why: `runs on ${engine}, which this machine does not have` };
   }
   const elsewhere = pinnedElsewhere(wire, env.s.machine);
@@ -135,15 +137,14 @@ function order(tasks: readonly OpenTask[]): OpenTask[] {
 async function attemptClaim(
   env: TickEnv,
   task: OpenTask,
+  engine: string,
   claimable: readonly string[] | null,
 ): Promise<OpenTask['wire'] | 'no-directory' | null> {
   try {
     const claimed = await env.s.command(claimTaskRoute, {
       id: task.id,
       machine: env.s.machine,
-      ...(claimable === null
-        ? {}
-        : { engines: [...new Set([...claimable, effectiveEngine(task.wire.engine)])] }),
+      ...(claimable === null ? {} : { engines: [...new Set([...claimable, engine])] }),
     });
     return claimed ?? task.wire;
   } catch (error) {
@@ -252,10 +253,16 @@ export async function runTick(env: TickEnv): Promise<TickResult> {
     };
   });
 
+  const agents = localAgents(ctx.dirs.config);
+  const todo = order(listed.filter((candidate) => candidate.wire.status === 'todo'));
+  const runEngines = new Map(
+    todo.map((task) => [task, effectiveEngine(runEngineValue(task.wire, task.agent, agents))]),
+  );
+  const runEngineOf = (task: OpenTask) => runEngines.get(task) ?? DEFAULT_ENGINE;
   const eligible: OpenTask[] = [];
   const delayed: Date[] = [];
-  for (const task of order(listed.filter((candidate) => candidate.wire.status === 'todo'))) {
-    const verdict = judge(env, task, new Set(activeWorkers), claimable);
+  for (const task of todo) {
+    const verdict = judge(env, task, runEngineOf(task), new Set(activeWorkers), claimable);
     if (verdict.kind === 'eligible') {
       eligible.push(task);
       continue;
@@ -285,11 +292,6 @@ export async function runTick(env: TickEnv): Promise<TickResult> {
   };
   const claude = usageOf(DEFAULT_ENGINE);
   const lowest = limits?.priority ?? 'urgent';
-  const agents = localAgents(ctx.dirs.config);
-  const runEngines = new Map(
-    eligible.map((task) => [task, runEngineValue(task.wire, task.agent, agents) ?? DEFAULT_ENGINE]),
-  );
-  const runEngineOf = (task: OpenTask) => runEngines.get(task) ?? DEFAULT_ENGINE;
   const held = eligible.filter(
     (task) =>
       usageOf(runEngineOf(task)).reached.length > 0 && isBelowPriority(task.wire.priority, lowest),
@@ -329,7 +331,7 @@ export async function runTick(env: TickEnv): Promise<TickResult> {
       });
       continue;
     }
-    const claimed = await attemptClaim(env, task, claimable);
+    const claimed = await attemptClaim(env, task, runEngineOf(task), claimable);
     if (claimed === 'no-directory') {
       log(`SKIP ${task.id} ${NO_DIRECTORY_IN_PROJECT}`);
       continue;
