@@ -39,11 +39,14 @@ import {
   isBelowPriority,
   reachedWindows,
   sendUsage,
+  type ReachedWindow,
+  type StoredUsage,
 } from './usage.js';
 import {
   claimableEngines,
   engineHost,
   localEngines,
+  parseEngineValue,
   selectEngine,
 } from '../worker/engines/registry.js';
 import { releaseFinishedWorktrees } from './worktrees.js';
@@ -58,6 +61,10 @@ function pinnedElsewhere(task: OpenTask['wire'], machine: string): string | unde
       task.legacyDirectory !== null ||
       (task.next === 'resume' && task.sessionId !== null));
   return pinned ? `pinned to ${task.machine}` : undefined;
+}
+
+function pinnedProfile(wire: OpenTask['wire'], machine: string): boolean {
+  return wire.machine === machine && parseEngineValue(effectiveEngine(wire.engine)).option !== null;
 }
 
 type Verdict =
@@ -86,7 +93,7 @@ function judge(
     return { kind: 'skip', why: `cannot decrypt its ${unreadable.join(' and ')}` };
   }
   const engine = effectiveEngine(wire.engine);
-  if (claimable !== null && !claimable.includes(engine)) {
+  if (claimable !== null && !claimable.includes(engine) && !pinnedProfile(wire, env.s.machine)) {
     return { kind: 'skip', why: `runs on ${engine}, which this machine does not have` };
   }
   const elsewhere = pinnedElsewhere(wire, env.s.machine);
@@ -127,7 +134,9 @@ async function attemptClaim(
     const claimed = await env.s.command(claimTaskRoute, {
       id: task.id,
       machine: env.s.machine,
-      ...(claimable === null ? {} : { engines: [...claimable] }),
+      ...(claimable === null
+        ? {}
+        : { engines: [...new Set([...claimable, effectiveEngine(task.wire.engine)])] }),
     });
     return claimed ?? task.wire;
   } catch (error) {
@@ -180,7 +189,9 @@ export async function runTick(env: TickEnv): Promise<TickResult> {
     log(`WARN delivering kept messages failed: ${message(error)}`);
   }
 
-  const engines = localEngines(host);
+  const engines = localEngines(host, (line) => {
+    log(`WARN ${line}`);
+  });
   const claimable = s.supports('engines') ? claimableEngines(engines) : null;
   const listed = await Promise.all(
     (
@@ -248,13 +259,31 @@ export async function runTick(env: TickEnv): Promise<TickResult> {
   }
 
   const usage = selectEngine(null, host).usage?.read() ?? {};
+  const reachedByEngine = new Map<string, ReachedWindow[]>();
+  const reachedFor = (task: OpenTask): ReachedWindow[] => {
+    const engine = effectiveEngine(task.wire.engine);
+    const known = reachedByEngine.get(engine);
+    if (known !== undefined) return known;
+    let reading: StoredUsage;
+    try {
+      reading = selectEngine(engine, host).usage?.read() ?? {};
+    } catch {
+      reading = {};
+    }
+    const windows =
+      config.usageLimits === null
+        ? []
+        : reachedWindows({ limits: config.usageLimits, usage: reading, now: env.now() });
+    reachedByEngine.set(engine, windows);
+    return windows;
+  };
   const reached =
     config.usageLimits === null
       ? []
       : reachedWindows({ limits: config.usageLimits, usage, now: env.now() });
   const lowest = config.usageLimits?.priority ?? 'urgent';
   const held = eligible.filter(
-    (task) => reached.length > 0 && isBelowPriority(task.wire.priority, lowest),
+    (task) => reachedFor(task).length > 0 && isBelowPriority(task.wire.priority, lowest),
   );
   const candidates = eligible.filter((task) => !held.includes(task));
   if (held.length > 0)

@@ -9,7 +9,7 @@ import { readLocalDirectories } from '../../directories/local.js';
 import { ApiError } from '../../transport/errors.js';
 import { engineHost, selectEngine } from '../../worker/engines/registry.js';
 import type { Context } from '../context.js';
-import { refuseInRun, resolveTask, session } from './support.js';
+import { fetchTask, refuseInRun, resolveTask, session } from './support.js';
 
 export interface AttachOptions {
   readonly fork?: boolean;
@@ -44,7 +44,8 @@ export async function runAttach(
     }
     throw error;
   }
-  const engine = selectEngine(null, engineHost(ctx));
+  const task = await fetchTask(s, id);
+  const engine = selectEngine(task.wire.engine ?? null, engineHost(ctx));
   if (wire.sessionId === null) {
     throw new UsageError(`${id} has no ${engine.labels.session} to attach to`);
   }

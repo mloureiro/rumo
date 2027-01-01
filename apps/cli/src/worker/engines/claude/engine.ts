@@ -16,8 +16,10 @@ import type {
 } from '../engine.js';
 import { claudeAttachArguments } from './attach.js';
 import { openChannel } from './channel.js';
-import { claudeFailureReason } from './failure.js';
+import { claudeFailureReason, profileFailureReason } from './failure.js';
 import { claudeArguments } from './invocation.js';
+import { endpointEnvironment } from './profile-environment.js';
+import { profileEngineValue, type EndpointProfile } from './profiles.js';
 import { probeClaude } from './probe.js';
 import { CLAUDE_PROGRAM as PROGRAM } from './program.js';
 import { claudeSkillRoots } from './skills.js';
@@ -36,6 +38,7 @@ const defaultStarter: ProcessStarter = (args, options) =>
 function startRun(
   args: readonly string[],
   input: EngineRunInput,
+  environment: Record<string, string | undefined>,
   host: EngineHost,
   onEvent: (event: EngineEvent) => void,
 ): EngineRun {
@@ -45,7 +48,7 @@ function startRun(
     {
       cwd: input.cwd,
       env: {
-        ...input.env,
+        ...environment,
         // Print mode kills background work 10 minutes after the last turn; 0 waits for it.
         CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS: '0',
       },
@@ -75,7 +78,12 @@ function startRun(
   return { channel, processGroup: child.pid, exited, drained };
 }
 
-function prepareRun(input: EngineRunInput, host: EngineHost): PreparedRun {
+function prepareRun(
+  input: EngineRunInput,
+  host: EngineHost,
+  profile: EndpointProfile | undefined,
+): PreparedRun {
+  const environment = profile === undefined ? input.env : endpointEnvironment(input.env, profile);
   const agentsPath = path.join(input.runDir, `${input.task}.agents`);
   const invocation = claudeArguments({
     run: input.plan,
@@ -92,26 +100,28 @@ function prepareRun(input: EngineRunInput, host: EngineHost): PreparedRun {
     writeFileSync(invocation.agentsFile.path, invocation.agentsFile.content, { mode: 0o600 });
   }
   return {
-    start: (onEvent) => startRun(invocation.args, input, host, onEvent),
+    start: (onEvent) => startRun(invocation.args, input, environment, host, onEvent),
     cleanup: () => {
       rmSync(agentsPath, { force: true });
     },
   };
 }
 
-export function createClaudeEngine(host: EngineHost): Engine {
+export function createClaudeEngine(host: EngineHost, profile?: EndpointProfile): Engine {
   return {
-    value: 'claude',
+    value: profile === undefined ? 'claude' : profileEngineValue(profile.name),
     labels: { name: 'Claude Code', program: PROGRAM, session: 'Claude session' },
-    usage: fileUsageStore(usageFile(host.stateDir)),
+    usage: profile === undefined ? fileUsageStore(usageFile(host.stateDir)) : null,
     probe: () => probeClaude(host.rt.exec),
     newSessionId: () => randomUUID(),
-    prepare: (input) => prepareRun(input, host),
-    failureReason: claudeFailureReason,
-    attachCommand: (sessionId, options) => ({
-      program: PROGRAM,
-      args: claudeAttachArguments(sessionId, options),
-    }),
+    prepare: (input) => prepareRun(input, host, profile),
+    failureReason: profile === undefined ? claudeFailureReason : profileFailureReason(profile),
+    attachCommand: (sessionId, options) =>
+      profile === undefined
+        ? { program: PROGRAM, args: claudeAttachArguments(sessionId, options) }
+        : {
+            refused: `This task runs on endpoint profile ${profile.name}; attaching opens Claude Code at Anthropic, which would resume the session on another endpoint. Answer the task on the board to resume it there.`,
+          },
     skillRoots: () => claudeSkillRoots(host.rt),
   };
 }
