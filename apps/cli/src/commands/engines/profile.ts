@@ -1,11 +1,13 @@
 import { CliError, UsageError } from '../../errors.js';
 import {
   PROFILE_ALIASES,
+  checkEndpointProfileDraft,
   profileEngineValue,
   readEndpointProfiles,
   removeEndpointProfile,
   saveEndpointProfile,
   type EndpointProfile,
+  type EndpointProfileDraft,
 } from '../../worker/engines/claude/profiles.js';
 import type { Context } from '../context.js';
 import { readSecretFromFile } from '../setup/init.js';
@@ -56,16 +58,16 @@ export async function runProfileAdd(
   options: ProfileAddOptions,
 ): Promise<void> {
   refuseInRun(ctx, 'rumo engines profile add');
-  const models = modelsOf(options);
-  const key = await keyOf(ctx, name, options);
-  const profile: EndpointProfile = {
+  const replace = options.replace === true;
+  const draft: EndpointProfileDraft = {
     name,
     baseUrl: options.baseUrl,
-    key,
-    models,
+    models: modelsOf(options),
     structuredOutputs: options.structuredOutputs === true,
   };
-  saveEndpointProfile(ctx.dirs.config, profile, options.replace === true, ctx.dryRun);
+  checkEndpointProfileDraft(ctx.dirs.config, draft, replace);
+  const key = await keyOf(ctx, name, options);
+  saveEndpointProfile(ctx.dirs.config, { ...draft, key }, replace, ctx.dryRun);
   if (ctx.dryRun) {
     ctx.out(`DRY save endpoint profile ${name}`);
     return;

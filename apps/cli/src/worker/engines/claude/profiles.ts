@@ -28,6 +28,8 @@ export interface EndpointProfile {
   readonly structuredOutputs: boolean;
 }
 
+export type EndpointProfileDraft = Omit<EndpointProfile, 'key'>;
+
 const storedProfile = z
   .object({
     baseUrl: z.string().refine(acceptedBaseUrl),
@@ -94,25 +96,27 @@ function acceptedBaseUrl(raw: string): boolean {
   }
 }
 
-function checkProfile(profile: EndpointProfile): EndpointProfile {
+function checkDraft<T extends EndpointProfileDraft>(profile: T): T {
   if (!PROFILE_NAME.test(profile.name)) {
     throw new UsageError(
       `the profile name ${JSON.stringify(profile.name.slice(0, 40))} must be lowercase letters, digits and dashes, at most 32 characters`,
     );
   }
   const baseUrl = checkBaseUrl(profile.baseUrl);
-  const { key } = profile;
-  if (key.trim() === '') throw new UsageError('the key is empty');
-  if (key.length > KEY_MAX) throw new UsageError(`the key is longer than ${KEY_MAX} characters`);
-  if (!KEY_CHARACTERS.test(key)) {
-    throw new UsageError('the key must not contain whitespace or control characters');
-  }
   for (const [alias, model] of Object.entries(profile.models)) {
     if (!modelName.safeParse(model).success) {
       throw new UsageError(`the ${alias} model ${JSON.stringify(model.slice(0, 40))} is not valid`);
     }
   }
   return { ...profile, baseUrl };
+}
+
+function checkKey(key: string): void {
+  if (key.trim() === '') throw new UsageError('the key is empty');
+  if (key.length > KEY_MAX) throw new UsageError(`the key is longer than ${KEY_MAX} characters`);
+  if (!KEY_CHARACTERS.test(key)) {
+    throw new UsageError('the key must not contain whitespace or control characters');
+  }
 }
 
 function toProfile(name: string, entry: z.infer<typeof storedProfile>): EndpointProfile {
@@ -177,21 +181,39 @@ export function loadEndpointProfile(configDir: string, name: string): EndpointPr
   return found;
 }
 
+function profilesBeside(
+  configDir: string,
+  name: string,
+  replace: boolean,
+): readonly EndpointProfile[] {
+  const existing = readable(configDir);
+  const others = existing.filter((entry) => entry.name !== name);
+  if (others.length < existing.length && !replace) {
+    throw new UsageError(`endpoint profile ${name} exists; pass --replace to replace it`);
+  }
+  if (others.length >= MAX_ENDPOINT_PROFILES) {
+    throw new UsageError(`at most ${MAX_ENDPOINT_PROFILES} endpoint profiles fit on a machine`);
+  }
+  return others;
+}
+
+export function checkEndpointProfileDraft(
+  configDir: string,
+  draft: EndpointProfileDraft,
+  replace: boolean,
+): void {
+  profilesBeside(configDir, checkDraft(draft).name, replace);
+}
+
 export function saveEndpointProfile(
   configDir: string,
   profile: EndpointProfile,
   replace: boolean,
   dryRun = false,
 ): void {
-  const checked = checkProfile(profile);
-  const existing = readable(configDir);
-  const others = existing.filter((entry) => entry.name !== checked.name);
-  if (others.length < existing.length && !replace) {
-    throw new UsageError(`endpoint profile ${checked.name} exists; pass --replace to replace it`);
-  }
-  if (others.length >= MAX_ENDPOINT_PROFILES) {
-    throw new UsageError(`at most ${MAX_ENDPOINT_PROFILES} endpoint profiles fit on a machine`);
-  }
+  const checked = checkDraft(profile);
+  checkKey(checked.key);
+  const others = profilesBeside(configDir, checked.name, replace);
   if (!dryRun) writeProfiles(configDir, [...others, checked]);
 }
 

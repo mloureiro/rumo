@@ -115,6 +115,27 @@ describe('rumo engines profile', () => {
     expect(test.captured.stdout + test.captured.stderr).not.toContain(KEY.slice(3, 12));
   });
 
+  it('[cli-196] asks for the key only once name, URL, existing name and limit pass', async () => {
+    const test = runtime({ prompts: { secret: [KEY, KEY, KEY, KEY] } });
+    const ask = (name: string, url = URL, ...args: string[]) =>
+      runCli(
+        ['engines', 'profile', 'add', name, '--base-url', url, ...ALL_MODELS, ...args],
+        test.rt,
+      );
+    expect(await ask('Kimi')).toBe(2);
+    expect(await ask('kimi', 'https://api.kimi.com/coding')).toBe(2);
+    expect(test.asked).toEqual([]);
+
+    for (let index = 0; index < MAX_ENDPOINT_PROFILES; index += 1) {
+      expect(await add(test, `p${index}`, ...ALL_MODELS)).toBe(0);
+    }
+    expect(await ask('p0')).toBe(2);
+    expect(await ask('one-too-many')).toBe(2);
+    expect(test.asked).toEqual([]);
+    expect(await ask('p0', URL, '--replace')).toBe(0);
+    expect(test.asked).toEqual(['Key for p0']);
+  });
+
   it('[cli-196] asks for the key through the secret prompt and is a usage error with no prompt and no key file', async () => {
     const asking = runtime({ prompts: { secret: [KEY] } });
     expect(
