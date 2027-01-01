@@ -2442,13 +2442,13 @@ describe('a run on Codex', () => {
           'turn/interrupt': [turnCompleted('interrupted')],
         },
       },
-      { config: 'inactivityMinutes: 0.002\n' },
+      { config: 'inactivityMinutes: 0.03\n' },
     );
     expect(await runWorker(context, TASK, deps)).toBe(1);
     expect(requests('turn/interrupt')).toHaveLength(1);
     expect(stub.tasks.get(TASK)?.status).toBe('needs-me');
     expect(await plain(stub, String(stub.bodies('fail')[0]?.body))).toMatch(
-      /no tool call for 0.002 minutes/,
+      /no tool call for 0.03 minutes/,
     );
   });
 
