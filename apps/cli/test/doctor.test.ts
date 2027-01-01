@@ -195,21 +195,20 @@ describe('rumo doctor', () => {
 });
 
 describe('rumo doctor on the engines', () => {
-  const CLAUDE_OK = { code: 0, stdout: '2.4.1 (Claude Code)' };
   const MISSING = new Error('spawn ENOENT');
 
-  async function engines(claude: { code: number; stdout: string } | Error, codex: typeof claude) {
+  async function engines(codex: { code: number; stdout: string } | Error) {
     const { cli } = await rig({
-      exec: (file) => {
-        const answer = file === 'claude' ? claude : file === 'codex' ? codex : new Error('no');
-        return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer);
-      },
+      exec: (file) =>
+        codex instanceof Error || file !== 'codex'
+          ? Promise.reject(codex instanceof Error ? codex : new Error('no'))
+          : Promise.resolve(codex),
     });
     cli.reset();
     await cli.run('doctor', '--json');
     return doctorReport
       .parse(JSON.parse(cli.stdout()))
-      .filter((entry) => entry.name === 'worker' && /^(Claude|Codex)/.test(entry.message));
+      .filter((entry) => entry.name === 'worker' && /^Codex/.test(entry.message));
   }
 
   it.each([
@@ -243,18 +242,21 @@ describe('rumo doctor on the engines', () => {
     ],
     ['no program', MISSING, 'ok', 'Codex is not installed (optional)', undefined],
   ])('[cli-191] reports Codex with %s', async (_, codex, level, message, hint) => {
-    const [claude, found] = await engines(CLAUDE_OK, codex);
-    expect(claude).toMatchObject({ level: 'ok', message: 'Claude Code 2.4.1' });
+    const [found] = await engines(codex);
     expect(found).toMatchObject({ level, message });
     expect(found?.hint).toBe(hint);
   });
 
-  it('[cli-191] warns when Claude Code is missing, because the worker needs it for Claude tasks', async () => {
-    const [claude] = await engines(MISSING, MISSING);
-    expect(claude).toMatchObject({
-      level: 'warn',
-      message: 'Claude Code is not installed, and the worker needs it for Claude tasks',
-      hint: 'install Claude Code',
+  it('[cli-191] never runs claude, so init and doctor leave no start in a Claude stub', async () => {
+    const programs: string[] = [];
+    const { cli } = await rig({
+      exec: (file) => {
+        programs.push(file);
+        return Promise.reject(new Error('no'));
+      },
     });
+    await cli.run('doctor', '--json');
+    expect(programs).toContain('codex');
+    expect(programs).not.toContain('claude');
   });
 });
