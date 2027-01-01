@@ -45,6 +45,7 @@ const COLUMN = {
   closed: /^closed/i,
   waiting: /^waiting/i,
   todo: /^todo/i,
+  blocked: /^blocked/i,
   running: /^running/i,
   needsMe: /^needs me/i,
   done: /^done/i,
@@ -233,6 +234,77 @@ describe('columns and counts', () => {
     expect(within(running).getByText(/No agent is running/)).toBeInTheDocument();
     expect(columnNamed(COLUMN.waiting).parentElement).toBe(running.parentElement);
     expect(running.nextElementSibling).toBe(columnNamed(COLUMN.waiting));
+  });
+
+  it('[web-769] a task waiting on another sits in Blocked under Todo, which keeps only what can start', async () => {
+    world.features = ['dependencies'];
+    await world.seed({ id: 'r1', title: 'The blocker', status: 'running' });
+    await world.seed({ id: 't1', title: 'Can start', status: 'todo' });
+    await world.seed({ id: 't2', title: 'Has to wait', status: 'todo' });
+    world.dependencies.set('t2', ['r1']);
+    openBoard();
+
+    await screen.findByRole('link', { name: 'Has to wait' });
+    const todo = columnNamed(COLUMN.todo);
+    const blocked = columnNamed(COLUMN.blocked);
+    expect(todo).toHaveAttribute('aria-label', 'Todo 1');
+    expect(blocked).toHaveAttribute('aria-label', 'Blocked 1');
+    expect(cardsIn(todo)).toEqual(['Can start']);
+    expect(cardsIn(blocked)).toEqual(['Has to wait']);
+    expect(todo.nextElementSibling).toBe(blocked);
+    expect(document.querySelector('[data-rest="todo"]')).toBeNull();
+  });
+
+  it('[web-769] Blocked is not rendered while nothing waits on another, and Todo keeps the rest under it', async () => {
+    world.features = ['dependencies'];
+    await world.seed({ id: 't1', title: 'Can start', status: 'todo' });
+    openBoard();
+
+    await screen.findByRole('link', { name: 'Can start' });
+    expect(screen.queryByRole('region', { name: COLUMN.blocked })).not.toBeInTheDocument();
+    expect(document.querySelector('[data-rest="todo"]')).not.toBeNull();
+  });
+
+  it('[web-769] a blocked task whose only blocker is done is in Todo, with no Blocked box', async () => {
+    world.features = ['dependencies'];
+    await world.seed({ id: 'd1', title: 'The blocker', status: 'done' });
+    await world.seed({ id: 't2', title: 'Free now', status: 'todo' });
+    world.dependencies.set('t2', ['d1']);
+    openBoard();
+
+    await screen.findByRole('link', { name: 'Free now' });
+    expect(cardsIn(columnNamed(COLUMN.todo))).toEqual(['Free now']);
+    expect(screen.queryByRole('region', { name: COLUMN.blocked })).not.toBeInTheDocument();
+  });
+
+  it('[web-769] on a phone the Blocked section and its jump come right after Todo, and only while a task is blocked', async () => {
+    media.phone = true;
+    world.features = ['dependencies'];
+    await world.seed({ id: 'r1', title: 'The blocker', status: 'running' });
+    await world.seed({ id: 't1', title: 'Can start', status: 'todo' });
+    await world.seed({ id: 't2', title: 'Has to wait', status: 'todo' });
+    world.dependencies.set('t2', ['r1']);
+    openBoard();
+
+    await screen.findByRole('link', { name: 'Has to wait' });
+    expect(
+      screen.getAllByRole('region').map((region) => region.getAttribute('aria-label')),
+    ).toEqual([
+      'Needs me 0',
+      'Running 1',
+      'Todo 1',
+      'Blocked 1',
+      'Proposals 0',
+      'Backlog 0',
+      'Done 0',
+      'Closed 0',
+    ]);
+    const jumps = screen.getByRole('navigation', { name: 'Sections' });
+    expect(
+      within(jumps)
+        .getAllByRole('button')
+        .map((jump) => jump.textContent),
+    ).toEqual(['Needs me', 'Running1', 'Todo1', 'Blocked1', 'Proposals', 'Backlog', 'Done']);
   });
 
   it('[web-027] on a phone the sections run Needs me to Closed, and Done and Closed are collapsed on every visit', async () => {

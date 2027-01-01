@@ -1,7 +1,15 @@
 import { FEATURES, type CatalogEngine } from '@rumo/contract';
 import { bindings } from '@rumo/sealing';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
+import { buildContext } from '../src/commands/context.js';
+import {
+  endpointProfilesFile,
+  saveEndpointProfile,
+  type EndpointProfile,
+} from '../src/worker/engines/claude/profiles.js';
 import type { ApiStub } from './support/api-stub.js';
 import { useRig } from './support/harness.js';
 
@@ -11,9 +19,12 @@ vi.mock('../src/worker/engines/registry.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../src/worker/engines/registry.js')>();
   return {
     ...actual,
-    localEngines: (host: Parameters<typeof actual.localEngines>[0]) => [
+    localEngines: (
+      host: Parameters<typeof actual.localEngines>[0],
+      warn?: Parameters<typeof actual.localEngines>[1],
+    ) => [
       ...actual
-        .localEngines(host)
+        .localEngines(host, warn)
         .filter((entry) => !reported.extra.some((extra) => extra.id === entry.id)),
       ...reported.extra,
     ],
@@ -67,6 +78,107 @@ describe('what a tick asks for and claims by engine', () => {
     expect(await cli.run('internal', 'dispatch')).toBe(0);
     expect(claimed(stub)).toEqual(['codexAAA']);
     expect(stub.bodies('claim-task')[0]?.engines).toEqual(['claude', 'codex']);
+  });
+});
+
+const KIMI: EndpointProfile = {
+  name: 'kimi',
+  baseUrl: 'https://api.moonshot.ai/anthropic',
+  key: 'sk-made-up-key-0123456789',
+  models: {
+    fable: 'kimi-k3[1m]',
+    opus: 'kimi-k3[1m]',
+    sonnet: 'kimi-k3',
+    haiku: 'kimi-k3-mini',
+    subagent: 'kimi-k3',
+  },
+  structuredOutputs: false,
+};
+const DIRECTORY = '11111111-1111-4111-8111-111111111111';
+const USAGE_LIMITS = 'machine: test-machine\nusageLimits:\n  fiveHour: 80\n  priority: high\n';
+
+describe('endpoint profiles on a tick', () => {
+  it('[cli-215] claims a task on a stored profile with the profile in the claim list and announces it in the catalog', async () => {
+    reported.extra = [];
+    const { stub, cli } = await rig({ env: PROCESS });
+    saveEndpointProfile(cli.test.path('config'), KIMI, false);
+    await stub.addTask({ id: 'kimiAAAA', status: 'todo', engine: 'claude:kimi' });
+    await stub.addTask({ id: 'claudeAA', status: 'todo' });
+    expect(await cli.run('internal', 'dispatch')).toBe(0);
+    expect(claimed(stub).sort()).toEqual(['claudeAA', 'kimiAAAA']);
+    for (const body of stub.bodies('claim-task')) {
+      expect(body.engines).toEqual(['claude', 'claude:kimi']);
+    }
+    const [sent] = stub.bodies('set-catalog');
+    const catalog = JSON.parse(
+      await stub.open(
+        bindings.machineDocument('machine.catalog', 'test-machine'),
+        sent?.catalog as string,
+      ),
+    ) as { engines: CatalogEngine[] };
+    expect(catalog.engines.map((engine) => engine.id)).toEqual(['claude', 'codex', 'claude:kimi']);
+  });
+
+  it('[cli-215] a store that cannot be read is a warning in the tick log and the task waits', async () => {
+    reported.extra = [];
+    const { stub, cli } = await rig({ env: PROCESS });
+    const config = cli.test.path('config');
+    mkdirSync(config, { recursive: true });
+    writeFileSync(endpointProfilesFile(config), 'not json', { mode: 0o600 });
+    await stub.addTask({ id: 'kimiAAAA', status: 'todo', engine: 'claude:kimi' });
+    expect(await cli.run('internal', 'dispatch')).toBe(0);
+    expect(cli.stdout()).toMatch(
+      /WARN endpoint profiles: .*endpoint-profiles\.json is not valid JSON/,
+    );
+    expect(cli.stdout()).toContain(
+      'SKIP kimiAAAA runs on claude:kimi, which this machine does not have',
+    );
+    expect(claimed(stub)).toEqual([]);
+  });
+
+  it('[cli-216] a reached Claude window holds a Claude task below the threshold and starts a task on a profile', async () => {
+    reported.extra = [];
+    const { stub, cli } = await rig({ env: PROCESS, config: USAGE_LIMITS });
+    saveEndpointProfile(cli.test.path('config'), KIMI, false);
+    const { dirs } = buildContext(cli.test.rt, {});
+    mkdirSync(dirs.state, { recursive: true });
+    writeFileSync(
+      path.join(dirs.state, 'usage.json'),
+      JSON.stringify({
+        fiveHour: {
+          utilization: 0.9,
+          resetsAt: new Date(Date.now() + 60 * 60_000).toISOString(),
+          seenAt: new Date().toISOString(),
+        },
+      }),
+    );
+    await stub.addTask({ id: 'claudeLo', status: 'todo', priority: 'low' });
+    await stub.addTask({ id: 'kimiLowA', status: 'todo', priority: 'low', engine: 'claude:kimi' });
+    expect(await cli.run('internal', 'dispatch')).toBe(0);
+    expect(claimed(stub)).toEqual(['kimiLowA']);
+    expect(cli.stdout()).toMatch(/HOLD 1 task\(s\) below high: 5-hour usage 90%/);
+  });
+
+  it('[cli-217] claims a task pinned here on a removed profile so its start can fail, and leaves one carrying only this machine name waiting like an unpinned one', async () => {
+    reported.extra = [];
+    const { stub, cli } = await rig({ env: PROCESS });
+    await stub.addTask({ id: 'pinnedAA', status: 'todo', engine: 'claude:gone' });
+    await stub.addTask({ id: 'looseAAA', status: 'todo', engine: 'claude:gone' });
+    await stub.addTask({ id: 'elseAAAA', status: 'todo', engine: 'claude:gone' });
+    await stub.addTask({ id: 'namedAAA', status: 'todo', engine: 'claude:gone' });
+    stub.patch('pinnedAA', { machine: 'test-machine', directoryId: DIRECTORY });
+    stub.patch('namedAAA', { machine: 'test-machine' });
+    stub.patch('elseAAAA', { machine: 'other-machine', directoryId: DIRECTORY });
+    expect(await cli.run('internal', 'dispatch')).toBe(0);
+    expect(claimed(stub)).toEqual(['pinnedAA']);
+    expect(stub.bodies('claim-task')[0]?.engines).toEqual(['claude', 'claude:gone']);
+    expect(cli.stdout()).toContain(
+      'SKIP looseAAA runs on claude:gone, which this machine does not have',
+    );
+    expect(cli.stdout()).toContain('SKIP elseAAAA');
+    expect(cli.stdout()).toContain(
+      'SKIP namedAAA runs on claude:gone, which this machine does not have',
+    );
   });
 });
 

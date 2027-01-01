@@ -6,7 +6,7 @@ import {
   type TaskStatus,
 } from '@rumo/contract';
 
-export type MoveBox = 'proposals' | TaskStatus | 'closed';
+export type MoveBox = 'proposals' | 'blocked' | TaskStatus | 'closed';
 
 export type TopBox = 'needs-me' | 'done' | 'closed';
 
@@ -77,9 +77,14 @@ export const ONLY_WORKER = 'Only a worker moves a task here.';
 export const ONLY_AGENT = 'Only an agent proposes a task.';
 export const PROPOSAL_ONLY = 'Start it in Todo, or drop it on Closed to discard it.';
 
+export const BLOCKED_ONLY = 'A task sits here only while it waits for another.';
+export const BLOCKED_BY_ITSELF = 'It moves to Todo by itself when what it waits for is done.';
+
 const PROPOSAL_BOXES: readonly MoveBox[] = ['proposals', 'todo', 'closed'];
 
 export const refusalOf = (from: MoveBox, box: MoveBox): string | null => {
+  if (box === 'blocked') return BLOCKED_ONLY;
+  if (from === 'blocked' && box === 'todo') return BLOCKED_BY_ITSELF;
   if (from === 'proposals') return PROPOSAL_BOXES.includes(box) ? null : PROPOSAL_ONLY;
   if (box === 'running' || box === 'waiting') return ONLY_WORKER;
   return box === 'proposals' ? ONLY_AGENT : null;

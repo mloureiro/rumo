@@ -2,6 +2,7 @@ export const LIST_KEYS = [
   'proposals',
   'backlog',
   'todo',
+  'blocked',
   'running',
   'waiting',
   'needs-me',

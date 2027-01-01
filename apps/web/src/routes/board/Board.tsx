@@ -36,7 +36,7 @@ import {
   boxOf,
   groupByBox,
   PHONE_SECTIONS,
-  withoutIdleWaiting,
+  withoutIdleBoxes,
   type BoardBox,
 } from './boxes.js';
 import { useMoveMerged } from './move-merged.js';
@@ -165,7 +165,8 @@ export type ExpandedSections = Readonly<Partial<Record<BoardBox, boolean>>>;
 const dropStatusOf = (track: readonly BoardBox[]): TaskStatus | undefined =>
   track.filter(isStatus).find(canDropOn);
 
-const isStatus = (box: BoardBox): box is TaskStatus => box !== 'proposals' && box !== 'closed';
+const isStatus = (box: BoardBox): box is TaskStatus =>
+  box !== 'proposals' && box !== 'blocked' && box !== 'closed';
 
 function TrackRest(props: { readonly status: TaskStatus }): ReactNode {
   return (
@@ -415,7 +416,7 @@ export function Board(props: {
     guideAllowed && setup.guided && emptyBoard && unfiltered && !guideShown && refreshing;
   const phone = tier === 'phone';
   const shapesShown = loading || (closedLoading && isShown('closed'));
-  const tracks = withoutIdleWaiting(BOARD_TRACKS, groups);
+  const tracks = withoutIdleBoxes(BOARD_TRACKS, groups);
   const widthOf = (track: readonly BoardBox[]): ColumnState =>
     columns.states[widthKeyOf(track[0] as BoardBox)];
 
@@ -454,7 +455,10 @@ export function Board(props: {
     const stored = widthOf(track);
     const width = stored === 'rail' && peeks(key) ? 'peek' : stored;
     const dropStatus = dropStatusOf(track);
-    const rest = dropStatus === undefined ? null : <TrackRest status={dropStatus} />;
+    const rest =
+      dropStatus === undefined || track.at(-1) !== dropStatus ? null : (
+        <TrackRest status={dropStatus} />
+      );
     const change = (next: ColumnState): void => {
       if (next === 'rail') refocus.current = `[data-width-key="${key}"] .rumo-rail`;
       columns.set(key, next);
@@ -509,7 +513,7 @@ export function Board(props: {
 
   const body = ((): ReactNode => {
     if (phone) {
-      const sections = withoutIdleWaiting([PHONE_SECTIONS], groups)[0] ?? [];
+      const sections = withoutIdleBoxes([PHONE_SECTIONS], groups)[0] ?? [];
       return (
         <>
           <SectionJumps

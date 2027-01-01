@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  BLOCKED_BY_ITSELF,
+  BLOCKED_ONLY,
   ONLY_AGENT,
   ONLY_WORKER,
   PROPOSAL_ONLY,
@@ -303,6 +305,29 @@ describe('planMove', () => {
     const plan = planMove(moving('n9', from), box, 0, [], options);
     expect(plan).toEqual({ kind: 'refuse', box, reason });
     expect(labelOf(plan, 'normal', NAMES)).toEqual({ tone: 'danger', lines: [reason] });
+  });
+
+  it.each([
+    { from: 'todo', box: 'blocked', reason: BLOCKED_ONLY },
+    { from: 'backlog', box: 'blocked', reason: BLOCKED_ONLY },
+    { from: 'proposals', box: 'blocked', reason: BLOCKED_ONLY },
+    { from: 'blocked', box: 'blocked', reason: BLOCKED_ONLY },
+    { from: 'blocked', box: 'todo', reason: BLOCKED_BY_ITSELF },
+    { from: 'blocked', box: 'running', reason: ONLY_WORKER },
+    { from: 'blocked', box: 'waiting', reason: ONLY_WORKER },
+    { from: 'blocked', box: 'proposals', reason: ONLY_AGENT },
+  ] as const)('[web-770] refuses a $from card on $box', ({ from, box, reason }) => {
+    const plan = planMove(moving('n9', from), box, 0, [], options);
+    expect(plan).toEqual({ kind: 'refuse', box, reason });
+  });
+
+  it.each([
+    { box: 'backlog', kind: 'place' },
+    { box: 'needs-me', kind: 'top' },
+    { box: 'done', kind: 'top' },
+    { box: 'closed', kind: 'top' },
+  ] as const)('[web-770] takes a blocked card dropped on $box', ({ box, kind }) => {
+    expect(planMove(moving('n9', 'blocked'), box, 0, cards('n1'), options).kind).toBe(kind);
   });
 
   it.each([

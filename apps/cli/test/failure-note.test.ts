@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { claudeFailureReason } from '../src/worker/engines/claude/failure.js';
+import { claudeFailureReason, profileFailureReason } from '../src/worker/engines/claude/failure.js';
+import type { EndpointProfile } from '../src/worker/engines/claude/profiles.js';
 import { failureNote, homeRelative, staleNote } from '../src/worker/failure-note.js';
 
 const base = {
@@ -88,5 +89,72 @@ describe('failure notes', () => {
   it('[cli-093] a log outside the home directory keeps its full path', () => {
     expect(homeRelative('/var/log/a.log', '/srv/ana')).toBe('/var/log/a.log');
     expect(homeRelative('/srv/ana/x/a.log', '/srv/ana')).toBe('~/x/a.log');
+  });
+});
+
+describe('the failure reasons of an endpoint profile', () => {
+  const profile: EndpointProfile = {
+    name: 'kimi',
+    baseUrl: 'https://api.moonshot.ai/anthropic',
+    key: 'sk-made-up-key-0123456789',
+    models: { fable: 'm', opus: 'm', sonnet: 'm', haiku: 'm', subagent: 'm' },
+    structuredOutputs: false,
+  };
+  const named = 'endpoint profile kimi (https://api.moonshot.ai/anthropic)';
+  const reason = (result: { text: string } | null, exitCode: number | null = 1) =>
+    profileFailureReason(profile)({ machine: 'studio', result, exitCode });
+
+  it.each([
+    ['401 text', { text: 'API Error: 401 {"error":{"type":"invalid_authentication_error"}}' }],
+    ['unauthorized', { text: 'Unauthorized' }],
+    ['the Claude login pattern', { text: 'Failed to authenticate: OAuth session expired' }],
+  ])('[cli-212] %s says the key of the profile was refused and how to replace it', (_, result) => {
+    expect(reason(result)).toBe(
+      `The key of ${named} was refused on studio. Run \`rumo engines profile add kimi --replace\` on studio with a valid key, then Retry.`,
+    );
+  });
+
+  it.each([
+    [
+      'a used-up balance, even when its text says limit',
+      { text: 'exceeded_current_quota_error: limit of the balance' },
+      `The balance of ${named} is used up. Top it up at the provider, then Retry.`,
+    ],
+    [
+      'a rate limit error type',
+      { text: 'rate_limit_reached_error: slow down' },
+      `Endpoint profile kimi (https://api.moonshot.ai/anthropic) refused the request on studio: rate_limit_reached_error. Retry later.`,
+    ],
+    [
+      'an overloaded engine',
+      { text: '429 engine_overloaded_error' },
+      `Endpoint profile kimi (https://api.moonshot.ai/anthropic) refused the request on studio: engine_overloaded_error. Retry later.`,
+    ],
+    [
+      'the generic rate limit wording',
+      { text: 'Rate limit exceeded' },
+      `Endpoint profile kimi (https://api.moonshot.ai/anthropic) refused the request on studio: rate limited. Retry later.`,
+    ],
+    [
+      'no result',
+      null,
+      `\`claude\` exited on studio before it finished, running on ${named} (exit 1).`,
+    ],
+    [
+      'any other error',
+      { text: 'Boom happened' },
+      'The agent stopped with an error on studio: Boom happened.',
+    ],
+  ])('[cli-212] %s', (_, result, sentence) => {
+    expect(reason(result)).toBe(sentence);
+  });
+
+  it('[cli-212] an exit with no code says killed and no sentence names the Claude login or holds the key', () => {
+    expect(reason(null, null)).toContain('(exit killed)');
+    for (const text of ['401', 'exceeded_current_quota_error', 'rate limit', 'other']) {
+      const sentence = reason({ text });
+      expect(sentence).not.toContain('claude auth login');
+      expect(sentence).not.toContain(profile.key);
+    }
   });
 });

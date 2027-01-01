@@ -3,6 +3,7 @@ import { DEFAULT_ENGINE, type CatalogEngine } from '@rumo/contract';
 import { CliError } from '../../errors.js';
 import type { TitleWriter } from '../auto-title.js';
 import { claudeFamily } from './claude/family.js';
+import { profileCatalogEntries } from './claude/profiles.js';
 import { smallModelTitleWriter } from './claude/title.js';
 import { codexFamily } from './codex/family.js';
 import type { Context } from '../../commands/context.js';
@@ -53,12 +54,18 @@ export function missingEngine(value: string | null): string | null {
   return family.charAt(0).toUpperCase() + family.slice(1);
 }
 
-export function localEngines(host: EngineHost): CatalogEngine[] {
+export function localEngines(host: EngineHost, warn?: (line: string) => void): CatalogEngine[] {
   const probed = readProbes(host.stateDir) ?? [];
-  return FAMILIES.map(
+  const families = FAMILIES.map(
     (family) => probed.find((entry) => entry.id === family.id) ?? unprobedEntry(family.id),
   );
+  const claude = families.find((entry) => entry.id === claudeFamily.id);
+  if (claude === undefined) return families;
+  const { entries, problem } = profileCatalogEntries(host.configDir, claude);
+  if (problem !== null) warn?.(`endpoint profiles: ${problem}`);
+  return [...families, ...entries];
 }
+
 export function claimableEngines(engines: readonly CatalogEngine[]): string[] {
   return [
     ...new Set([DEFAULT_ENGINE, ...engines.filter((entry) => entry.supported).map((e) => e.id)]),

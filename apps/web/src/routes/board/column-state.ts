@@ -53,6 +53,7 @@ const WIDTH_KEY_OF: Readonly<Record<BoardBox, WidthKey>> = {
   proposals: 'backlog',
   backlog: 'backlog',
   todo: 'todo',
+  blocked: 'todo',
   running: 'running',
   waiting: 'running',
   'needs-me': 'needsMe',

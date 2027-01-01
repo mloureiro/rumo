@@ -4,9 +4,14 @@ import { LIST_KEYS } from '../src/routes/list/list-filter.js';
 import { groupsOf } from '../src/routes/list/list-groups.js';
 import type { BoardCard } from '../src/tasks/card-model.js';
 
-const card = (id: string, task: Record<string, unknown> = {}): BoardCard =>
+const card = (
+  id: string,
+  task: Record<string, unknown> = {},
+  blockers: readonly unknown[] = [],
+): BoardCard =>
   ({
     task: { id, status: 'backlog', proposed: false, closed: false, ...task },
+    blockers,
   }) as unknown as BoardCard;
 
 const idsOf = (groups: ReturnType<typeof groupsOf>) =>
@@ -30,6 +35,25 @@ describe('the groups of the List', () => {
       backlog: ['parked'],
       todo: ['started'],
       done: ['ran'],
+    });
+  });
+
+  it('[web-773] puts a todo task with an open blocker in Blocked only, and one parked in Backlog stays there', () => {
+    const waits = [{ id: 'b0', title: 'Blocker', status: 'running' }];
+    const groups = groupsOf(
+      [
+        card('waits', { status: 'todo' }, waits),
+        card('free', { status: 'todo' }),
+        card('parked', {}, waits),
+      ],
+      [],
+      LIST_KEYS,
+    );
+
+    expect(idsOf(groups)).toMatchObject({
+      todo: ['free'],
+      blocked: ['waits'],
+      backlog: ['parked'],
     });
   });
 

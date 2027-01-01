@@ -348,6 +348,21 @@ describe('a proposal dropped on Todo', () => {
       { id: 'p1', status: 'todo', beforeId: 't1', startInput: expect.any(String) },
     ]);
     expect(cardsIn(columnNamed(TODO))).toEqual(['Proposed one', 'Queued']);
+  });
+
+  it('[web-771] says a started proposal with open blockers is in Blocked', async () => {
+    await seedProposal();
+    world.features = ['dependencies'];
+    await world.seed({ id: 'r1', title: 'The blocker', status: 'running' });
+    world.dependencies.set('p1', ['r1']);
+    const { user } = openBoard();
+    const dialog = await drop();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Start' }));
+
+    expect(await moveToast()).toHaveTextContent(
+      'Proposed one started. It is in Blocked until what it waits for is done.',
+    );
     expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
   });
 
@@ -360,5 +375,115 @@ describe('a proposal dropped on Todo', () => {
     await settleAfterDrag();
 
     expect(world.moves).toHaveLength(0);
+  });
+});
+
+describe('moving to and from Blocked', () => {
+  const BLOCKED = /^blocked/i;
+
+  const seedBlocked = async (extra: Record<string, unknown> = {}): Promise<void> => {
+    world.features = ['dependencies'];
+    await world.seed({ id: 'r1', title: 'The blocker', status: 'running' });
+    await world.seed({ id: 't1', title: 'Waits', status: 'todo', overrides: extra });
+    await world.seed({ id: 't2', title: 'Free', status: 'todo' });
+    world.dependencies.set('t1', ['r1']);
+  };
+
+  it('[web-770] writes nothing for a card dropped on Blocked or a blocked card dropped on Todo', async () => {
+    await seedBlocked();
+    openBoard();
+    await screen.findByRole('link', { name: 'Waits' });
+
+    await dragCard(cardNamed('Free'), columnNamed(BLOCKED));
+    await settleAfterDrag();
+    await dragCard(cardNamed('Waits'), columnNamed(TODO));
+    await settleAfterDrag();
+
+    expect(world.moves).toHaveLength(0);
+    expect(cardsIn(columnNamed(BLOCKED))).toEqual(['Waits']);
+    expect(cardsIn(columnNamed(TODO))).toEqual(['Free']);
+  });
+
+  it('[web-770] takes a blocked card dropped on Backlog', async () => {
+    await seedBlocked();
+    openBoard();
+    await screen.findByRole('link', { name: 'Waits' });
+
+    await dragCard(cardNamed('Waits'), columnNamed(BACKLOG));
+
+    expect(await moveToast()).toHaveTextContent('Waits moved to Backlog.');
+    expect(world.moves).toEqual([expect.objectContaining({ id: 't1', status: 'backlog' })]);
+  });
+
+  it('[web-771] says a Backlog card with open blockers dropped on Todo lands in Blocked, and offers Undo', async () => {
+    await seedBlocked();
+    await world.seed({ id: 'b1', title: 'Parked', status: 'backlog' });
+    world.dependencies.set('b1', ['r1']);
+    openBoard();
+    await screen.findByRole('link', { name: 'Parked' });
+
+    await dragCard(cardNamed('Parked'), columnNamed(TODO));
+
+    const toast = await moveToast();
+    expect(toast).toHaveTextContent('Parked moved to Blocked until what it waits for is done.');
+    expect(within(toast).getByRole('button', { name: 'Undo' })).toBeInTheDocument();
+    await waitFor(() => expect(cardsIn(columnNamed(BLOCKED))).toContain('Parked'));
+  });
+
+  it('[web-772] names the box in the grip menu of a blocked card and offers no place moves and no Todo', async () => {
+    await seedBlocked();
+    const { user } = openBoard();
+    await screen.findByRole('link', { name: 'Waits' });
+
+    await user.click(screen.getByRole('button', { name: 'Move Waits' }));
+
+    const menu = await screen.findByRole('menu');
+    expect(within(menu).getByText('Blocked · 1 of 1')).toBeInTheDocument();
+    expect(
+      within(menu)
+        .getAllByRole('menuitem')
+        .map((entry) => entry.textContent),
+    ).toEqual(['Backlog', 'Needs me', 'Done', 'Closed']);
+  });
+
+  it('[web-772] offers no Undo for a repeating blocked task moved to Done', async () => {
+    await seedBlocked({ scheduleId: 's1' });
+    const { user } = openBoard();
+    await screen.findByRole('link', { name: 'Waits' });
+
+    await user.click(screen.getByRole('button', { name: 'Move Waits' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Done' }));
+
+    await moveToast();
+    expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
+  });
+
+  it('[web-772] Undo of a blocked task moved to Backlog puts it back at its place among the blocked tasks', async () => {
+    await seedBlocked();
+    await world.seed({ id: 't3', title: 'Also waits', status: 'todo' });
+    world.dependencies.set('t3', ['r1']);
+    const { user } = openBoard();
+    await screen.findByRole('link', { name: 'Also waits' });
+
+    await user.click(screen.getByRole('button', { name: 'Move Waits' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Backlog' }));
+    const toast = await moveToast();
+    await user.click(within(toast).getByRole('button', { name: 'Undo' }));
+
+    await waitFor(() => expect(world.moves).toHaveLength(2));
+    expect(world.moves[1]).toEqual({ id: 't1', status: 'todo', beforeId: 't3' });
+    await waitFor(() => expect(cardsIn(columnNamed(BLOCKED))).toEqual(['Waits', 'Also waits']));
+  });
+
+  it('[web-772] offers no Undo for a paused blocked task moved to Backlog', async () => {
+    await seedBlocked({ paused: true });
+    const { user } = openBoard();
+    await screen.findByRole('link', { name: 'Waits' });
+
+    await user.click(screen.getByRole('button', { name: 'Move Waits' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Backlog' }));
+
+    await moveToast();
+    expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
   });
 });

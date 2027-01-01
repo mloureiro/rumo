@@ -46,6 +46,9 @@ export function resolveBlockers(cards: readonly BoardCard[]): BoardCard[] {
 export const isOpenProposal = (task: Pick<UiTask, 'proposed' | 'status' | 'closed'>): boolean =>
   task.proposed && task.status === 'backlog' && !task.closed;
 
+export const isBlocked = (card: Pick<BoardCard, 'task' | 'blockers'>): boolean =>
+  card.task.status === 'todo' && !card.task.closed && card.blockers.length > 0;
+
 export function countProposals(cards: readonly BoardCard[]): BoardCard[] {
   const counts = new Map<string, number>();
   for (const { task } of cards) {
