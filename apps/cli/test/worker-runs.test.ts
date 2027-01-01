@@ -2093,6 +2093,14 @@ const KIMI: EndpointProfile = {
   structuredOutputs: false,
 };
 
+function argvShape(args: readonly string[] | undefined, runDir: string): string[] {
+  return (args ?? []).map((arg) =>
+    arg
+      .replaceAll(runDir, '<run>')
+      .replace(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, '<session>'),
+  );
+}
+
 async function onKimi(prompt: string, options: Parameters<typeof setup>[1] = {}) {
   const set = await setup(prompt, {
     ...options,
@@ -2115,10 +2123,22 @@ async function onKimi(prompt: string, options: Parameters<typeof setup>[1] = {})
 }
 
 describe('a task on an endpoint profile', () => {
-  it('[cli-205] starts claude with the environment of the profile and the key in no argument', async () => {
+  it('[cli-205] starts claude with the environment of the profile, the arguments of a plain run and the key in no argument', async () => {
+    const plain = await setup('go');
+    const plainArgs: (readonly string[])[] = [];
+    const startPlain: NonNullable<WorkerDeps['startClaude']> = (args, startOptions) => {
+      plainArgs.push(args);
+      return plain.startClaude(args, startOptions);
+    };
+    expect(await runWorker(plain.context, TASK, { ...plain.fast, startClaude: startPlain })).toBe(
+      0,
+    );
     const { context, fast, started } = await onKimi('go');
     expect(await runWorker(context, TASK, fast)).toBe(0);
     const [run] = started;
+    expect(argvShape(run?.args, context.dirs.run)).toEqual(
+      argvShape(plainArgs[0], plain.context.dirs.run),
+    );
     expect(run?.env).toMatchObject({
       ANTHROPIC_BASE_URL: KIMI_URL,
       ANTHROPIC_AUTH_TOKEN: KEY,
@@ -2129,7 +2149,6 @@ describe('a task on an endpoint profile', () => {
     });
     expect(run?.env).not.toHaveProperty('ANTHROPIC_MODEL');
     expect(run?.env).not.toHaveProperty('CLAUDE_CODE_OAUTH_TOKEN');
-    expect(run?.args).toEqual(expect.arrayContaining(['-p', '--output-format', 'stream-json']));
     const argv = JSON.stringify(run?.args);
     expect(argv).not.toContain(KEY);
     expect(argv).not.toContain('moonshot');
