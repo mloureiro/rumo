@@ -154,13 +154,15 @@ describe('endpoint profiles on a tick', () => {
     expect(cli.stdout()).toMatch(/HOLD 1 task\(s\) below high: 5-hour usage 90%/);
   });
 
-  it('[cli-217] claims a task pinned here on a removed profile so its start can fail, and leaves an unpinned one waiting', async () => {
+  it('[cli-217] claims a task pinned here on a removed profile so its start can fail, and leaves one carrying only this machine name waiting like an unpinned one', async () => {
     reported.extra = [];
     const { stub, cli } = await rig({ env: PROCESS });
     await stub.addTask({ id: 'pinnedAA', status: 'todo', engine: 'claude:gone' });
     await stub.addTask({ id: 'looseAAA', status: 'todo', engine: 'claude:gone' });
     await stub.addTask({ id: 'elseAAAA', status: 'todo', engine: 'claude:gone' });
+    await stub.addTask({ id: 'namedAAA', status: 'todo', engine: 'claude:gone' });
     stub.patch('pinnedAA', { machine: 'test-machine', directoryId: DIRECTORY });
+    stub.patch('namedAAA', { machine: 'test-machine' });
     stub.patch('elseAAAA', { machine: 'other-machine', directoryId: DIRECTORY });
     expect(await cli.run('internal', 'dispatch')).toBe(0);
     expect(claimed(stub)).toEqual(['pinnedAA']);
@@ -169,6 +171,9 @@ describe('endpoint profiles on a tick', () => {
       'SKIP looseAAA runs on claude:gone, which this machine does not have',
     );
     expect(cli.stdout()).toContain('SKIP elseAAAA');
+    expect(cli.stdout()).toContain(
+      'SKIP namedAAA runs on claude:gone, which this machine does not have',
+    );
   });
 });
 

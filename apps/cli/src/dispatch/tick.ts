@@ -53,18 +53,23 @@ import { releaseFinishedWorktrees } from './worktrees.js';
 import { applyWatchStops, dropFinishedWatches, wakeDue } from './waits.js';
 import { workerAlive } from './sweep.js';
 
-function pinnedElsewhere(task: OpenTask['wire'], machine: string): string | undefined {
+function pinnedTo(task: OpenTask['wire']): string | null {
   const pinned =
-    task.machine !== null &&
-    task.machine !== machine &&
-    (task.directoryId !== null ||
-      task.legacyDirectory !== null ||
-      (task.next === 'resume' && task.sessionId !== null));
-  return pinned ? `pinned to ${task.machine}` : undefined;
+    task.directoryId !== null ||
+    task.legacyDirectory !== null ||
+    (task.next === 'resume' && task.sessionId !== null);
+  return pinned ? task.machine : null;
+}
+
+function pinnedElsewhere(task: OpenTask['wire'], machine: string): string | undefined {
+  const pin = pinnedTo(task);
+  return pin !== null && pin !== machine ? `pinned to ${pin}` : undefined;
 }
 
 function pinnedProfile(wire: OpenTask['wire'], machine: string): boolean {
-  return wire.machine === machine && parseEngineValue(effectiveEngine(wire.engine)).option !== null;
+  return (
+    pinnedTo(wire) === machine && parseEngineValue(effectiveEngine(wire.engine)).option !== null
+  );
 }
 
 type Verdict =
