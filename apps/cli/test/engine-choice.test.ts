@@ -97,6 +97,23 @@ describe('what a tick asks for and claims by engine', () => {
     expect(claimed(stub)).toEqual(['codexAgt']);
     expect(stub.bodies('claim-task')[0]?.engines).toEqual(['claude', 'codex']);
   });
+
+  it('[cli-228] a machine without Codex claims a Codex-agent task pinned to it so its start can fail, and leaves one pinned elsewhere', async () => {
+    reported.extra = [];
+    const { stub, cli } = await rig({
+      env: PROCESS,
+      config:
+        'agents:\n  coder:\n    description: writes code\n    tools: [Bash]\n    engine: codex\n',
+    });
+    await stub.addTask({ id: 'pinnedAg', status: 'todo', agent: 'coder' });
+    await stub.addTask({ id: 'elseAgnt', status: 'todo', agent: 'coder' });
+    stub.patch('pinnedAg', { machine: 'test-machine', directoryId: DIRECTORY });
+    stub.patch('elseAgnt', { machine: 'other-machine', directoryId: DIRECTORY });
+    expect(await cli.run('internal', 'dispatch')).toBe(0);
+    expect(claimed(stub)).toEqual(['pinnedAg']);
+    expect(stub.bodies('claim-task')[0]?.engines).toEqual(['claude', 'codex']);
+    expect(cli.stdout()).toContain('SKIP elseAgnt runs on codex, which this machine does not have');
+  });
 });
 
 const KIMI: EndpointProfile = {

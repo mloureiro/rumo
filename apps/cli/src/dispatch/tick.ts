@@ -68,10 +68,6 @@ function pinnedElsewhere(task: OpenTask['wire'], machine: string): string | unde
   return pin !== null && pin !== machine ? `pinned to ${pin}` : undefined;
 }
 
-function pinnedProfile(wire: OpenTask['wire'], engine: string, machine: string): boolean {
-  return pinnedTo(wire) === machine && parseEngineValue(engine).option !== null;
-}
-
 type Verdict =
   | { readonly kind: 'eligible' }
   | { readonly kind: 'skip'; readonly why?: string; readonly recheckAt?: Date };
@@ -98,11 +94,7 @@ function judge(
   if (unreadable.length > 0) {
     return { kind: 'skip', why: `cannot decrypt its ${unreadable.join(' and ')}` };
   }
-  if (
-    claimable !== null &&
-    !claimable.includes(engine) &&
-    !pinnedProfile(wire, engine, env.s.machine)
-  ) {
+  if (claimable !== null && !claimable.includes(engine) && pinnedTo(wire) !== env.s.machine) {
     return { kind: 'skip', why: `runs on ${engine}, which this machine does not have` };
   }
   const elsewhere = pinnedElsewhere(wire, env.s.machine);
