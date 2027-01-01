@@ -380,6 +380,16 @@ describe('the thread parameters of a Codex run', () => {
     });
   });
 
+  it.each([
+    ['a user task leaves the hooks feature to the Codex config', undefined, undefined],
+    ['an agent run turns the hooks feature on', DEFINITION({ tools: ['Bash'] }), true],
+  ])('[cli-174] %s', (_, definition, expected) => {
+    const agent = definition === undefined ? undefined : { name: 'a', definition };
+    expect(threadParameters(runInput({ agent }), settings).config?.['features.hooks']).toBe(
+      expected,
+    );
+  });
+
   it('[cli-174] an agent run puts its rules in the hook command of each tool call, blocks the call when that hook fails, and gives the stop the plain command', () => {
     const agent = { name: 'coder', definition: DEFINITION({ tools: ['Bash'] }) };
     const enforcing = { ...settings, encodedRules: 'eyJhIjoxfQ' };

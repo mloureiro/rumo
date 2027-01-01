@@ -94,6 +94,7 @@ function threadConfig(input: EngineRunInput, settings: ThreadSettings): ThreadCo
       Stop: [{ hooks: [{ type: 'command', command: hookCommand }] }],
     },
     project_doc_fallback_filenames: ['CLAUDE.md'],
+    ...(agent !== undefined ? { 'features.hooks': true } : {}),
     ...(agent !== undefined && toolOff(agent, ['WebSearch']) ? { web_search: 'disabled' } : {}),
     ...(agent !== undefined && toolOff(agent, AGENT_TOOLS) ? { 'agents.enabled': false } : {}),
   };
