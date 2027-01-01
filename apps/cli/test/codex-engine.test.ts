@@ -276,7 +276,7 @@ function runInput(fields: Partial<EngineRunInput> = {}): EngineRunInput {
 }
 
 const ROOTS = ['/repo/.git', '/state', '/run'];
-const settings = { hookCommand: "'rumo' 'internal' 'hook'", writableRoots: ROOTS };
+const settings = { hookCommand: "'rumo' 'internal' 'hook'", rulesFile: null, writableRoots: ROOTS };
 
 describe('the Codex sandbox of a run', () => {
   it('[cli-173] a user task runs with full access', () => {
@@ -373,6 +373,25 @@ describe('the thread parameters of a Codex run', () => {
         Stop: [{ hooks: [{ type: 'command', command: settings.hookCommand }] }],
       },
       project_doc_fallback_filenames: ['CLAUDE.md'],
+    });
+  });
+
+  it('[cli-174] an agent run gives the rules file to the hook of each tool call and not to the hook of the stop', () => {
+    const agent = { name: 'coder', definition: DEFINITION({ tools: ['Bash'] }) };
+    const enforcing = { ...settings, rulesFile: "/run/it's.codex-rules.json" };
+    expect(threadParameters(runInput({ agent }), enforcing).config?.hooks).toEqual({
+      PreToolUse: [
+        {
+          matcher: '.*',
+          hooks: [
+            {
+              type: 'command',
+              command: `${settings.hookCommand} '/run/it'\\''s.codex-rules.json'`,
+            },
+          ],
+        },
+      ],
+      Stop: [{ hooks: [{ type: 'command', command: settings.hookCommand }] }],
     });
   });
 

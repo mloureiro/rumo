@@ -1,5 +1,6 @@
 import { EFFORTS, MODEL_ALIASES } from '@rumo/contract';
 
+import { shellQuote } from '../../shell-quote.js';
 import type { EngineRunInput } from '../engine.js';
 import type { SandboxMode } from './protocol/v2/SandboxMode.ts';
 import type { SandboxPolicy } from './protocol/v2/SandboxPolicy.ts';
@@ -39,6 +40,7 @@ export function codexSandboxFor(
 
 export interface ThreadSettings {
   readonly hookCommand: string;
+  readonly rulesFile: string | null;
   readonly writableRoots: readonly string[];
 }
 
@@ -72,13 +74,14 @@ function developerInstructions(input: EngineRunInput): string {
   return [prompt, input.rules].filter((part) => part !== undefined && part !== '').join('\n\n');
 }
 
-function threadConfig(input: EngineRunInput, hookCommand: string): ThreadConfig {
-  const command = { type: 'command', command: hookCommand };
+function threadConfig(input: EngineRunInput, settings: ThreadSettings): ThreadConfig {
+  const { hookCommand, rulesFile } = settings;
+  const enforcing = rulesFile === null ? hookCommand : `${hookCommand} ${shellQuote(rulesFile)}`;
   return {
     bypass_hook_trust: true,
     hooks: {
-      PreToolUse: [{ matcher: '.*', hooks: [command] }],
-      Stop: [{ hooks: [command] }],
+      PreToolUse: [{ matcher: '.*', hooks: [{ type: 'command', command: enforcing }] }],
+      Stop: [{ hooks: [{ type: 'command', command: hookCommand }] }],
     },
     project_doc_fallback_filenames: ['CLAUDE.md'],
     ...(input.agent !== undefined && webSearchOff(input.agent) ? { web_search: 'disabled' } : {}),
@@ -96,7 +99,7 @@ export function threadParameters(
     ...(model === null ? {} : { model }),
     approvalPolicy: APPROVAL_POLICY,
     sandbox: codexSandboxFor(input.agent, settings.writableRoots).mode,
-    config: threadConfig(input, settings.hookCommand),
+    config: threadConfig(input, settings),
   };
 }
 

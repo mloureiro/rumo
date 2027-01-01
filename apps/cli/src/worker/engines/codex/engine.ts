@@ -2,7 +2,6 @@ import { accessSync, constants, statSync } from 'node:fs';
 import path from 'node:path';
 
 import { CliError } from '../../../errors.js';
-import { shellQuote } from '../../shell-quote.js';
 import type { Engine, EngineHost, EngineRunInput, PreparedRun } from '../engine.js';
 import { ProgramMissingError } from '../errors.js';
 import { codexAttachCommand } from './attach.js';
@@ -52,8 +51,8 @@ function prepareRun(input: EngineRunInput, host: EngineHost, timing: RunTiming):
   const rulesFile = rules === null ? null : toolRulesFile(input.runDir, input.task);
   if (rules !== null && rulesFile !== null) writeToolRules(rulesFile, rules);
   const settings = {
-    hookCommand:
-      rulesFile === null ? input.hookCommand : `${input.hookCommand} ${shellQuote(rulesFile)}`,
+    hookCommand: input.hookCommand,
+    rulesFile,
     writableRoots: writableRootsFor({
       cwd: input.cwd,
       runDir: input.runDir,
