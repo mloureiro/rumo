@@ -198,6 +198,23 @@ export function startCodexRun(options: CodexRunOptions): EngineRun {
     void deliver(next, threadId);
   }
 
+  const unreadable = (notification: ServerNotification, error: unknown): string =>
+    `the app-server sent ${notification.method} in a shape this CLI cannot read: ${describe(error)}`;
+
+  const endTurn = (notification: ServerNotification): void => {
+    try {
+      for (const event of translate(notification)) onEvent(event);
+    } catch (error) {
+      const line = unreadable(notification, error);
+      onEvent({ kind: 'diagnostic', line });
+      onEvent({ kind: 'turn-ended', text: line, isError: true });
+    }
+    const turn = idIn(notification.params, 'turn') ?? activeTurn;
+    if (turn !== null) finishedTurns.add(turn);
+    activeTurn = null;
+    settle();
+  };
+
   const handleNotification = (notification: ServerNotification): void => {
     if (notification.method === 'turn/started') {
       const { id } = notification.params.turn;
@@ -205,20 +222,16 @@ export function startCodexRun(options: CodexRunOptions): EngineRun {
       return;
     }
     for (const event of translate(notification)) onEvent(event);
-    if (notification.method === 'turn/completed') {
-      finishedTurns.add(notification.params.turn.id);
-      activeTurn = null;
-      settle();
-    }
   };
   rpc.onNotification((notification) => {
+    if (notification.method === 'turn/completed') {
+      endTurn(notification);
+      return;
+    }
     try {
       handleNotification(notification);
     } catch (error) {
-      onEvent({
-        kind: 'diagnostic',
-        line: `the app-server sent ${notification.method} in a shape this CLI cannot read: ${describe(error)}`,
-      });
+      onEvent({ kind: 'diagnostic', line: unreadable(notification, error) });
     }
   });
   rpc.onRequest((request) => answerServerRequest(request, restricted));

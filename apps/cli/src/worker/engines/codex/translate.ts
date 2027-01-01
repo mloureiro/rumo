@@ -144,9 +144,11 @@ export function createCodexTranslator(): (notification: ServerNotification) => E
           lastMessage = message;
         });
       case 'turn/completed': {
-        const events = turnEnded(notification.params.turn, lastMessage);
-        lastMessage = '';
-        return events;
+        try {
+          return turnEnded(notification.params.turn, lastMessage);
+        } finally {
+          lastMessage = '';
+        }
       }
       case 'error':
         return [{ kind: 'diagnostic', line: notification.params.error.message }];

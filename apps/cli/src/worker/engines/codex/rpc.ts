@@ -1,6 +1,7 @@
 import type { ChildProcess } from 'node:child_process';
 import readline from 'node:readline';
 
+import { isRecord } from '../../../domain/values.js';
 import type { ClientNotification } from './protocol/ClientNotification.ts';
 import type { ClientRequest } from './protocol/ClientRequest.ts';
 import type { RequestId } from './protocol/RequestId.ts';
@@ -38,10 +39,6 @@ export interface RpcPeerOptions {
 interface Pending {
   readonly resolve: (result: unknown) => void;
   readonly reject: (error: Error) => void;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function isRequestId(value: unknown): value is RequestId {
@@ -116,7 +113,6 @@ export function openRpcPeer(
     if (!isRecord(message)) return;
     const { id, method } = message;
     if (typeof method === 'string') {
-      // The app-server's messages are not validated here: handlers switch on `method` and read only what they need.
       if (isRequestId(id)) void serve(message as ServerRequest);
       else notificationHandler?.(message as ServerNotification);
       return;

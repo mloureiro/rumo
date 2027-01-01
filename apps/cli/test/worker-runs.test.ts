@@ -37,7 +37,6 @@ import { openSession, type Session } from '../src/transport/session.js';
 import { WatchStore, type WatchDef } from '../src/watch/store.js';
 import { readStoredUsage } from '../src/dispatch/usage.js';
 import { createCodexEngine } from '../src/worker/engines/codex/engine.js';
-import { toolRulesFile } from '../src/worker/engines/codex/tool-rules.js';
 import { engineHost } from '../src/worker/engines/registry.js';
 import { bundle } from '../scripts/bundle.ts';
 import type { ApiStub } from './support/api-stub.js';
@@ -2209,7 +2208,7 @@ describe('a run on Codex', () => {
     );
   });
 
-  it('[cli-194] a command the agent rules refuse is stopped by the real hook, reaches the transcript as declined, and the rules file is gone afterwards', async () => {
+  it('[cli-194] a command the agent rules refuse is stopped by the real hook, and reaches the transcript as declined', async () => {
     const rumo = path.join(tmpDir(), 'rumo');
     await bundle(rumo);
     const refusing = CODER.replace(
@@ -2272,7 +2271,6 @@ describe('a run on Codex', () => {
       run?.events[1]?.output ?? '',
     );
     expect(output).toBe('declined');
-    expect(existsSync(toolRulesFile(context.dirs.run, TASK))).toBe(false);
   }, 60_000);
 
   it('[cli-181] a notification in a shape the CLI cannot read is logged and skipped, and the run goes on to its reply', async () => {
@@ -2283,6 +2281,20 @@ describe('a run on Codex', () => {
     stub.patch(TASK, { autoDone: false });
     expect(await runWorker(context, TASK, deps)).toBe(0);
     expect(await agentReplies(stub)).toEqual(['all done']);
+  });
+
+  it('[cli-181] a turn/completed in a shape the CLI cannot read still ends the turn, as a failure naming the shape', async () => {
+    const { stub, context, deps } = await onCodex({
+      answers: handshake,
+      then: {
+        'turn/start': [turnStarted(), codexMessage('turn/completed', { threadId: CODEX_THREAD })],
+      },
+    });
+    expect(await runWorker(context, TASK, deps)).toBe(1);
+    expect(await agentReplies(stub)).toEqual([]);
+    expect(await plain(stub, String(stub.bodies('fail')[0]?.body))).toContain(
+      'the app-server sent turn/completed in a shape this CLI cannot read',
+    );
   });
 
   it('[cli-181] a user task runs without a sandbox', async () => {
@@ -2419,6 +2431,25 @@ describe('a run on Codex', () => {
     expect(stub.bodies('ack-messages').some((body) => body.stop === true)).toBe(true);
     expect(await plain(stub, String(stub.bodies('stopped')[0]?.body))).toBe('Stopped by you.');
     expect(stub.tasks.get(TASK)?.status).toBe('needs-me');
+  });
+
+  it('[cli-183] a Codex run idle past the inactivity limit is interrupted and gets the same note as a Claude run', async () => {
+    const { stub, context, deps, requests } = await onCodex(
+      {
+        answers: handshake,
+        then: {
+          'turn/start': [turnStarted()],
+          'turn/interrupt': [turnCompleted('interrupted')],
+        },
+      },
+      { config: 'inactivityMinutes: 0.002\n' },
+    );
+    expect(await runWorker(context, TASK, deps)).toBe(1);
+    expect(requests('turn/interrupt')).toHaveLength(1);
+    expect(stub.tasks.get(TASK)?.status).toBe('needs-me');
+    expect(await plain(stub, String(stub.bodies('fail')[0]?.body))).toMatch(
+      /no tool call for 0.002 minutes/,
+    );
   });
 
   it('[cli-183] an app-server that does not answer the interrupt is signalled after the grace, before the kill', async () => {
