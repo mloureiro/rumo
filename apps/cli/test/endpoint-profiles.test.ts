@@ -115,7 +115,7 @@ describe('rumo engines profile', () => {
     expect(test.captured.stdout + test.captured.stderr).not.toContain(KEY.slice(3, 12));
   });
 
-  it('[cli-196] asks for the key only once name, URL, existing name and limit pass', async () => {
+  it('[cli-196] asks for the key only once name, URL, models, existing name and limit pass', async () => {
     const test = runtime({ prompts: { secret: [KEY, KEY, KEY, KEY] } });
     const ask = (name: string, url = URL, ...args: string[]) =>
       runCli(
@@ -124,6 +124,7 @@ describe('rumo engines profile', () => {
       );
     expect(await ask('Kimi')).toBe(2);
     expect(await ask('kimi', 'https://api.kimi.com/coding')).toBe(2);
+    expect(await ask('kimi', URL, '--opus', 'bad model')).toBe(2);
     expect(test.asked).toEqual([]);
 
     for (let index = 0; index < MAX_ENDPOINT_PROFILES; index += 1) {
