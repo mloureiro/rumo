@@ -13,7 +13,9 @@ import { METHOD_NOT_FOUND, RpcError } from '../src/worker/engines/codex/rpc.ts';
 import {
   codexSandboxFor,
   threadParameters,
+  type CodexModel,
   turnParameters,
+  unlistedEffort,
 } from '../src/worker/engines/codex/thread-config.ts';
 import { createCodexTranslator } from '../src/worker/engines/codex/translate.ts';
 import { gitCommonDir, writableRootsFor } from '../src/worker/engines/codex/writable-roots.ts';
@@ -179,6 +181,90 @@ describe('the Codex translator', () => {
 
   it('[cli-172] a notification it does not know gives no events', () => {
     expect(translate('thread/started', { thread: {} })).toEqual([]);
+  });
+
+  describe('usage and context', () => {
+    const breakdown = (inputTokens: number, outputTokens: number) => ({
+      totalTokens: inputTokens + outputTokens,
+      inputTokens,
+      cachedInputTokens: 0,
+      cacheWriteInputTokens: 0,
+      outputTokens,
+      reasoningOutputTokens: 0,
+    });
+    const tokens = (modelContextWindow: number | null, last = breakdown(900, 100)) => ({
+      threadId: 't',
+      turnId: 'u',
+      tokenUsage: { total: breakdown(5000, 500), last, modelContextWindow },
+    });
+    const onModel = (model: string | null, params: Record<string, unknown>) =>
+      createCodexTranslator(() => model)(notification('thread/tokenUsage/updated', params));
+    const limits = (primary: unknown, secondary: unknown = null) => ({
+      rateLimits: { limitId: null, primary, secondary, credits: null, planType: null },
+    });
+    const limitWindow = (
+      usedPercent: number,
+      windowDurationMins: number | null,
+      resetsAt = 1_800_000_000,
+    ) => ({
+      usedPercent,
+      windowDurationMins,
+      resetsAt,
+    });
+
+    it('[cli-220] a token reading records the model window first and then the context of the last request', () => {
+      expect(onModel('gpt-fake', tokens(400_000))).toEqual([
+        { kind: 'windows', windows: new Map([['gpt-fake', 400_000]]), model: 'gpt-fake' },
+        { kind: 'context', reading: { used: 1000, model: 'gpt-fake' } },
+      ]);
+    });
+
+    it('[cli-220] a token reading without a window gives only the context, and one with no model or no tokens gives no window or no context', () => {
+      expect(onModel('gpt-fake', tokens(null))).toEqual([
+        { kind: 'context', reading: { used: 1000, model: 'gpt-fake' } },
+      ]);
+      expect(onModel(null, tokens(400_000))).toEqual([
+        { kind: 'context', reading: { used: 1000, model: null } },
+      ]);
+      expect(onModel('gpt-fake', tokens(400_000, breakdown(0, 0)))).toEqual([
+        { kind: 'windows', windows: new Map([['gpt-fake', 400_000]]), model: 'gpt-fake' },
+      ]);
+    });
+
+    it('[cli-220] the windows of 300 and 10080 minutes are the 5-hour and 7-day readings, with the reset read in seconds', () => {
+      expect(
+        translate(
+          'account/rateLimits/updated',
+          limits(limitWindow(42.5, 300, 1_800_000_000), limitWindow(10, 10080, 1_800_600_000)),
+        ),
+      ).toEqual([
+        {
+          kind: 'usage',
+          reading: {
+            fiveHour: { utilization: 0.425, resetsAt: new Date(1_800_000_000_000) },
+            sevenDay: { utilization: 0.1, resetsAt: new Date(1_800_600_000_000) },
+          },
+        },
+      ]);
+    });
+
+    it.each([
+      ['an unknown duration', limits(limitWindow(50, 60))],
+      ['no duration', limits(limitWindow(50, null))],
+      ['no reset', limits({ usedPercent: 50, windowDurationMins: 300, resetsAt: null })],
+      ['no window at all', limits(null)],
+    ])('[cli-220] %s gives no usage event', (_, params) => {
+      expect(translate('account/rateLimits/updated', params)).toEqual([]);
+    });
+
+    it('[cli-220] an unknown window beside a known one leaves only the known one', () => {
+      const [event] = translate(
+        'account/rateLimits/updated',
+        limits(limitWindow(50, 60), limitWindow(20, 300)),
+      );
+      expect(event).toMatchObject({ kind: 'usage', reading: { fiveHour: { utilization: 0.2 } } });
+      expect(Object.keys((event as { reading: object }).reading)).toEqual(['fiveHour']);
+    });
   });
 
   describe('the end of a turn', () => {
@@ -367,6 +453,39 @@ describe('the thread parameters of a Codex run', () => {
     expect(turnParameters(runInput({ effort }), settings).effort).toBe(expected);
   });
 
+  it.each([
+    ['sends the effort the chosen model lists', { model: 'gpt-x', effort: 'low' }, 'low'],
+    [
+      'drops an effort the chosen model does not list',
+      { model: 'gpt-x', effort: 'max' },
+      undefined,
+    ],
+    [
+      'drops an effort the default model does not list when no model is chosen',
+      { model: null, effort: 'max' },
+      undefined,
+    ],
+    [
+      'keeps the effort for a model the list does not know',
+      { model: 'gpt-new', effort: 'max' },
+      'max',
+    ],
+  ])('[cli-226] %s', (_, fields, expected) => {
+    const models: CodexModel[] = [
+      { id: 'gpt-x', name: 'GPT X', efforts: ['low', 'medium'], default: true },
+      { id: 'gpt-y', name: 'GPT Y', efforts: ['max'] },
+    ];
+    const input = runInput(fields);
+    expect(turnParameters(input, { ...settings, models }).effort).toBe(expected);
+    expect(unlistedEffort(input, models) === null).toBe(expected !== undefined);
+  });
+
+  it('[cli-226] keeps the effort when no models were recorded', () => {
+    const input = runInput({ effort: 'max' });
+    expect(turnParameters(input, settings).effort).toBe('max');
+    expect(turnParameters(input, { ...settings, models: [] }).effort).toBe('max');
+  });
+
   it('[cli-174] installs the hook for every tool and for the stop, trusts it, and reads CLAUDE.md as a project doc', () => {
     expect(threadParameters(runInput(), settings).config).toEqual({
       bypass_hook_trust: true,
@@ -377,11 +496,12 @@ describe('the thread parameters of a Codex run', () => {
         Stop: [{ hooks: [{ type: 'command', command: settings.hookCommand }] }],
       },
       project_doc_fallback_filenames: ['CLAUDE.md'],
+      'features.hooks': true,
     });
   });
 
   it.each([
-    ['a user task leaves the hooks feature to the Codex config', undefined, undefined],
+    ['a user task turns the hooks feature on', undefined, true],
     ['an agent run turns the hooks feature on', DEFINITION({ tools: ['Bash'] }), true],
   ])('[cli-174] %s', (_, definition, expected) => {
     const agent = definition === undefined ? undefined : { name: 'a', definition };
@@ -532,6 +652,31 @@ describe('the Codex failure note', () => {
     expect(codexFailureReason({ machine: 'mac', result: { text }, exitCode: 0 })).toBe(
       `The agent stopped with an error on mac: ${line}.`,
     );
+  });
+
+  it.each([
+    [
+      'unauthorized',
+      'unauthorized: token expired',
+      'The `codex` login on mac has expired or is missing. Run `codex login` on mac, then Retry.',
+    ],
+    [
+      'usageLimitExceeded',
+      'usageLimitExceeded: You hit your usage limit',
+      "Codex's usage limit on mac is reached. Retry once it resets.",
+    ],
+    [
+      'modelNotFound with the model in the message',
+      "modelNotFound: The 'gpt-9' model does not exist",
+      'Codex does not offer the model gpt-9 on mac. Pick another model, then Retry.',
+    ],
+    [
+      'modelNotFound with no model in the message',
+      'modelNotFound: no such model',
+      'Codex does not offer that model on mac. Pick another model, then Retry.',
+    ],
+  ])('[cli-221] %s has its own sentence', (_, text, sentence) => {
+    expect(codexFailureReason({ machine: 'mac', result: { text }, exitCode: 0 })).toBe(sentence);
   });
 });
 

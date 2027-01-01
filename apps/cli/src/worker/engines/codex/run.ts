@@ -14,13 +14,17 @@ import { answerServerRequest } from './approvals.js';
 import { CODEX_PROGRAM } from './program.js';
 import type { ServerNotification } from './protocol/ServerNotification.ts';
 import { openRpcPeer } from './rpc.js';
-import { threadParameters, turnParameters, type ThreadSettings } from './thread-config.js';
+import {
+  threadParameters,
+  turnParameters,
+  unlistedEffort,
+  type ThreadSettings,
+} from './thread-config.js';
 import { createCodexTranslator } from './translate.js';
 
 export const STOP_KILL_MS = 30_000;
 export const CLOSE_GRACE_MS = 5_000;
 export const INTERRUPT_GRACE_MS = 5_000;
-export const FORK_REFUSED = 'forking a Codex thread arrives in a later release';
 
 export interface RunTiming {
   readonly closeGraceMs: number;
@@ -40,7 +44,7 @@ interface Queued {
   readonly id: string | undefined;
 }
 
-const defaultStarter: ProcessStarter = (args, options) =>
+export const defaultStarter: ProcessStarter = (args, options) =>
   spawn(CODEX_PROGRAM, [...args], {
     cwd: options.cwd,
     env: options.env,
@@ -48,7 +52,7 @@ const defaultStarter: ProcessStarter = (args, options) =>
     stdio: ['pipe', 'pipe', 'pipe'],
   });
 
-function signalGroup(child: ChildProcess, signal: NodeJS.Signals): void {
+export function signalGroup(child: ChildProcess, signal: NodeJS.Signals): void {
   if (child.pid === undefined) return;
   try {
     process.kill(-child.pid, signal);
@@ -82,12 +86,13 @@ export function startCodexRun(options: CodexRunOptions): EngineRun {
       onEvent({ kind: 'output', line });
     },
   });
-  const translate = createCodexTranslator();
+  const translate = createCodexTranslator(() => threadModel);
   const restricted = input.agent !== undefined;
 
   const queue: Queued[] = [];
   const finishedTurns = new Set<string>();
   let threadId: string | null = null;
+  let threadModel: string | null = null;
   let activeTurn: string | null = null;
   let starting = true;
   let busy = false;
@@ -243,17 +248,29 @@ export function startCodexRun(options: CodexRunOptions): EngineRun {
         capabilities: null,
       });
       rpc.notify('initialized');
+      const dropped = unlistedEffort(input, settings.models);
+      if (dropped !== null) {
+        onEvent({
+          kind: 'diagnostic',
+          line: `effort ${dropped.effort} is not offered by ${dropped.model}; its default applies`,
+        });
+      }
       const { plan } = input;
-      if (plan.kind === 'fork') throw new Error(FORK_REFUSED);
       const answer =
         plan.kind === 'resume'
           ? await rpc.request('thread/resume', {
               ...threadParameters(input, settings),
               threadId: plan.sessionId,
             })
-          : await rpc.request('thread/start', threadParameters(input, settings));
+          : plan.kind === 'fork'
+            ? await rpc.request('thread/fork', {
+                ...threadParameters(input, settings),
+                threadId: plan.fromSessionId,
+              })
+            : await rpc.request('thread/start', threadParameters(input, settings));
       const id = idIn(answer, 'thread');
       if (id === null) throw new Error('the app-server answered without a thread');
+      threadModel = isRecord(answer) && typeof answer.model === 'string' ? answer.model : null;
       onEvent({ kind: 'session', id });
       threadId = id;
       starting = false;

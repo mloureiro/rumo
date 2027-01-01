@@ -26,7 +26,7 @@ export type FakeMessage =
   | { readonly hook: FakeHook };
 
 export interface FakeScenario {
-  readonly answers?: Readonly<Record<string, FakeOutcome>>;
+  readonly answers?: Readonly<Record<string, FakeOutcome | readonly FakeOutcome[]>>;
   readonly then?: Readonly<Record<string, readonly FakeMessage[]>>;
 }
 
@@ -103,7 +103,10 @@ function runFake(scenarioFile: string, logFile: string): void {
     if (message.method === undefined) return;
     const ordinal = (calls.get(message.method) ?? 0) + 1;
     calls.set(message.method, ordinal);
-    const outcome = scenario.answers?.[message.method];
+    const configured = scenario.answers?.[message.method];
+    const outcome = Array.isArray(configured)
+      ? (configured as readonly FakeOutcome[])[Math.min(ordinal, configured.length) - 1]
+      : (configured as FakeOutcome | undefined);
     if (outcome !== undefined && 'exit' in outcome) process.exit(outcome.exit);
     if (message.id !== undefined) {
       reply(message.id, outcome === undefined ? undefined : numbered(outcome, ordinal));

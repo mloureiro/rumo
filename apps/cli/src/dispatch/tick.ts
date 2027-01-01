@@ -1,5 +1,6 @@
 import {
   NO_DIRECTORY_IN_PROJECT,
+  DEFAULT_ENGINE,
   PRIORITIES,
   effectiveEngine,
   addNoteRoute,
@@ -11,7 +12,7 @@ import {
 import type { OpenTask } from '../commands/tasks/open.js';
 import { openTask } from '../commands/tasks/open.js';
 import { sealedNote } from '../commands/tasks/notes.js';
-import { applyBoardAgents } from '../agents/shared.js';
+import { applyBoardAgents, localAgents } from '../agents/shared.js';
 import { applyFeedRequests } from '../feeds/requests.js';
 import { readLocalDirectories } from '../directories/local.js';
 import { ApiError } from '../transport/errors.js';
@@ -47,6 +48,7 @@ import {
   engineHost,
   localEngines,
   parseEngineValue,
+  runEngineValue,
   selectEngine,
 } from '../worker/engines/registry.js';
 import { releaseFinishedWorktrees } from './worktrees.js';
@@ -66,12 +68,6 @@ function pinnedElsewhere(task: OpenTask['wire'], machine: string): string | unde
   return pin !== null && pin !== machine ? `pinned to ${pin}` : undefined;
 }
 
-function pinnedProfile(wire: OpenTask['wire'], machine: string): boolean {
-  return (
-    pinnedTo(wire) === machine && parseEngineValue(effectiveEngine(wire.engine)).option !== null
-  );
-}
-
 type Verdict =
   | { readonly kind: 'eligible' }
   | { readonly kind: 'skip'; readonly why?: string; readonly recheckAt?: Date };
@@ -79,6 +75,7 @@ type Verdict =
 function judge(
   env: TickEnv,
   task: OpenTask,
+  engine: string,
   active: ReadonlySet<string>,
   claimable: readonly string[] | null,
 ): Verdict {
@@ -97,8 +94,7 @@ function judge(
   if (unreadable.length > 0) {
     return { kind: 'skip', why: `cannot decrypt its ${unreadable.join(' and ')}` };
   }
-  const engine = effectiveEngine(wire.engine);
-  if (claimable !== null && !claimable.includes(engine) && !pinnedProfile(wire, env.s.machine)) {
+  if (claimable !== null && !claimable.includes(engine) && pinnedTo(wire) !== env.s.machine) {
     return { kind: 'skip', why: `runs on ${engine}, which this machine does not have` };
   }
   const elsewhere = pinnedElsewhere(wire, env.s.machine);
@@ -133,15 +129,14 @@ function order(tasks: readonly OpenTask[]): OpenTask[] {
 async function attemptClaim(
   env: TickEnv,
   task: OpenTask,
+  engine: string,
   claimable: readonly string[] | null,
 ): Promise<OpenTask['wire'] | 'no-directory' | null> {
   try {
     const claimed = await env.s.command(claimTaskRoute, {
       id: task.id,
       machine: env.s.machine,
-      ...(claimable === null
-        ? {}
-        : { engines: [...new Set([...claimable, effectiveEngine(task.wire.engine)])] }),
+      ...(claimable === null ? {} : { engines: [...new Set([...claimable, engine])] }),
     });
     return claimed ?? task.wire;
   } catch (error) {
@@ -250,10 +245,16 @@ export async function runTick(env: TickEnv): Promise<TickResult> {
     };
   });
 
+  const agents = localAgents(ctx.dirs.config);
+  const todo = order(listed.filter((candidate) => candidate.wire.status === 'todo'));
+  const runEngines = new Map(
+    todo.map((task) => [task, effectiveEngine(runEngineValue(task.wire, task.agent, agents))]),
+  );
+  const runEngineOf = (task: OpenTask) => runEngines.get(task) ?? DEFAULT_ENGINE;
   const eligible: OpenTask[] = [];
   const delayed: Date[] = [];
-  for (const task of order(listed.filter((candidate) => candidate.wire.status === 'todo'))) {
-    const verdict = judge(env, task, new Set(activeWorkers), claimable);
+  for (const task of todo) {
+    const verdict = judge(env, task, runEngineOf(task), new Set(activeWorkers), claimable);
     if (verdict.kind === 'eligible') {
       eligible.push(task);
       continue;
@@ -263,36 +264,39 @@ export async function runTick(env: TickEnv): Promise<TickResult> {
     else if (task.wire.notBefore !== null) delayed.push(new Date(task.wire.notBefore));
   }
 
-  const usage = selectEngine(null, host).usage?.read() ?? {};
-  const reachedByEngine = new Map<string, ReachedWindow[]>();
-  const reachedFor = (task: OpenTask): ReachedWindow[] => {
-    const engine = effectiveEngine(task.wire.engine);
-    const known = reachedByEngine.get(engine);
+  const limits = config.usageLimits;
+  const usageByEngine = new Map<string, { stored: StoredUsage; reached: ReachedWindow[] }>();
+  const usageOf = (engine: string) => {
+    const known = usageByEngine.get(engine);
     if (known !== undefined) return known;
-    let reading: StoredUsage;
+    let stored: StoredUsage;
     try {
-      reading = selectEngine(engine, host).usage?.read() ?? {};
+      stored = selectEngine(engine, host).usage?.read() ?? {};
     } catch {
-      reading = {};
+      stored = {};
     }
-    const windows =
-      config.usageLimits === null
-        ? []
-        : reachedWindows({ limits: config.usageLimits, usage: reading, now: env.now() });
-    reachedByEngine.set(engine, windows);
-    return windows;
+    const reading = {
+      stored,
+      reached: limits === null ? [] : reachedWindows({ limits, usage: stored, now: env.now() }),
+    };
+    usageByEngine.set(engine, reading);
+    return reading;
   };
-  const reached =
-    config.usageLimits === null
-      ? []
-      : reachedWindows({ limits: config.usageLimits, usage, now: env.now() });
-  const lowest = config.usageLimits?.priority ?? 'urgent';
+  const claude = usageOf(DEFAULT_ENGINE);
+  const lowest = limits?.priority ?? 'urgent';
   const held = eligible.filter(
-    (task) => reachedFor(task).length > 0 && isBelowPriority(task.wire.priority, lowest),
+    (task) =>
+      usageOf(runEngineOf(task)).reached.length > 0 && isBelowPriority(task.wire.priority, lowest),
   );
+  const heldBy = (engine: string) => held.filter((task) => runEngineOf(task) === engine);
   const candidates = eligible.filter((task) => !held.includes(task));
-  if (held.length > 0)
-    log(`HOLD ${held.length} task(s) below ${lowest}: ${describeReached(reached)}`);
+  const heldEngines = [...new Set(held.map(runEngineOf))];
+  for (const engine of heldEngines) {
+    const label = engine === DEFAULT_ENGINE ? undefined : selectEngine(engine, host).labels.name;
+    log(
+      `HOLD ${heldBy(engine).length} task(s) below ${lowest}: ${describeReached(usageOf(engine).reached, label)}`,
+    );
+  }
 
   const ownOf = (task: OpenTask) => ownLane(task.wire.requestedLane, config.lanes);
   const byId = new Map(candidates.map((task) => [task.id, task]));
@@ -319,7 +323,7 @@ export async function runTick(env: TickEnv): Promise<TickResult> {
       });
       continue;
     }
-    const claimed = await attemptClaim(env, task, claimable);
+    const claimed = await attemptClaim(env, task, runEngineOf(task), claimable);
     if (claimed === 'no-directory') {
       log(`SKIP ${task.id} ${NO_DIRECTORY_IN_PROJECT}`);
       continue;
@@ -422,7 +426,7 @@ export async function runTick(env: TickEnv): Promise<TickResult> {
     running: runs.map((run) => (paused.has(run.task) ? { ...run, pauseRequested: true } : run)),
     now: env.now(),
   });
-  const usageReset = held.length > 0 ? earliestReset(reached) : undefined;
+  const usageReset = earliestReset(heldEngines.flatMap((engine) => usageOf(engine).reached));
   const waiting = listed
     .filter((task) => task.wire.status === 'waiting' && task.wire.machine === s.machine)
     .flatMap((task) =>
@@ -451,10 +455,16 @@ export async function runTick(env: TickEnv): Promise<TickResult> {
     if (
       await sendUsage(s, {
         limits: config.usageLimits,
-        stored: usage,
-        reached,
-        held: held.map((task) => task.id),
+        stored: claude.stored,
+        reached: claude.reached,
+        held: heldBy(DEFAULT_ENGINE).map((task) => task.id),
         open: candidates.map((task) => task.id),
+        engines: Object.fromEntries(
+          engines
+            .map((entry) => entry.id)
+            .filter((id) => id !== DEFAULT_ENGINE && parseEngineValue(id).option === null)
+            .map((id) => [id, { ...usageOf(id), held: heldBy(id).map((task) => task.id) }]),
+        ),
       })
     ) {
       log(`USAGE sent ${held.length} held and ${candidates.length} open`);

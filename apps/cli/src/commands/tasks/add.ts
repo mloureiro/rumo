@@ -3,12 +3,14 @@ import { realpathSync } from 'node:fs';
 import {
   MAX_TASK_DEPENDENCIES,
   addTaskRoute,
+  sameEngine,
   taskId,
   type TaskDraft,
   type WireTask,
 } from '@rumo/contract';
 import { bindings, seal } from '@rumo/sealing';
 
+import { localAgents } from '../../agents/shared.js';
 import { CliError, UsageError } from '../../errors.js';
 import {
   checkedEngine,
@@ -28,10 +30,12 @@ import {
 } from '../../directories/index.js';
 import { readNoteFile } from '../../input/note-file.js';
 import type { Session } from '../../transport/session.js';
+import { runEngineValue } from '../../worker/engines/registry.js';
 import type { Context } from '../context.js';
 import { attemptOnce, isUnanswered, type AttemptKind } from './attempt.js';
 import { noteMissingEngine } from './engine.js';
 import { checkedProject } from './list.js';
+import type { OpenTask } from './open.js';
 import {
   backlogLink,
   confirm,
@@ -264,6 +268,7 @@ export async function runAdd(ctx: Context, options: AddOptions): Promise<void> {
   }
   const parent =
     options.parent === undefined ? undefined : await fetchParent(ctx, s, options.parent);
+  const runEngine = engine === undefined ? inheritedEngine(ctx, s, parent) : undefined;
   const waitsFor: string[] = [];
   for (const input of waitsForInputs) {
     const id = await resolveTask(ctx, s, input);
@@ -273,7 +278,7 @@ export async function runAdd(ctx: Context, options: AddOptions): Promise<void> {
   const { directoryId, projectId: project } = await place(ctx, s, {
     here: options.here === true,
     explicitProject: requestedProject,
-    parent,
+    parent: parent?.wire,
     defaultProject: readLocalDirectories(ctx.dirs.config).defaultProject,
   });
 
@@ -284,7 +289,7 @@ export async function runAdd(ctx: Context, options: AddOptions): Promise<void> {
     waitsFor,
     priority,
     lane,
-    engine,
+    engine: engine ?? runEngine,
     projectId: project,
     directoryId,
     icon,
@@ -313,12 +318,17 @@ export async function runAdd(ctx: Context, options: AddOptions): Promise<void> {
   );
 }
 
-async function fetchParent(
+async function fetchParent(ctx: Context, s: Session, input: string): Promise<OpenTask> {
+  return fetchTask(s, await resolveTask(ctx, s, input));
+}
+
+function inheritedEngine(
   ctx: Context,
   s: Session,
-  input: string,
-): Promise<{ id: string; projectId: string; directoryId: string | null }> {
-  const id = await resolveTask(ctx, s, input);
-  const { wire } = await fetchTask(s, id);
-  return { id, projectId: wire.projectId, directoryId: wire.directoryId };
+  parent: OpenTask | undefined,
+): string | undefined {
+  if (ctx.runTask === null || parent === undefined || !s.supports('engines')) return undefined;
+  if ((parent.wire.engine ?? null) !== null) return undefined;
+  const chosen = runEngineValue(parent.wire, parent.agent, localAgents(ctx.dirs.config));
+  return chosen === null || sameEngine(chosen, null) ? undefined : chosen;
 }

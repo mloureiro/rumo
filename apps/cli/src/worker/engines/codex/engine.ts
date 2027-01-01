@@ -1,22 +1,19 @@
 import { accessSync, constants, statSync } from 'node:fs';
 import path from 'node:path';
 
-import { CliError } from '../../../errors.js';
 import type { Engine, EngineHost, EngineRunInput, PreparedRun } from '../engine.js';
+import { fileUsageStore } from '../../rate-limit.js';
 import { ProgramMissingError } from '../errors.js';
+import { readProbes } from '../probe-store.js';
 import { codexAttachCommand } from './attach.js';
 import { codexFailureReason } from './failure.js';
 import { probeCodex } from './probe.js';
 import { CODEX_PROGRAM } from './program.js';
-import {
-  CLOSE_GRACE_MS,
-  FORK_REFUSED,
-  INTERRUPT_GRACE_MS,
-  startCodexRun,
-  type RunTiming,
-} from './run.js';
+import { CLOSE_GRACE_MS, INTERRUPT_GRACE_MS, startCodexRun, type RunTiming } from './run.js';
 import { encodeToolRules, toolRulesOf } from './tool-rules.js';
 import { writableRootsFor } from './writable-roots.js';
+
+export const codexUsageFile = (stateDir: string): string => path.join(stateDir, 'usage.codex.json');
 
 const DEFAULT_TIMING: RunTiming = {
   closeGraceMs: CLOSE_GRACE_MS,
@@ -40,7 +37,6 @@ function onPath(program: string, searchPath: string | undefined): boolean {
 }
 
 function prepareRun(input: EngineRunInput, host: EngineHost, timing: RunTiming): PreparedRun {
-  if (input.plan.kind === 'fork') throw new CliError(FORK_REFUSED);
   if (!onPath(CODEX_PROGRAM, input.env.PATH)) {
     throw new ProgramMissingError(
       (machine) =>
@@ -56,6 +52,7 @@ function prepareRun(input: EngineRunInput, host: EngineHost, timing: RunTiming):
       runDir: input.runDir,
       stateDir: host.stateDir,
     }),
+    models: readProbes(host.stateDir)?.find((entry) => entry.id === 'codex')?.models,
   };
   return {
     start: (onEvent) => startCodexRun({ input, host, settings, timing, onEvent }),
@@ -67,7 +64,7 @@ export function createCodexEngine(host: EngineHost, timing: RunTiming = DEFAULT_
   return {
     value: 'codex',
     labels: { name: 'Codex', program: CODEX_PROGRAM, session: 'Codex thread' },
-    usage: null,
+    usage: fileUsageStore(codexUsageFile(host.stateDir)),
     probe: () => probeCodex(host.rt.exec),
     newSessionId: () => null,
     prepare: (input) => prepareRun(input, host, timing),

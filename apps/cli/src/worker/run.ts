@@ -42,7 +42,9 @@ import type { Engine, EngineEvent, PreparedRun, ProcessStarter } from './engines
 import { ProgramMissingError } from './engines/errors.js';
 import {
   engineHost,
+  localEngines,
   missingEngine,
+  parseEngineValue,
   runEngineValue,
   selectEngine,
   titleWriterFor,
@@ -275,6 +277,13 @@ export async function runWorker(
     const missing = missingEngine(chosen);
     if (missing !== null) throw new CliError(`${missing} is not installed on ${s.machine}.`);
     engine = deps.engine ?? selectEngine(chosen, host);
+    const { family } = parseEngineValue(chosen);
+    const probed = localEngines(host).find((entry) => entry.id === family);
+    if (probed?.supported === false && probed.version !== null && probed.problem !== undefined) {
+      throw new CliError(
+        `${engine.labels.name} on ${s.machine}: ${probed.problem}. Run \`${engine.labels.program} update\` and restart the worker, then Retry.`,
+      );
+    }
     const notes =
       (wire.next === 'resume' && wire.sessionId !== null) || wire.forkOf === undefined
         ? await Promise.all(

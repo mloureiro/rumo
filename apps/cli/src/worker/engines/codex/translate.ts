@@ -1,8 +1,13 @@
 import { isRecord } from '../../../domain/values.js';
+import type { UsageWindow } from '../../../dispatch/usage.js';
+import { isWindow } from '../../context-window.js';
+import type { RateLimitReading, WindowReading } from '../../rate-limit.js';
 import { MAX_DATA_TEXT_BYTES, MAX_OUTPUT_CHARS, truncateUtf8, type Draft } from '../../stream.js';
 import type { EngineEvent } from '../engine.js';
 import type { ServerNotification } from './protocol/ServerNotification.ts';
 import type { ThreadItem } from './protocol/v2/ThreadItem.ts';
+import type { RateLimitSnapshot } from './protocol/v2/RateLimitSnapshot.ts';
+import type { ThreadTokenUsage } from './protocol/v2/ThreadTokenUsage.ts';
 import type { Turn } from './protocol/v2/Turn.ts';
 import type { TurnError } from './protocol/v2/TurnError.ts';
 
@@ -133,10 +138,52 @@ function turnEnded(turn: Turn, lastMessage: string): EngineEvent[] {
   ];
 }
 
-export function createCodexTranslator(): (notification: ServerNotification) => EngineEvent[] {
+const RATE_WINDOW_MINUTES: Readonly<Record<number, UsageWindow>> = {
+  300: 'fiveHour',
+  10080: 'sevenDay',
+};
+
+function rateLimitReading(snapshot: RateLimitSnapshot): RateLimitReading | undefined {
+  const reading: { -readonly [K in UsageWindow]?: WindowReading } = {};
+  for (const found of [snapshot.primary, snapshot.secondary]) {
+    if (found === null || found.windowDurationMins === null || found.resetsAt === null) continue;
+    const window = RATE_WINDOW_MINUTES[found.windowDurationMins];
+    if (window === undefined || !Number.isFinite(found.usedPercent) || found.usedPercent < 0) {
+      continue;
+    }
+    const resetsAt = new Date(found.resetsAt * 1000);
+    if (Number.isNaN(resetsAt.getTime())) continue;
+    reading[window] = { utilization: found.usedPercent / 100, resetsAt };
+  }
+  return Object.keys(reading).length === 0 ? undefined : reading;
+}
+
+function tokenEvents(usage: ThreadTokenUsage, model: string | null): EngineEvent[] {
+  const events: EngineEvent[] = [];
+  if (usage.modelContextWindow !== null && model !== null && isWindow(usage.modelContextWindow)) {
+    events.push({
+      kind: 'windows',
+      windows: new Map([[model, usage.modelContextWindow]]),
+      model,
+    });
+  }
+  const used = usage.last.inputTokens + usage.last.outputTokens;
+  if (used > 0) events.push({ kind: 'context', reading: { used, model } });
+  return events;
+}
+
+export function createCodexTranslator(
+  threadModel: () => string | null = () => null,
+): (notification: ServerNotification) => EngineEvent[] {
   let lastMessage = '';
   return (notification) => {
     switch (notification.method) {
+      case 'thread/tokenUsage/updated':
+        return tokenEvents(notification.params.tokenUsage, threadModel());
+      case 'account/rateLimits/updated': {
+        const reading = rateLimitReading(notification.params.rateLimits);
+        return reading === undefined ? [] : [{ kind: 'usage', reading }];
+      }
       case 'item/started':
         return started(notification.params.item);
       case 'item/completed':
