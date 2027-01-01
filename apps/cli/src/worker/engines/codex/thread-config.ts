@@ -100,10 +100,15 @@ function threadConfig(input: EngineRunInput, settings: ThreadSettings): ThreadCo
   };
 }
 
+export type ThreadParameters = Pick<
+  ThreadStartParams,
+  'cwd' | 'developerInstructions' | 'model' | 'approvalPolicy' | 'sandbox' | 'config'
+>;
+
 export function threadParameters(
   input: EngineRunInput,
   settings: ThreadSettings,
-): ThreadStartParams {
+): ThreadParameters {
   const model = modelFor(input);
   return {
     cwd: input.cwd,

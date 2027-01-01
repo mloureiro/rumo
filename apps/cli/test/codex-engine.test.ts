@@ -181,6 +181,90 @@ describe('the Codex translator', () => {
     expect(translate('thread/started', { thread: {} })).toEqual([]);
   });
 
+  describe('usage and context', () => {
+    const breakdown = (inputTokens: number, outputTokens: number) => ({
+      totalTokens: inputTokens + outputTokens,
+      inputTokens,
+      cachedInputTokens: 0,
+      cacheWriteInputTokens: 0,
+      outputTokens,
+      reasoningOutputTokens: 0,
+    });
+    const tokens = (modelContextWindow: number | null, last = breakdown(900, 100)) => ({
+      threadId: 't',
+      turnId: 'u',
+      tokenUsage: { total: breakdown(5000, 500), last, modelContextWindow },
+    });
+    const onModel = (model: string | null, params: Record<string, unknown>) =>
+      createCodexTranslator(() => model)(notification('thread/tokenUsage/updated', params));
+    const limits = (primary: unknown, secondary: unknown = null) => ({
+      rateLimits: { limitId: null, primary, secondary, credits: null, planType: null },
+    });
+    const limitWindow = (
+      usedPercent: number,
+      windowDurationMins: number | null,
+      resetsAt = 1_800_000_000,
+    ) => ({
+      usedPercent,
+      windowDurationMins,
+      resetsAt,
+    });
+
+    it('[cli-220] a token reading records the model window first and then the context of the last request', () => {
+      expect(onModel('gpt-fake', tokens(400_000))).toEqual([
+        { kind: 'windows', windows: new Map([['gpt-fake', 400_000]]), model: 'gpt-fake' },
+        { kind: 'context', reading: { used: 1000, model: 'gpt-fake' } },
+      ]);
+    });
+
+    it('[cli-220] a token reading without a window gives only the context, and one with no model or no tokens gives no window or no context', () => {
+      expect(onModel('gpt-fake', tokens(null))).toEqual([
+        { kind: 'context', reading: { used: 1000, model: 'gpt-fake' } },
+      ]);
+      expect(onModel(null, tokens(400_000))).toEqual([
+        { kind: 'context', reading: { used: 1000, model: null } },
+      ]);
+      expect(onModel('gpt-fake', tokens(400_000, breakdown(0, 0)))).toEqual([
+        { kind: 'windows', windows: new Map([['gpt-fake', 400_000]]), model: 'gpt-fake' },
+      ]);
+    });
+
+    it('[cli-220] the windows of 300 and 10080 minutes are the 5-hour and 7-day readings, with the reset read in seconds', () => {
+      expect(
+        translate(
+          'account/rateLimits/updated',
+          limits(limitWindow(42.5, 300, 1_800_000_000), limitWindow(10, 10080, 1_800_600_000)),
+        ),
+      ).toEqual([
+        {
+          kind: 'usage',
+          reading: {
+            fiveHour: { utilization: 0.425, resetsAt: new Date(1_800_000_000_000) },
+            sevenDay: { utilization: 0.1, resetsAt: new Date(1_800_600_000_000) },
+          },
+        },
+      ]);
+    });
+
+    it.each([
+      ['an unknown duration', limits(limitWindow(50, 60))],
+      ['no duration', limits(limitWindow(50, null))],
+      ['no reset', limits({ usedPercent: 50, windowDurationMins: 300, resetsAt: null })],
+      ['no window at all', limits(null)],
+    ])('[cli-220] %s gives no usage event', (_, params) => {
+      expect(translate('account/rateLimits/updated', params)).toEqual([]);
+    });
+
+    it('[cli-220] an unknown window beside a known one leaves only the known one', () => {
+      const [event] = translate(
+        'account/rateLimits/updated',
+        limits(limitWindow(50, 60), limitWindow(20, 300)),
+      );
+      expect(event).toMatchObject({ kind: 'usage', reading: { fiveHour: { utilization: 0.2 } } });
+      expect(Object.keys((event as { reading: object }).reading)).toEqual(['fiveHour']);
+    });
+  });
+
   describe('the end of a turn', () => {
     const turnOf = (status: string, error: Record<string, unknown> | null) => ({
       threadId: 't',
@@ -532,6 +616,31 @@ describe('the Codex failure note', () => {
     expect(codexFailureReason({ machine: 'mac', result: { text }, exitCode: 0 })).toBe(
       `The agent stopped with an error on mac: ${line}.`,
     );
+  });
+
+  it.each([
+    [
+      'unauthorized',
+      'unauthorized: token expired',
+      'The `codex` login on mac has expired or is missing. Run `codex login` on mac, then Retry.',
+    ],
+    [
+      'usageLimitExceeded',
+      'usageLimitExceeded: You hit your usage limit',
+      "Codex's usage limit on mac is reached. Retry once it resets.",
+    ],
+    [
+      'modelNotFound with the model in the message',
+      "modelNotFound: The 'gpt-9' model does not exist",
+      'Codex does not offer the model gpt-9 on mac. Pick another model, then Retry.',
+    ],
+    [
+      'modelNotFound with no model in the message',
+      'modelNotFound: no such model',
+      'Codex does not offer that model on mac. Pick another model, then Retry.',
+    ],
+  ])('[cli-221] %s has its own sentence', (_, text, sentence) => {
+    expect(codexFailureReason({ machine: 'mac', result: { text }, exitCode: 0 })).toBe(sentence);
   });
 });
 

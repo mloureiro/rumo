@@ -2496,9 +2496,15 @@ describe('a run on Codex', () => {
     });
   });
 
-  it('[cli-184] a fork of a Codex thread is refused with a note until it is built', async () => {
+  it('[cli-219] a fork sends thread/fork with the id of the parent thread, records the new thread and sends the fork prompt as the first turn', async () => {
     const { stub, context, deps, requests } = await onCodex(
-      { answers: handshake },
+      {
+        answers: {
+          ...handshake,
+          'thread/fork': { result: { thread: { id: CODEX_THREAD }, model: 'gpt-fake' } },
+        },
+        then: { 'turn/start': finishes },
+      },
       { forkOf: 'parentAA' },
     );
     await stub.addTask({
@@ -2509,11 +2515,71 @@ describe('a run on Codex', () => {
       engine: 'codex',
     });
     createSessionStore(context.dirs.state).record('parentAA', SESSION);
-    expect(await runWorker(context, TASK, deps)).toBe(1);
-    expect(requests()).toEqual([]);
-    expect(await plain(stub, String(stub.bodies('fail')[0]?.body))).toContain(
-      'forking a Codex thread arrives in a later release',
+    expect(await runWorker(context, TASK, deps)).toBe(0);
+    expect(requests().map((entry) => entry.method)).toEqual([
+      'initialize',
+      'initialized',
+      'thread/fork',
+      'turn/start',
+    ]);
+    expect(requests('thread/fork')[0]?.params).toMatchObject({
+      threadId: SESSION,
+      approvalPolicy: 'never',
+    });
+    expect(requests('turn/start')[0]?.params).toMatchObject({
+      threadId: CODEX_THREAD,
+      input: [{ type: 'text', text: expect.stringContaining('hello') }],
+    });
+    expect(stub.bodies('update-task').some((body) => body.sessionId === CODEX_THREAD)).toBe(true);
+    expect(createSessionStore(context.dirs.state).has(TASK, CODEX_THREAD)).toBe(true);
+  });
+
+  it('[cli-224] the token and rate limit notifications of a run store the model window and the usage windows and put the context on the card', async () => {
+    const { stub, context, deps } = await onCodex(
+      {
+        answers: handshake,
+        then: {
+          'turn/start': [
+            turnStarted(),
+            codexMessage('thread/tokenUsage/updated', {
+              threadId: CODEX_THREAD,
+              turnId: CODEX_TURN,
+              tokenUsage: {
+                total: {},
+                last: { inputTokens: 900, outputTokens: 100 },
+                modelContextWindow: 400_000,
+              },
+            }),
+            codexMessage('account/rateLimits/updated', {
+              rateLimits: {
+                primary: { usedPercent: 91, windowDurationMins: 300, resetsAt: 1_800_000_000 },
+                secondary: { usedPercent: 12, windowDurationMins: 10080, resetsAt: 1_800_600_000 },
+              },
+            }),
+            itemCompleted(agentMessage('msg-1', 'all done')),
+            turnCompleted('completed'),
+          ],
+        },
+      },
+      { config: CODER, agent: 'coder' },
     );
+    stub.patch(TASK, { autoDone: false });
+    expect(await runWorker(context, TASK, deps)).toBe(0);
+    expect(
+      JSON.parse(readFileSync(path.join(context.dirs.state, 'usage.codex.json'), 'utf8')),
+    ).toMatchObject({
+      fiveHour: { utilization: 0.91, resetsAt: new Date(1_800_000_000_000).toISOString() },
+      sevenDay: { utilization: 0.12, resetsAt: new Date(1_800_600_000_000).toISOString() },
+    });
+    expect(JSON.parse(readFileSync(contextWindowsFile(context.dirs.state), 'utf8'))).toMatchObject({
+      'gpt-fake': { window: 400_000 },
+    });
+    expect((await contexts(stub, 0)).at(-1)).toMatchObject({
+      used: 1000,
+      window: 400_000,
+      model: 'gpt-fake',
+    });
+    expect(existsSync(path.join(context.dirs.state, 'usage.json'))).toBe(false);
   });
 
   it('[cli-185] a machine whose PATH has no codex fails the task with the install note and starts nothing', async () => {
