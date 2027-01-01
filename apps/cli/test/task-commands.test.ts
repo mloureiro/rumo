@@ -820,13 +820,20 @@ describe('rumo add', () => {
     ['a parent with its own engine', { agent: 'coder', engine: 'claude' }, {}, undefined],
     ['a parent with no agent', {}, {}, undefined],
     ['a command outside a run', { agent: 'coder' }, { outside: true }, undefined],
+    ['a server without engines', { agent: 'coder' }, { features: WITHOUT_ENGINES }, undefined],
   ])(
     '[cli-229] a follow-up added in a run takes the engine its parent runs on: %s',
-    async (_, parent, how: { flag?: string; outside?: boolean }, sent) => {
+    async (
+      _,
+      parent,
+      how: { flag?: string; outside?: boolean; features?: readonly string[] },
+      sent,
+    ) => {
       const { stub, cli } = await withDirectories({
         config: 'agents:\n  coder:\n    description: d\n    tools: [Bash]\n    engine: codex\n',
         parent,
         ...(how.outside === true ? { env: {} } : {}),
+        ...(how.features === undefined ? {} : { features: how.features }),
       });
       const flag = how.flag === undefined ? [] : ['--engine', how.flag];
       expect(
