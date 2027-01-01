@@ -209,6 +209,38 @@ describe('endpoint profiles on a tick', () => {
       });
     });
 
+    it.each([
+      ['is held by', 'usage.codex.json', ['claudeLo'], ['codexAgentLo'], /HOLD 1 task.*Codex/],
+      ['is not held by', 'usage.json', ['codexAgentLo'], [], /HOLD 1 task.*5-hour/],
+    ])(
+      '[cli-222] a task whose agent says Codex counts as a Codex task: it %s a reached %s window',
+      async (_, file, started, heldCodex, hold) => {
+        reported.extra = [CODEX];
+        const made = await rig({
+          env: PROCESS,
+          config: `${USAGE_LIMITS}agents:\n  coder:\n    description: writes code\n    tools: [Bash]\n    engine: codex\n`,
+        });
+        await withWindow(file, made);
+        await made.stub.addTask({ id: 'claudeLo', status: 'todo', priority: 'low' });
+        await made.stub.addTask({
+          id: 'codexAgentLo',
+          status: 'todo',
+          priority: 'low',
+          agent: 'coder',
+        });
+        expect(await made.cli.run('internal', 'dispatch')).toBe(0);
+        expect(claimed(made.stub)).toEqual(started);
+        expect(made.cli.stdout()).toMatch(hold);
+        const document = await usageSent(made.stub);
+        if (heldCodex.length === 0) expect(document).toMatchObject({ heldTasks: ['claudeLo'] });
+        else
+          expect(document).toMatchObject({
+            heldTasks: [],
+            engines: { codex: { heldTasks: heldCodex } },
+          });
+      },
+    );
+
     it('[cli-222] a reached Claude window holds a Claude task and not a Codex task, and a Codex with no readings holds nothing', async () => {
       reported.extra = [CODEX];
       const made = await rig({ env: PROCESS, config: USAGE_LIMITS });

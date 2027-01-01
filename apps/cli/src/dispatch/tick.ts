@@ -12,7 +12,7 @@ import {
 import type { OpenTask } from '../commands/tasks/open.js';
 import { openTask } from '../commands/tasks/open.js';
 import { sealedNote } from '../commands/tasks/notes.js';
-import { applyBoardAgents } from '../agents/shared.js';
+import { applyBoardAgents, localAgents } from '../agents/shared.js';
 import { applyFeedRequests } from '../feeds/requests.js';
 import { readLocalDirectories } from '../directories/local.js';
 import { ApiError } from '../transport/errors.js';
@@ -48,6 +48,7 @@ import {
   engineHost,
   localEngines,
   parseEngineValue,
+  runEngineValue,
   selectEngine,
 } from '../worker/engines/registry.js';
 import { releaseFinishedWorktrees } from './worktrees.js';
@@ -284,15 +285,18 @@ export async function runTick(env: TickEnv): Promise<TickResult> {
   };
   const claude = usageOf(DEFAULT_ENGINE);
   const lowest = limits?.priority ?? 'urgent';
+  const agents = localAgents(ctx.dirs.config);
+  const runEngines = new Map(
+    eligible.map((task) => [task, runEngineValue(task.wire, task.agent, agents) ?? DEFAULT_ENGINE]),
+  );
+  const runEngineOf = (task: OpenTask) => runEngines.get(task) ?? DEFAULT_ENGINE;
   const held = eligible.filter(
     (task) =>
-      usageOf(effectiveEngine(task.wire.engine)).reached.length > 0 &&
-      isBelowPriority(task.wire.priority, lowest),
+      usageOf(runEngineOf(task)).reached.length > 0 && isBelowPriority(task.wire.priority, lowest),
   );
-  const heldBy = (engine: string) =>
-    held.filter((task) => effectiveEngine(task.wire.engine) === engine);
+  const heldBy = (engine: string) => held.filter((task) => runEngineOf(task) === engine);
   const candidates = eligible.filter((task) => !held.includes(task));
-  const heldEngines = [...new Set(held.map((task) => effectiveEngine(task.wire.engine)))];
+  const heldEngines = [...new Set(held.map(runEngineOf))];
   for (const engine of heldEngines) {
     const label = engine === DEFAULT_ENGINE ? undefined : selectEngine(engine, host).labels.name;
     log(
