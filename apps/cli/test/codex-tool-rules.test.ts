@@ -39,6 +39,16 @@ describe('the tool rules of a Codex agent', () => {
     ['inside backticks', 'echo `rm x`', true],
     ['after a pipe', 'cat a | rm x', true],
     ['on a later line', 'ls\nrm x', true],
+    ['inside a subshell', '( rm x )', true],
+    ['inside a group', '{ rm x; }', true],
+    ['in the body of a loop', 'for f in *.log; do rm "$f"; done', true],
+    ['in a branch of a condition', 'if true; then rm x; fi', true],
+    ['after a negation', '! rm x', true],
+    ['behind a wrapper', 'command rm x', true],
+    ['behind a wrapper with options and an assignment', 'env -i A=1 nice -n 5 rm x', true],
+    ['fed by xargs', 'find . -name "*.tmp" | xargs -0 rm -f', true],
+    ['named by its path', '/bin/rm x', true],
+    ['escaped with a backslash', '\\rm x', true],
     ['a command that only starts with the same letters', 'rmdir x', false],
     ['a command that mentions the word as an argument', 'git rm-free status', false],
     ['an unrelated command', 'ls -la', false],
@@ -54,6 +64,12 @@ describe('the tool rules of a Codex agent', () => {
     expect(shell('Bash(git push*)', 'git push origin main')).not.toBeNull();
     expect(shell('Bash(git * --force)', 'git push origin --force')).not.toBeNull();
     expect(shell('Bash(git * --force)', 'git push origin')).toBeNull();
+  });
+
+  it('[cli-187] a rule on a wrapper or a path still matches the command as written', () => {
+    expect(shell('Bash(sudo:*)', 'sudo rm x')).not.toBeNull();
+    expect(shell('Bash(/opt/tools/deploy:*)', '/opt/tools/deploy prod')).not.toBeNull();
+    expect(shell('Bash(deploy:*)', '/opt/tools/deploy prod')).not.toBeNull();
   });
 
   it('[cli-187] a bare rule names a whole tool, and a rule with a specifier never reaches a call that is not a shell', () => {

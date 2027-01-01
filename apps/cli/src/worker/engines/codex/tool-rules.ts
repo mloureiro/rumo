@@ -16,8 +16,34 @@ export interface ToolRules {
 const SHELL_TOOLS: readonly string[] = ['Bash', 'Read', 'Grep', 'Glob'];
 const PATCH_TOOL = 'apply_patch';
 const MCP_PREFIX = 'mcp__';
-const SEGMENT_SEPARATORS = /;|&&?|\|\|?|\n|\$\(|\)|`/;
+const SEGMENT_SEPARATORS = /;|&&?|\|\|?|\n|\(|\)|`/;
 const LEADING_ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=(?:"[^"]*"|'[^']*'|\S*)\s+/;
+const LEADING_WORD = /^(\S+)\s+/;
+const KEYWORDS: readonly string[] = [
+  '!',
+  '{',
+  'if',
+  'then',
+  'else',
+  'elif',
+  'while',
+  'until',
+  'do',
+];
+const WRAPPERS: readonly string[] = [
+  'builtin',
+  'command',
+  'env',
+  'exec',
+  'nice',
+  'nohup',
+  'sudo',
+  'time',
+  'timeout',
+  'xargs',
+];
+const WRAPPER_OPTION = /^(?:-\S*|\d+[smhd]?)$/;
+const PROGRAM_PATH = /^\\?(?:\S*\/)?/;
 const RULE = /^([^(]+)\((.*)\)$/s;
 
 export function toolRulesFile(runDir: string, task: string): string {
@@ -72,12 +98,42 @@ function globSource(pattern: string): string {
     .join('.*');
 }
 
+function leadingPrefix(
+  rest: string,
+  wrapped: boolean,
+): { length: number; wrapped: boolean } | null {
+  const assignment = LEADING_ASSIGNMENT.exec(rest);
+  if (assignment !== null) return { length: assignment[0].length, wrapped };
+  const word = LEADING_WORD.exec(rest);
+  const name = word?.[1];
+  if (word !== null && name !== undefined && WRAPPERS.includes(name)) {
+    return { length: word[0].length, wrapped: true };
+  }
+  if (
+    word !== null &&
+    name !== undefined &&
+    (KEYWORDS.includes(name) || (wrapped && WRAPPER_OPTION.test(name)))
+  ) {
+    return { length: word[0].length, wrapped };
+  }
+  return null;
+}
+
+function commandForms(segment: string): string[] {
+  const forms: string[] = [];
+  let rest = segment.trim();
+  let wrapped = false;
+  for (;;) {
+    forms.push(rest, rest.replace(PROGRAM_PATH, ''));
+    const prefix = leadingPrefix(rest, wrapped);
+    if (prefix === null) return forms;
+    rest = rest.slice(prefix.length);
+    wrapped = prefix.wrapped;
+  }
+}
+
 function segmentsOf(command: string): string[] {
-  return command.split(SEGMENT_SEPARATORS).map((segment) => {
-    let rest = segment.trim();
-    while (LEADING_ASSIGNMENT.test(rest)) rest = rest.replace(LEADING_ASSIGNMENT, '');
-    return rest;
-  });
+  return [...new Set(command.split(SEGMENT_SEPARATORS).flatMap(commandForms))];
 }
 
 function matchesCommand(specifier: string, segment: string): boolean {
