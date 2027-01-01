@@ -23,8 +23,14 @@ import { defaultTitle } from '../src/scheduling/args.js';
 import type { TitleAnswer, TitleWriter } from '../src/worker/auto-title.js';
 import { deliverKept } from '../src/worker/deliver.js';
 import { createEndedInStore } from '../src/worker/ended-in.js';
+import { createClaudeEngine } from '../src/worker/engines/claude/engine.js';
+import {
+  saveEndpointProfile,
+  type EndpointProfile,
+} from '../src/worker/engines/claude/profiles.js';
+import { engineHost } from '../src/worker/engines/registry.js';
 import { contextWindowsFile } from '../src/worker/context-window.js';
-import type { Engine } from '../src/worker/engines/engine.js';
+import type { Engine, EngineRunInput } from '../src/worker/engines/engine.js';
 import { NOT_MARKED_DONE } from '../src/worker/messages.js';
 import { createOutbox, type KeptEnd, type KeptNote } from '../src/worker/outbox.js';
 import { createSessionStore } from '../src/worker/sessions.js';
@@ -80,7 +86,7 @@ rl.on('line', (line) => {
   keep = text.includes('#keep');
   queue = text.includes('#queue');
   note({ kind: 'prompt', text, argv: process.argv.slice(2), env: process.env.RUMO_RESTRICTED || '', path: process.env.PATH, cwd: process.cwd(), startDir: process.env.RUMO_START_DIR });
-  out({ type: 'system', subtype: 'init', session_id: process.argv.includes('--resume') && !process.argv.includes('--fork-session') ? process.argv[process.argv.indexOf('--resume') + 1] : process.argv[process.argv.indexOf('--session-id') + 1], model: 'fake-model' });
+  out({ type: 'system', subtype: 'init', session_id: process.argv.includes('--resume') && !process.argv.includes('--fork-session') ? process.argv[process.argv.indexOf('--resume') + 1] : process.argv[process.argv.indexOf('--session-id') + 1], model: process.env.FAKE_MODEL || 'fake-model' });
   if (text.includes('#unread')) return;
   if (replaying) replay(sent);
   if (text.includes('#usage')) {
@@ -105,6 +111,10 @@ rl.on('line', (line) => {
   }
   const said = (entry) => fs.appendFileSync(path.join(process.env.FAKE_RUN, 'taskAAAA.said'), JSON.stringify(entry) + '\\n');
   const digest = (value) => require('node:crypto').createHash('sha256').update(value.replace(/\\s+/g, ' ').trim()).digest('hex');
+  if (text.includes('#unauthorized')) {
+    out({ type: 'result', subtype: 'success', is_error: true, result: 'API Error: 401 {"type":"error","error":{"type":"invalid_authentication_error","message":"The API Key appears to be invalid"}}' });
+    return;
+  }
   if (text.includes('#error')) {
     out({ type: 'result', subtype: 'error', is_error: true, result: 'boom' });
     return;
@@ -223,7 +233,7 @@ async function setup(
     uploadMs: 30,
     stopKillMs: 150,
   };
-  return { rigged, stub: rigged.stub, context, home, entries, args, fast };
+  return { rigged, stub: rigged.stub, context, home, entries, args, fast, startClaude };
 }
 
 async function agentMovesTask(
@@ -851,7 +861,7 @@ describe('the engine of a task', () => {
     },
     {
       engine: 'claude:kimi',
-      note: 'The worker could not start: endpoint profile kimi is not on this machine',
+      note: "The worker could not start: the endpoint profile kimi is not on this machine: add it with `rumo engines profile add kimi`, or change the task's engine",
     },
   ])(
     '[cli-162] fails the start of a task on $engine, which this worker does not have, with a note',
@@ -963,24 +973,24 @@ describe('the transcript of a run', () => {
   });
 });
 
-describe('the context window claude reports', () => {
-  async function contexts(stub: ApiStub, run: number): Promise<unknown[]> {
-    const upload = stub.uploads(TASK)[run];
-    return Promise.all(
-      (upload?.events ?? [])
-        .filter((event) => event.kind === 'context')
-        .map(async (event): Promise<unknown> => {
-          const binding = bindings.transcript({
-            field: 'tr.data',
-            taskId: TASK,
-            runId: upload?.runId ?? '',
-            seq: event.seq,
-          });
-          return JSON.parse(await openEnvelope(stub.keys, binding, event.data));
-        }),
-    );
-  }
+async function contexts(stub: ApiStub, run: number): Promise<unknown[]> {
+  const upload = stub.uploads(TASK)[run];
+  return Promise.all(
+    (upload?.events ?? [])
+      .filter((event) => event.kind === 'context')
+      .map(async (event): Promise<unknown> => {
+        const binding = bindings.transcript({
+          field: 'tr.data',
+          taskId: TASK,
+          runId: upload?.runId ?? '',
+          seq: event.seq,
+        });
+        return JSON.parse(await openEnvelope(stub.keys, binding, event.data));
+      }),
+  );
+}
 
+describe('the context window claude reports', () => {
   const known = {
     used: 50_000,
     window: 1_000_000,
@@ -2064,5 +2074,168 @@ describe('a run on an engine that picks its own session id', () => {
     expect(createSessionStore(context.dirs.state).has(TASK, REPORTED)).toBe(true);
     expect(sent).toHaveLength(1);
     expect(sent[0]).toContain('first');
+  });
+});
+
+const KEY = 'sk-made-up-key-0123456789';
+const KIMI_URL = 'https://api.moonshot.ai/anthropic';
+const KIMI: EndpointProfile = {
+  name: 'kimi',
+  baseUrl: KIMI_URL,
+  key: KEY,
+  models: {
+    fable: 'kimi-k3[1m]',
+    opus: 'kimi-k3[1m]',
+    sonnet: 'kimi-k3',
+    haiku: 'kimi-k3-mini',
+    subagent: 'kimi-k3',
+  },
+  structuredOutputs: false,
+};
+
+function argvShape(args: readonly string[] | undefined, runDir: string): string[] {
+  return (args ?? []).map((arg) =>
+    arg
+      .replaceAll(runDir, '<run>')
+      .replace(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, '<session>'),
+  );
+}
+
+async function onKimi(prompt: string, options: Parameters<typeof setup>[1] = {}) {
+  const set = await setup(prompt, {
+    ...options,
+    env: {
+      FAKE_MODEL: 'kimi-k3[1m]',
+      ANTHROPIC_API_KEY: 'made-up-anthropic-key',
+      ANTHROPIC_MODEL: 'made-up-model',
+      CLAUDE_CODE_OAUTH_TOKEN: 'made-up-oauth-token',
+      ...options.env,
+    },
+  });
+  saveEndpointProfile(set.context.dirs.config, KIMI, false);
+  set.stub.patch(TASK, { engine: 'claude:kimi' });
+  const started: { args: readonly string[]; env: Record<string, string | undefined> }[] = [];
+  const startClaude: NonNullable<WorkerDeps['startClaude']> = (args, startOptions) => {
+    started.push({ args, env: startOptions.env });
+    return set.startClaude(args, startOptions);
+  };
+  return { ...set, started, fast: { ...set.fast, startClaude } };
+}
+
+describe('a task on an endpoint profile', () => {
+  it('[cli-205] starts claude with the environment of the profile, the arguments of a plain run and the key in no argument', async () => {
+    const plain = await setup('go');
+    const plainArgs: (readonly string[])[] = [];
+    const startPlain: NonNullable<WorkerDeps['startClaude']> = (args, startOptions) => {
+      plainArgs.push(args);
+      return plain.startClaude(args, startOptions);
+    };
+    expect(await runWorker(plain.context, TASK, { ...plain.fast, startClaude: startPlain })).toBe(
+      0,
+    );
+    const { context, fast, started } = await onKimi('go');
+    expect(await runWorker(context, TASK, fast)).toBe(0);
+    const [run] = started;
+    expect(argvShape(run?.args, context.dirs.run)).toEqual(
+      argvShape(plainArgs[0], plain.context.dirs.run),
+    );
+    expect(run?.env).toMatchObject({
+      ANTHROPIC_BASE_URL: KIMI_URL,
+      ANTHROPIC_AUTH_TOKEN: KEY,
+      ANTHROPIC_API_KEY: '',
+      ANTHROPIC_DEFAULT_OPUS_MODEL: 'kimi-k3[1m]',
+      CLAUDE_CODE_DISABLE_STRUCTURED_OUTPUTS: '1',
+      CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS: '0',
+    });
+    expect(run?.env).not.toHaveProperty('ANTHROPIC_MODEL');
+    expect(run?.env).not.toHaveProperty('CLAUDE_CODE_OAUTH_TOKEN');
+    const argv = JSON.stringify(run?.args);
+    expect(argv).not.toContain(KEY);
+    expect(argv).not.toContain('moonshot');
+  });
+
+  it('[cli-206] puts the model the stream reports in the context reading of the card', async () => {
+    const { stub, context, fast } = await onKimi('#usage go');
+    expect(await runWorker(context, TASK, fast)).toBe(0);
+    expect((await contexts(stub, 0)).at(-1)).toMatchObject({ used: 50_000, model: 'kimi-k3[1m]' });
+  });
+
+  it('[cli-207] records no usage window from a rate limit event of the run', async () => {
+    const { context, fast } = await onKimi('#usage go');
+    expect(await runWorker(context, TASK, fast)).toBe(0);
+    expect(existsSync(path.join(context.dirs.state, 'usage.json'))).toBe(false);
+  });
+
+  it('[cli-208] a refused key fails the task naming the profile and its endpoint, never the Claude login', async () => {
+    const { stub, context, fast } = await onKimi('#unauthorized');
+    expect(await runWorker(context, TASK, fast)).toBe(1);
+    const note = await plain(stub, String(stub.bodies('fail')[0]?.body));
+    expect(note).toContain(
+      `The key of endpoint profile kimi (${KIMI_URL}) was refused on test-machine. Run \`rumo engines profile add kimi --replace\` on test-machine with a valid key, then Retry.`,
+    );
+    expect(note).not.toContain('claude auth login');
+    expect(note).not.toContain(KEY);
+  });
+
+  it('[cli-209] refuses to start a profile with an empty key before anything is spawned or written', async () => {
+    const { stub, context, fast, started, entries } = await onKimi('go');
+    const engine = createClaudeEngine(engineHost(context, fast.startClaude), { ...KIMI, key: '' });
+    expect(await runWorker(context, TASK, { ...fast, engine })).toBe(1);
+    expect(started).toEqual([]);
+    expect(entries()).toEqual([]);
+    expect(existsSync(path.join(context.dirs.run, `${TASK}.agents`))).toBe(false);
+    const note = await plain(stub, String(stub.bodies('fail')[0]?.body));
+    expect(note).toContain(
+      `refusing to start: ANTHROPIC_BASE_URL without ANTHROPIC_AUTH_TOKEN would send the Claude login to ${KIMI_URL}`,
+    );
+  });
+
+  it('[cli-210] writes the automatic title through the worker environment, never the profile endpoint', async () => {
+    const set = await onKimi('hello', { title: defaultTitle('hello') });
+    await set.stub.setTitleRules(
+      1,
+      JSON.stringify({ version: 1, rules: [{ pattern: '.', title: 'name it' }] }),
+    );
+    const asked: { file: string; options: object }[] = [];
+    const rt = {
+      ...set.context.rt,
+      exec: (
+        file: string,
+        args: readonly string[],
+        options: Parameters<typeof execFileText>[2],
+      ) => {
+        if (file !== 'claude') return execFileText(file, args, options);
+        asked.push({ file, options });
+        return Promise.resolve({ code: 1, stdout: '' });
+      },
+    };
+    expect(await runWorker({ ...set.context, rt }, TASK, set.fast)).toBe(0);
+    expect(asked).toHaveLength(1);
+    expect(asked[0]?.options).not.toHaveProperty('env');
+    expect(JSON.stringify(asked)).not.toContain('ANTHROPIC');
+    expect(set.started[0]?.env.ANTHROPIC_BASE_URL).toBe(KIMI_URL);
+  });
+
+  it('[cli-211] a run on Claude with no profile gets its input environment plus the wait ceiling and nothing else', async () => {
+    const set = await setup('go', {
+      env: { ANTHROPIC_BASE_URL: 'https://gateway.invalid', ANTHROPIC_AUTH_TOKEN: 'made-up-token' },
+    });
+    const started: Record<string, string | undefined>[] = [];
+    let input: EngineRunInput['env'] = {};
+    const startClaude: NonNullable<WorkerDeps['startClaude']> = (args, startOptions) => {
+      started.push(startOptions.env);
+      return set.startClaude(args, startOptions);
+    };
+    const real = createClaudeEngine(engineHost(set.context, startClaude));
+    const engine: Engine = {
+      ...real,
+      prepare: (run) => {
+        input = run.env;
+        return real.prepare(run);
+      },
+    };
+    expect(await runWorker(set.context, TASK, { ...set.fast, startClaude, engine })).toBe(0);
+    expect(started[0]).toEqual({ ...input, CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS: '0' });
+    expect(input.ANTHROPIC_BASE_URL).toBe('https://gateway.invalid');
   });
 });

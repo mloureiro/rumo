@@ -15,6 +15,7 @@ import { bindings, seal } from '@rumo/sealing';
 import { describe, expect, it } from 'vitest';
 
 import { runCli } from '../src/commands/program.js';
+import { saveEndpointProfile } from '../src/worker/engines/claude/profiles.js';
 import { DEFAULT_PROJECT, type ApiStub } from './support/api-stub.js';
 import { tmpDir, tmpFile } from './support/files.js';
 import { useRig } from './support/harness.js';
@@ -226,6 +227,28 @@ describe('rumo attach', () => {
 
     const inRun = await rig({ env: { RUMO_TASK: 'taskAAAA' } });
     expect(await inRun.cli.run('attach', 'taskAAAA')).toBe(2);
+  });
+
+  it('[cli-218] refuses a task on an endpoint profile, saying the session stays on that endpoint, and opens nothing', async () => {
+    const { stub, cli } = await attachable();
+    saveEndpointProfile(
+      cli.test.path('config'),
+      {
+        name: 'kimi',
+        baseUrl: 'https://api.moonshot.ai/anthropic',
+        key: 'sk-made-up-key-0123456789',
+        models: { fable: 'm', opus: 'm', sonnet: 'm', haiku: 'm', subagent: 'm' },
+        structuredOutputs: false,
+      },
+      false,
+    );
+    stub.patch('taskAAAA', { engine: 'claude:kimi' });
+    expect(await cli.run('--dry-run', 'attach', 'taskAAAA')).toBe(2);
+    expect(cli.stderr()).toContain(
+      'This task runs on endpoint profile kimi; attaching opens Claude Code at Anthropic, which would resume the session on another endpoint. Answer the task on the board to resume it there.',
+    );
+    expect(cli.stdout()).toBe('');
+    expect(cli.test.spawnCalls).toHaveLength(0);
   });
 });
 

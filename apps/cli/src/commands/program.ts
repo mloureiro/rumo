@@ -6,6 +6,7 @@ import { buildContext, type Context, type GlobalOptions } from './context.js';
 import { dropDefaultDirectory } from '../update/drop-default-directory.js';
 import { showUpdateHint } from '../update/hint.js';
 import { registerAgents } from './agents/index.js';
+import { registerEngines } from './engines/index.js';
 import { registerConfig } from './config/index.js';
 import { registerDirs } from './dirs/index.js';
 import { registerFeeds } from './feeds/index.js';
@@ -67,6 +68,7 @@ export function buildProgram(rt: Runtime): Command {
   registerProjects(program, withContext);
   registerConfig(program, withContext);
   registerAgents(program, withContext);
+  registerEngines(program, withContext);
   registerFeeds(program, withContext);
   registerPlugins(program, withContext);
   registerSelfUpdate(program, withContext);

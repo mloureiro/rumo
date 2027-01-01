@@ -32,6 +32,16 @@ import {
 import { MAX_PARK_MS, MIN_PARK_MS, PARK_GRACE_MS, parkPlan } from '../src/worker/park.js';
 import { planRun } from '../src/worker/plan.js';
 import { CONTINUE_PROMPT } from '../src/worker/prompt.js';
+import {
+  SET_NAMES,
+  STRIPPED_NAMES,
+  endpointEnvironment,
+} from '../src/worker/engines/claude/profile-environment.js';
+import {
+  endpointProfilesFile,
+  saveEndpointProfile,
+  type EndpointProfile,
+} from '../src/worker/engines/claude/profiles.js';
 import { claimableEngines, localEngines, selectEngine } from '../src/worker/engines/registry.js';
 import { fileUsageStore, sameReading } from '../src/worker/rate-limit.js';
 import { boardRules, SUGGESTED_REPLY_CLOSE, SUGGESTED_REPLY_OPEN } from '../src/worker/rules.js';
@@ -227,10 +237,83 @@ describe('the Claude engine translator', () => {
   });
 });
 
+const KIMI: EndpointProfile = {
+  name: 'kimi',
+  baseUrl: 'https://api.moonshot.ai/anthropic',
+  key: 'sk-made-up-key-0123456789',
+  models: {
+    fable: 'kimi-k3[1m]',
+    opus: 'kimi-k3[1m]',
+    sonnet: 'kimi-k3',
+    haiku: 'kimi-k3-mini',
+    subagent: 'kimi-k3',
+  },
+  structuredOutputs: false,
+};
+
+describe('the environment of an endpoint profile run', () => {
+  const inherited = {
+    PATH: '/usr/bin',
+    HOME: '/srv/ana',
+    RUMO_TASK: 'taskAAAA',
+    ANTHROPIC_MODEL: 'made-up',
+    ANTHROPIC_CUSTOM_HEADERS: 'x-made-up: 1',
+    ANTHROPIC_API_KEY: 'made-up-anthropic-key',
+    ANTHROPIC_BASE_URL: 'https://gateway.invalid',
+    CLAUDE_CODE_OAUTH_TOKEN: 'made-up-oauth',
+    CLAUDE_CODE_USE_BEDROCK: '1',
+    CLAUDE_CODE_EFFORT_LEVEL: 'max',
+    CLAUDE_CODE_SUBAGENT_MODEL: 'made-up',
+    CLAUDE_CODE_MAX_CONTEXT_TOKENS: '1',
+    CLAUDE_CODE_AUTO_COMPACT_WINDOW: '1',
+    CLAUDE_CODE_USE_VERTEX: '1',
+    CLAUDE_CODE_USE_FOUNDRY: '1',
+  };
+  const expected = {
+    PATH: '/usr/bin',
+    HOME: '/srv/ana',
+    RUMO_TASK: 'taskAAAA',
+    ANTHROPIC_BASE_URL: 'https://api.moonshot.ai/anthropic',
+    ANTHROPIC_AUTH_TOKEN: 'sk-made-up-key-0123456789',
+    ANTHROPIC_API_KEY: '',
+    ANTHROPIC_DEFAULT_FABLE_MODEL: 'kimi-k3[1m]',
+    ANTHROPIC_DEFAULT_OPUS_MODEL: 'kimi-k3[1m]',
+    ANTHROPIC_DEFAULT_SONNET_MODEL: 'kimi-k3',
+    ANTHROPIC_DEFAULT_HAIKU_MODEL: 'kimi-k3-mini',
+    CLAUDE_CODE_SUBAGENT_MODEL: 'kimi-k3',
+    DISABLE_TELEMETRY: '1',
+    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
+    CLAUDE_CODE_ATTRIBUTION_HEADER: '0',
+  };
+
+  it('[cli-203] is the neutral environment without every inherited endpoint and login variable, plus exactly the profile set', () => {
+    expect(endpointEnvironment(inherited, KIMI)).toEqual({
+      ...expected,
+      CLAUDE_CODE_DISABLE_STRUCTURED_OUTPUTS: '1',
+    });
+    expect(endpointEnvironment(inherited, { ...KIMI, structuredOutputs: true })).toEqual(expected);
+    expect(Object.keys(expected)).toEqual(
+      expect.arrayContaining([...SET_NAMES, 'PATH', 'HOME', 'RUMO_TASK']),
+    );
+    for (const name of STRIPPED_NAMES) {
+      if (!SET_NAMES.includes(name as (typeof SET_NAMES)[number])) {
+        expect(endpointEnvironment(inherited, KIMI)).not.toHaveProperty(name);
+      }
+    }
+  });
+
+  it('[cli-204] refuses a base URL without a key beside it and never puts the key in the refusal', () => {
+    expect(() => endpointEnvironment(inherited, { ...KIMI, key: '' })).toThrow(
+      'refusing to start: ANTHROPIC_BASE_URL without ANTHROPIC_AUTH_TOKEN would send the Claude login to https://api.moonshot.ai/anthropic',
+    );
+    expect(() => endpointEnvironment({}, { ...KIMI, key: '' })).toThrow(/refusing to start/);
+  });
+});
+
 describe('the engine registry', () => {
   const host = {
     rt: { env: {}, homedir: '/srv/ana', exec: execFileText },
-    configDir: '/tmp/config',
+    configDir: tmpDir(),
     stateDir: '/tmp/state',
   };
 
@@ -280,6 +363,52 @@ describe('the engine registry', () => {
         { id: 'other', version: null, supported: false },
       ]),
     ).toEqual(['claude', 'codex']);
+  });
+
+  it('[cli-213] lists each stored profile after the families with the Claude version and its alias models, and runs nothing', () => {
+    const configDir = tmpDir();
+    saveEndpointProfile(configDir, KIMI, false);
+    const spawned: string[] = [];
+    const listed = localEngines(
+      {
+        ...host,
+        configDir,
+        rt: {
+          ...host.rt,
+          exec: async (file: string) => {
+            spawned.push(file);
+            return { code: 0, stdout: '' };
+          },
+        },
+      },
+      () => undefined,
+    );
+    expect(listed).toEqual([
+      { id: 'claude', version: null, supported: true },
+      {
+        id: 'claude:kimi',
+        version: null,
+        supported: true,
+        models: [
+          { id: 'fable', name: 'kimi-k3[1m]', efforts: ['low', 'medium', 'high', 'xhigh', 'max'] },
+          { id: 'opus', name: 'kimi-k3[1m]', efforts: ['low', 'medium', 'high', 'xhigh', 'max'] },
+          { id: 'sonnet', name: 'kimi-k3', efforts: ['low', 'medium', 'high', 'xhigh', 'max'] },
+          { id: 'haiku', name: 'kimi-k3-mini', efforts: ['low', 'medium', 'high', 'xhigh', 'max'] },
+        ],
+      },
+    ]);
+    expect(spawned).toEqual([]);
+    expect(claimableEngines(listed)).toEqual(['claude', 'claude:kimi']);
+  });
+
+  it('[cli-214] an unreadable profile store lists no profile and warns once with its problem', () => {
+    const configDir = tmpDir();
+    writeFileSync(endpointProfilesFile(configDir), '{}', { mode: 0o600 });
+    const warnings: string[] = [];
+    const listed = localEngines({ ...host, configDir }, (line) => warnings.push(line));
+    expect(listed).toEqual([{ id: 'claude', version: null, supported: true }]);
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toMatch(/^endpoint profiles: .*endpoint-profiles\.json is not a version 1/);
   });
 
   it.each([
