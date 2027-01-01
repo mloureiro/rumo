@@ -47,6 +47,7 @@ export interface TranscriptSink {
 
 export interface Transcript {
   add(drafts: readonly Draft[]): void;
+  setSession(id: string): void;
   setContext(reading: ContextReading): void;
   flush(): Promise<void>;
   readonly stored: () => number;
@@ -61,6 +62,7 @@ export function createTranscript(sink: TranscriptSink): Transcript {
   let context: ContextReading | null = null;
   let contextSent: string | null = null;
   let flushing: Promise<void> = Promise.resolve();
+  let sessionId = sink.sessionId;
 
   const accept = (draft: Draft): boolean => {
     const data = JSON.stringify(draft.data);
@@ -148,7 +150,7 @@ export function createTranscript(sink: TranscriptSink): Transcript {
         id: sink.taskId,
         runId: sink.runId,
         startedAt: sink.startedAt,
-        sessionId: sink.sessionId,
+        sessionId,
         resumed: sink.resumed,
         events,
       });
@@ -159,6 +161,9 @@ export function createTranscript(sink: TranscriptSink): Transcript {
   return {
     add(drafts) {
       for (const draft of drafts) accept(draft);
+    },
+    setSession(id) {
+      sessionId = id;
     },
     setContext(reading) {
       context = reading;

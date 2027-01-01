@@ -78,6 +78,7 @@ async function keys(): Promise<Keys> {
 
 interface Posted {
   runId: string;
+  sessionId: string | null;
   events: { seq: number; kind: string; data: string; output?: string }[];
 }
 
@@ -316,6 +317,12 @@ describe('the engine registry', () => {
     configDir: tmpDir(),
     stateDir: '/tmp/state',
   };
+  const UNPROBED_CODEX = {
+    id: 'codex',
+    version: null,
+    supported: false,
+    problem: 'not probed yet: restart the worker',
+  };
 
   it.each([
     ['null', null],
@@ -339,10 +346,11 @@ describe('the engine registry', () => {
     expect(await probeClaude(missing)).toEqual({ installed: false, version: null });
   });
 
-  it('[cli-158] reports the engines of this machine without running any program and claims Claude Code always', () => {
+  it('[cli-158] reports the engines of this machine without running any program, keeps an engine that was never probed out of the claim list and claims Claude Code always', () => {
     const spawned: string[] = [];
     const watched = {
       ...host,
+      stateDir: tmpDir(),
       rt: {
         ...host.rt,
         exec: async (file: string) => {
@@ -352,7 +360,15 @@ describe('the engine registry', () => {
       },
     };
     const listed = localEngines(watched);
-    expect(listed).toEqual([{ id: 'claude', version: null, supported: true }]);
+    expect(listed).toEqual([
+      { id: 'claude', version: null, supported: true },
+      {
+        id: 'codex',
+        version: null,
+        supported: false,
+        problem: 'not probed yet: restart the worker',
+      },
+    ]);
     expect(spawned).toEqual([]);
     expect(claimableEngines(listed)).toEqual(['claude']);
     expect(claimableEngines([])).toEqual(['claude']);
@@ -385,6 +401,7 @@ describe('the engine registry', () => {
     );
     expect(listed).toEqual([
       { id: 'claude', version: null, supported: true },
+      UNPROBED_CODEX,
       {
         id: 'claude:kimi',
         version: null,
@@ -406,14 +423,14 @@ describe('the engine registry', () => {
     writeFileSync(endpointProfilesFile(configDir), '{}', { mode: 0o600 });
     const warnings: string[] = [];
     const listed = localEngines({ ...host, configDir }, (line) => warnings.push(line));
-    expect(listed).toEqual([{ id: 'claude', version: null, supported: true }]);
+    expect(listed).toEqual([{ id: 'claude', version: null, supported: true }, UNPROBED_CODEX]);
     expect(warnings).toHaveLength(1);
     expect(warnings[0]).toMatch(/^endpoint profiles: .*endpoint-profiles\.json is not a version 1/);
   });
 
   it.each([
     ['an endpoint profile', 'claude:kimi', /kimi/],
-    ['an unknown engine', 'codex', /codex/],
+    ['an unknown engine', 'gemini', /gemini/],
     ['a value outside the grammar', 'Bad', /not valid/],
   ])('[cli-156] refuses %s', (_, value, message) => {
     expect(() => selectEngine(value, host)).toThrow(message);
@@ -445,6 +462,17 @@ describe('the transcript uploader', () => {
         batch?.events[0]?.data ?? '',
       ),
     ).toBe('{"text":"one"}');
+  });
+
+  it('[cli-186] posts the session id the engine reported after the first batch with the batches that follow', async () => {
+    const { value, posted } = await sink({ sessionId: null });
+    const transcript = createTranscript(value);
+    transcript.add([text('before')]);
+    await transcript.flush();
+    transcript.setSession(SESSION);
+    transcript.add([text('after')]);
+    await transcript.flush();
+    expect(posted.map((batch) => batch.sessionId)).toEqual([null, SESSION]);
   });
 
   it('[cli-077] keeps what the board did not take for the next upload', async () => {

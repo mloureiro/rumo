@@ -193,3 +193,70 @@ describe('rumo doctor', () => {
     expect(parseExecStart('[Service]\n')).toBeUndefined();
   });
 });
+
+describe('rumo doctor on the engines', () => {
+  const MISSING = new Error('spawn ENOENT');
+
+  async function engines(codex: { code: number; stdout: string } | Error) {
+    const { cli } = await rig({
+      exec: (file) =>
+        codex instanceof Error || file !== 'codex'
+          ? Promise.reject(codex instanceof Error ? codex : new Error('no'))
+          : Promise.resolve(codex),
+    });
+    cli.reset();
+    await cli.run('doctor', '--json');
+    return doctorReport
+      .parse(JSON.parse(cli.stdout()))
+      .filter((entry) => entry.name === 'worker' && /^Codex/.test(entry.message));
+  }
+
+  it.each([
+    [
+      'a supported version',
+      { code: 0, stdout: 'codex-cli 0.180.0' },
+      'ok',
+      'Codex 0.180.0',
+      undefined,
+    ],
+    [
+      'a newer minor than the tested one',
+      { code: 0, stdout: 'codex-cli 0.183.0' },
+      'warn',
+      'Codex 0.183.0 is newer than 0.180, the version this CLI was tested with; the app-server protocol is experimental',
+      'report a failing task; `codex --version` names the version',
+    ],
+    [
+      'a version below the minimum',
+      { code: 0, stdout: 'codex-cli 0.170.0' },
+      'fail',
+      'Codex 0.170.0 is older than 0.180.0, the oldest this CLI supports',
+      'run `codex update`',
+    ],
+    [
+      'a version it cannot read',
+      { code: 0, stdout: 'codex' },
+      'warn',
+      'Codex is installed but its version could not be read, so the range this CLI supports is not checked',
+      'run `codex --version`',
+    ],
+    ['no program', MISSING, 'ok', 'Codex is not installed (optional)', undefined],
+  ])('[cli-191] reports Codex with %s', async (_, codex, level, message, hint) => {
+    const [found] = await engines(codex);
+    expect(found).toMatchObject({ level, message });
+    expect(found?.hint).toBe(hint);
+  });
+
+  it('[cli-191] never runs claude, so init and doctor leave no start in a Claude stub', async () => {
+    const programs: string[] = [];
+    const { cli } = await rig({
+      exec: (file) => {
+        programs.push(file);
+        return Promise.reject(new Error('no'));
+      },
+    });
+    await cli.run('doctor', '--json');
+    expect(programs).toContain('codex');
+    expect(programs).not.toContain('claude');
+  });
+});

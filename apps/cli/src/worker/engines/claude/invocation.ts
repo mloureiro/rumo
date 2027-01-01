@@ -32,6 +32,21 @@ export function expandRule(rule: string, home: string): string {
   return rule.startsWith('Bash(') ? rule.replaceAll('~/', `${home}/`) : rule;
 }
 
+export function agentRules(
+  agent: { readonly name: string; readonly definition: AgentDefinition },
+  home: string,
+): { allowed: string[]; denied: string[] } {
+  const allowed = (agent.definition.allowedTools ?? []).map((rule) => expandRule(rule, home));
+  const denied = (agent.definition.disallowedTools ?? []).map((rule) => expandRule(rule, home));
+  const optionLike = [...allowed, ...denied].find((rule) => rule.startsWith('-'));
+  if (optionLike !== undefined) {
+    throw new CliError(
+      `a tool rule of agent ${agent.name} starts with "-" and would be read as an option: ${optionLike.slice(0, 40)}`,
+    );
+  }
+  return { allowed, denied };
+}
+
 function sessionArguments(run: Resumable): string[] {
   if (run.kind === 'resume') return ['--resume', run.sessionId];
   if (run.sessionId === null) throw new CliError('Claude Code needs a session id to start a run');
@@ -68,16 +83,7 @@ export function claudeArguments(input: InvocationInput): Invocation {
     args.push('--permission-mode', USER_PERMISSION_MODE);
     return { args };
   }
-  const allowed = (agent.definition.allowedTools ?? []).map((rule) => expandRule(rule, input.home));
-  const denied = (agent.definition.disallowedTools ?? []).map((rule) =>
-    expandRule(rule, input.home),
-  );
-  const optionLike = [...allowed, ...denied].find((rule) => rule.startsWith('-'));
-  if (optionLike !== undefined) {
-    throw new CliError(
-      `a tool rule of agent ${agent.name} starts with "-" and would be read as an option: ${optionLike.slice(0, 40)}`,
-    );
-  }
+  const { allowed, denied } = agentRules(agent, input.home);
   if (input.agentsPath === undefined)
     throw new CliError('an agent run needs a file for its definition');
   args.push(

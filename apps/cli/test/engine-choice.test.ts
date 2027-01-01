@@ -22,7 +22,12 @@ vi.mock('../src/worker/engines/registry.js', async (importOriginal) => {
     localEngines: (
       host: Parameters<typeof actual.localEngines>[0],
       warn?: Parameters<typeof actual.localEngines>[1],
-    ) => [...actual.localEngines(host, warn), ...reported.extra],
+    ) => [
+      ...actual
+        .localEngines(host, warn)
+        .filter((entry) => !reported.extra.some((extra) => extra.id === entry.id)),
+      ...reported.extra,
+    ],
   };
 });
 
@@ -111,7 +116,7 @@ describe('endpoint profiles on a tick', () => {
         sent?.catalog as string,
       ),
     ) as { engines: CatalogEngine[] };
-    expect(catalog.engines.map((engine) => engine.id)).toEqual(['claude', 'claude:kimi']);
+    expect(catalog.engines.map((engine) => engine.id)).toEqual(['claude', 'codex', 'claude:kimi']);
   });
 
   it('[cli-215] a store that cannot be read is a warning in the tick log and the task waits', async () => {

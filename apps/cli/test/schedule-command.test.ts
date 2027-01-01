@@ -13,6 +13,19 @@ const HOUR_MS = 3_600_000;
 
 const WITHOUT_ENGINES = FEATURES.filter((feature) => feature !== 'engines');
 
+const CODEX_AGENTS = [
+  'machine: test-machine',
+  'agents:',
+  '  coder:',
+  '    description: writes code',
+  '    tools: [Bash, Edit]',
+  '    engine: codex',
+  '  plain:',
+  '    description: reads code',
+  '    tools: [Bash]',
+  '',
+].join('\n');
+
 async function placed(config?: string, features?: readonly string[]) {
   const work = tmpDir();
   const made = await rig({
@@ -138,6 +151,37 @@ describe('rumo schedule', () => {
     expect(stub.bodies('add-schedule')[1]).not.toHaveProperty('engine');
     expect(await cli.run('schedule', '--engine', 'Not An Engine', 'prompt')).toBe(2);
     expect(cli.stderr()).toContain('is not an engine name');
+  });
+
+  it.each([
+    {
+      name: 'the agent key when --engine is not given',
+      flags: ['--agent', 'coder'],
+      engine: 'codex',
+    },
+    {
+      name: 'the --engine given over the agent key',
+      flags: ['--agent', 'coder', '--engine', 'claude'],
+      engine: 'claude',
+    },
+    {
+      name: 'no engine for an agent without a key',
+      flags: ['--agent', 'plain'],
+      engine: undefined,
+    },
+    { name: 'no engine without an agent', flags: [], engine: undefined },
+  ])('[cli-180] a schedule sends $name', async ({ flags, engine }) => {
+    const { stub, cli } = await placed(CODEX_AGENTS);
+    expect(await cli.run('schedule', ...flags, '--every', '2h', 'repeating')).toBe(0);
+    expect(await cli.run('schedule', ...flags, 'one-off')).toBe(0);
+    expect(stub.bodies('add-schedule')[0]?.engine).toBe(engine);
+    expect(stub.bodies('add-task')[0]?.engine).toBe(engine);
+  });
+
+  it('[cli-180] a schedule for a Codex agent on a server without engines sends no engine and still succeeds', async () => {
+    const { stub, cli } = await placed(CODEX_AGENTS, WITHOUT_ENGINES);
+    expect(await cli.run('schedule', '--agent', 'coder', '--every', '2h', 'repeating')).toBe(0);
+    expect(stub.bodies('add-schedule')[0]).not.toHaveProperty('engine');
   });
 
   it('[cli-167] schedule --engine fails with the missing-feature message and sends nothing on a server without engines', async () => {

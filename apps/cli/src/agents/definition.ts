@@ -1,4 +1,4 @@
-import { agentName, modelName } from '@rumo/contract';
+import { agentName, engineName, modelName } from '@rumo/contract';
 
 import { isRecord, isStringList, nearest } from '../domain/values.js';
 
@@ -10,6 +10,7 @@ export const AGENT_KEYS = [
   'disallowedTools',
   'mcpServers',
   'env',
+  'engine',
   'model',
   'version',
   'source',
@@ -25,6 +26,7 @@ export interface AgentDefinition {
   readonly disallowedTools?: readonly string[];
   readonly mcpServers?: readonly string[];
   readonly env?: readonly string[];
+  readonly engine?: string;
   readonly model?: string;
   readonly version?: string;
   readonly source?: string;
@@ -60,13 +62,19 @@ export function agentProblem(name: string, entry: unknown): string | null {
       near === undefined ? `; it takes ${AGENT_KEYS.join(', ')}` : `; did you mean "${near}"?`
     }`;
   }
-  const { description, prompt, model, tools, env, mcpServers } = entry;
+  const { description, prompt, model, engine, tools, env, mcpServers } = entry;
   if (typeof description !== 'string' || description.trim() === '') {
     return `${where}.description must be a non-empty string`;
   }
   if (prompt !== undefined && typeof prompt !== 'string') return `${where}.prompt must be a string`;
   if (model !== undefined && (typeof model !== 'string' || !modelName.safeParse(model).success)) {
     return `${where}.model must be a model name`;
+  }
+  if (
+    engine !== undefined &&
+    (typeof engine !== 'string' || !engineName.safeParse(engine).success)
+  ) {
+    return `${where}.engine must be an engine name: claude, codex or claude:<profile>`;
   }
   for (const key of ['version', 'source'] as const) {
     if (entry[key] !== undefined && !oneLine(entry[key]))
