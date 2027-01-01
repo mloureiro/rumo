@@ -2633,6 +2633,49 @@ describe('a run on Codex', () => {
     );
   });
 
+  it('[cli-185] a Codex the worker probed as older than the supported range fails the task with its version and the update, and starts nothing', async () => {
+    const { stub, context, deps, requests } = await onCodex({
+      answers: handshake,
+      then: { 'turn/start': finishes },
+    });
+    mkdirSync(context.dirs.state, { recursive: true });
+    writeFileSync(
+      probesFile(context.dirs.state),
+      JSON.stringify([
+        {
+          id: 'codex',
+          version: '0.170.0',
+          supported: false,
+          problem: '0.170.0 is older than 0.180.0, the oldest this CLI supports',
+        },
+      ]),
+    );
+    expect(await runWorker(context, TASK, deps)).toBe(1);
+    expect(requests()).toEqual([]);
+    expect(await plain(stub, String(stub.bodies('fail')[0]?.body))).toBe(
+      'The worker could not start: Codex on test-machine: 0.170.0 is older than 0.180.0, the oldest this CLI supports. Run `codex update` and restart the worker, then Retry.',
+    );
+  });
+
+  it.each([
+    ['no probe recorded yet', null],
+    [
+      'a probe that could not read the version',
+      { id: 'codex', version: null, supported: false, problem: 'its version could not be read' },
+    ],
+  ])('[cli-185] a Codex task starts on Codex with %s', async (_, entry) => {
+    const { context, deps, requests } = await onCodex({
+      answers: handshake,
+      then: { 'turn/start': finishes },
+    });
+    if (entry !== null) {
+      mkdirSync(context.dirs.state, { recursive: true });
+      writeFileSync(probesFile(context.dirs.state), JSON.stringify([entry]));
+    }
+    expect(await runWorker(context, TASK, deps)).toBe(0);
+    expect(requests('turn/start')).toHaveLength(1);
+  });
+
   it('[cli-185] an engine on the task itself beats the engine of its agent', async () => {
     const { stub, context, fast, args } = await setup('hello', { agent: 'coder', config: CODER });
     stub.patch(TASK, { engine: 'claude' });
