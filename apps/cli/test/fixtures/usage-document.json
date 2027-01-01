@@ -1,4 +1,5 @@
 {
+  "engine": "claude",
   "fiveHourPercent": 97,
   "sevenDayPercent": 93,
   "held": 1,
@@ -18,5 +19,18 @@
   },
   "reached": ["fiveHour", "sevenDay"],
   "heldTasks": ["t1"],
-  "openTasks": ["t2"]
+  "openTasks": ["t2"],
+  "engines": {
+    "codex": {
+      "windows": {
+        "fiveHour": {
+          "percent": 85,
+          "resetsAt": "2026-11-25T15:00:00.000Z",
+          "seenAt": "2026-11-25T12:00:00.000Z"
+        }
+      },
+      "reached": ["fiveHour"],
+      "heldTasks": ["t3"]
+    }
+  }
 }

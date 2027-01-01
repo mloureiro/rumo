@@ -1,5 +1,6 @@
 import {
   NO_DIRECTORY_IN_PROJECT,
+  DEFAULT_ENGINE,
   PRIORITIES,
   effectiveEngine,
   addNoteRoute,
@@ -263,36 +264,41 @@ export async function runTick(env: TickEnv): Promise<TickResult> {
     else if (task.wire.notBefore !== null) delayed.push(new Date(task.wire.notBefore));
   }
 
-  const usage = selectEngine(null, host).usage?.read() ?? {};
-  const reachedByEngine = new Map<string, ReachedWindow[]>();
-  const reachedFor = (task: OpenTask): ReachedWindow[] => {
-    const engine = effectiveEngine(task.wire.engine);
-    const known = reachedByEngine.get(engine);
+  const limits = config.usageLimits;
+  const usageByEngine = new Map<string, { stored: StoredUsage; reached: ReachedWindow[] }>();
+  const usageOf = (engine: string) => {
+    const known = usageByEngine.get(engine);
     if (known !== undefined) return known;
-    let reading: StoredUsage;
+    let stored: StoredUsage;
     try {
-      reading = selectEngine(engine, host).usage?.read() ?? {};
+      stored = selectEngine(engine, host).usage?.read() ?? {};
     } catch {
-      reading = {};
+      stored = {};
     }
-    const windows =
-      config.usageLimits === null
-        ? []
-        : reachedWindows({ limits: config.usageLimits, usage: reading, now: env.now() });
-    reachedByEngine.set(engine, windows);
-    return windows;
+    const reading = {
+      stored,
+      reached: limits === null ? [] : reachedWindows({ limits, usage: stored, now: env.now() }),
+    };
+    usageByEngine.set(engine, reading);
+    return reading;
   };
-  const reached =
-    config.usageLimits === null
-      ? []
-      : reachedWindows({ limits: config.usageLimits, usage, now: env.now() });
-  const lowest = config.usageLimits?.priority ?? 'urgent';
+  const claude = usageOf(DEFAULT_ENGINE);
+  const lowest = limits?.priority ?? 'urgent';
   const held = eligible.filter(
-    (task) => reachedFor(task).length > 0 && isBelowPriority(task.wire.priority, lowest),
+    (task) =>
+      usageOf(effectiveEngine(task.wire.engine)).reached.length > 0 &&
+      isBelowPriority(task.wire.priority, lowest),
   );
+  const heldBy = (engine: string) =>
+    held.filter((task) => effectiveEngine(task.wire.engine) === engine);
   const candidates = eligible.filter((task) => !held.includes(task));
-  if (held.length > 0)
-    log(`HOLD ${held.length} task(s) below ${lowest}: ${describeReached(reached)}`);
+  const heldEngines = [...new Set(held.map((task) => effectiveEngine(task.wire.engine)))];
+  for (const engine of heldEngines) {
+    const label = engine === DEFAULT_ENGINE ? undefined : selectEngine(engine, host).labels.name;
+    log(
+      `HOLD ${heldBy(engine).length} task(s) below ${lowest}: ${describeReached(usageOf(engine).reached, label)}`,
+    );
+  }
 
   const ownOf = (task: OpenTask) => ownLane(task.wire.requestedLane, config.lanes);
   const byId = new Map(candidates.map((task) => [task.id, task]));
@@ -422,7 +428,7 @@ export async function runTick(env: TickEnv): Promise<TickResult> {
     running: runs.map((run) => (paused.has(run.task) ? { ...run, pauseRequested: true } : run)),
     now: env.now(),
   });
-  const usageReset = held.length > 0 ? earliestReset(reached) : undefined;
+  const usageReset = earliestReset(heldEngines.flatMap((engine) => usageOf(engine).reached));
   const waiting = listed
     .filter((task) => task.wire.status === 'waiting' && task.wire.machine === s.machine)
     .flatMap((task) =>
@@ -451,10 +457,16 @@ export async function runTick(env: TickEnv): Promise<TickResult> {
     if (
       await sendUsage(s, {
         limits: config.usageLimits,
-        stored: usage,
-        reached,
-        held: held.map((task) => task.id),
+        stored: claude.stored,
+        reached: claude.reached,
+        held: heldBy(DEFAULT_ENGINE).map((task) => task.id),
         open: candidates.map((task) => task.id),
+        engines: Object.fromEntries(
+          engines
+            .map((entry) => entry.id)
+            .filter((id) => id !== DEFAULT_ENGINE && parseEngineValue(id).option === null)
+            .map((id) => [id, { ...usageOf(id), held: heldBy(id).map((task) => task.id) }]),
+        ),
       })
     ) {
       log(`USAGE sent ${held.length} held and ${candidates.length} open`);

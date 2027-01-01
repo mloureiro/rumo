@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 
-import { PRIORITIES, setUsageRoute, type Priority } from '@rumo/contract';
+import { DEFAULT_ENGINE, PRIORITIES, setUsageRoute, type Priority } from '@rumo/contract';
 import { bindings, blindIndex, seal } from '@rumo/sealing';
 
 import { isRecord } from '../domain/values.js';
@@ -80,11 +80,12 @@ export function isBelowPriority(priority: Priority, lowest: Priority): boolean {
   return PRIORITIES.indexOf(priority) > PRIORITIES.indexOf(lowest);
 }
 
-export function describeReached(reached: readonly ReachedWindow[]): string {
+export function describeReached(reached: readonly ReachedWindow[], engine?: string): string {
+  const prefix = engine === undefined ? '' : `${engine} `;
   return reached
     .map(
       ({ window, percent, threshold, resetsAt }) =>
-        `${WINDOW_LABELS[window]} usage ${percent}% (limit ${threshold}%, resets ${resetsAt.toISOString()})`,
+        `${prefix}${WINDOW_LABELS[window]} usage ${percent}% (limit ${threshold}%, resets ${resetsAt.toISOString()})`,
     )
     .join('; ');
 }
@@ -100,18 +101,27 @@ function ids(values: readonly string[]): string[] {
   return [...new Set(values)].sort().slice(0, MAX_USAGE_TASKS);
 }
 
+export interface EngineUsageStatus {
+  readonly stored: StoredUsage;
+  readonly reached: readonly ReachedWindow[];
+  readonly held: readonly string[];
+}
+
 export interface UsageStatus {
   readonly limits: UsageLimits | null;
   readonly stored: StoredUsage;
   readonly reached: readonly ReachedWindow[];
   readonly held: readonly string[];
   readonly open: readonly string[];
+  readonly engines?: Readonly<Record<string, EngineUsageStatus>>;
 }
 
-export function usageDocument(status: UsageStatus): string {
-  const windows: Record<string, { percent: number; resetsAt: string; seenAt: string }> = {};
+type WindowDocument = Record<string, { percent: number; resetsAt: string; seenAt: string }>;
+
+function windowsDocument(stored: StoredUsage): WindowDocument {
+  const windows: WindowDocument = {};
   for (const name of USAGE_WINDOWS) {
-    const reading = status.stored[name];
+    const reading = stored[name];
     if (reading === undefined) continue;
     windows[name] = {
       percent: Math.min(1000, Math.round(Math.round(reading.utilization * 100 * 1e6) / 1e6)),
@@ -119,9 +129,29 @@ export function usageDocument(status: UsageStatus): string {
       seenAt: reading.seenAt,
     };
   }
+  return windows;
+}
+
+function enginesDocument(engines: Readonly<Record<string, EngineUsageStatus>>) {
+  return Object.fromEntries(
+    Object.entries(engines).flatMap(([id, status]) => {
+      const windows = windowsDocument(status.stored);
+      const held = ids(status.held);
+      if (Object.keys(windows).length === 0 && held.length === 0) return [];
+      return [
+        [id, { windows, reached: status.reached.map(({ window }) => window), heldTasks: held }],
+      ];
+    }),
+  );
+}
+
+export function usageDocument(status: UsageStatus): string {
+  const windows = windowsDocument(status.stored);
+  const others = enginesDocument(status.engines ?? {});
   const held = ids(status.held);
   const open = ids(status.open);
   return JSON.stringify({
+    engine: DEFAULT_ENGINE,
     ...Object.fromEntries(
       USAGE_WINDOWS.flatMap((name) => {
         const reading = windows[name];
@@ -135,6 +165,7 @@ export function usageDocument(status: UsageStatus): string {
     reached: status.reached.map(({ window }) => window),
     heldTasks: held,
     openTasks: open,
+    ...(Object.keys(others).length === 0 ? {} : { engines: others }),
   });
 }
 

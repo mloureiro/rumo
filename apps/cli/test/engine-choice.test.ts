@@ -159,6 +159,71 @@ describe('endpoint profiles on a tick', () => {
     expect(cli.stdout()).toMatch(/HOLD 1 task\(s\) below high: 5-hour usage 90%/);
   });
 
+  describe('the usage gate of each engine', () => {
+    async function withWindow(file: string, rig2: Awaited<ReturnType<typeof rig>>) {
+      const { dirs } = buildContext(rig2.cli.test.rt, {});
+      mkdirSync(dirs.state, { recursive: true });
+      writeFileSync(
+        path.join(dirs.state, file),
+        JSON.stringify({
+          fiveHour: {
+            utilization: 0.97,
+            resetsAt: new Date(Date.now() + 60 * 60_000).toISOString(),
+            seenAt: new Date().toISOString(),
+          },
+        }),
+      );
+    }
+
+    async function usageSent(stub: ApiStub) {
+      const [sent] = stub.bodies('set-usage');
+      return JSON.parse(
+        await stub.open(
+          bindings.machineDocument('machine.usage', 'test-machine'),
+          sent?.usage as string,
+        ),
+      ) as Record<string, unknown>;
+    }
+
+    it('[cli-222] a reached Codex window holds a Codex task below the threshold, names Codex in the log and the document, and starts a Claude task', async () => {
+      reported.extra = [CODEX];
+      const made = await rig({ env: PROCESS, config: USAGE_LIMITS });
+      await withWindow('usage.codex.json', made);
+      await made.stub.addTask({ id: 'claudeLo', status: 'todo', priority: 'low' });
+      await made.stub.addTask({ id: 'codexLow', status: 'todo', priority: 'low', engine: 'codex' });
+      await made.stub.addTask({
+        id: 'codexTop',
+        status: 'todo',
+        priority: 'urgent',
+        engine: 'codex',
+      });
+      expect(await made.cli.run('internal', 'dispatch')).toBe(0);
+      expect(claimed(made.stub).sort()).toEqual(['claudeLo', 'codexTop']);
+      expect(made.cli.stdout()).toMatch(/HOLD 1 task\(s\) below high: Codex 5-hour usage 97%/);
+      const document = await usageSent(made.stub);
+      expect(document).toMatchObject({
+        engine: 'claude',
+        held: 0,
+        heldTasks: [],
+        engines: { codex: { reached: ['fiveHour'], heldTasks: ['codexLow'] } },
+      });
+    });
+
+    it('[cli-222] a reached Claude window holds a Claude task and not a Codex task, and a Codex with no readings holds nothing', async () => {
+      reported.extra = [CODEX];
+      const made = await rig({ env: PROCESS, config: USAGE_LIMITS });
+      await withWindow('usage.json', made);
+      await made.stub.addTask({ id: 'claudeLo', status: 'todo', priority: 'low' });
+      await made.stub.addTask({ id: 'codexLow', status: 'todo', priority: 'low', engine: 'codex' });
+      expect(await made.cli.run('internal', 'dispatch')).toBe(0);
+      expect(claimed(made.stub)).toEqual(['codexLow']);
+      expect(made.cli.stdout()).toMatch(/HOLD 1 task\(s\) below high: 5-hour usage 97%/);
+      const document = await usageSent(made.stub);
+      expect(document).toMatchObject({ engine: 'claude', heldTasks: ['claudeLo'] });
+      expect(document).not.toHaveProperty('engines');
+    });
+  });
+
   it('[cli-217] claims a task pinned here on a removed profile so its start can fail, and leaves one carrying only this machine name waiting like an unpinned one', async () => {
     reported.extra = [];
     const { stub, cli } = await rig({ env: PROCESS });

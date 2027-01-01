@@ -258,7 +258,7 @@ describe('usage windows', () => {
     expect(reachedWindows({ limits: { ...limits, fiveHour: 95 }, usage, now })).toEqual([]);
   });
 
-  it('[cli-068] the usage document keeps the shape the web client is tested against', () => {
+  describe('the usage document', () => {
     const now = new Date('2026-11-25T12:00:00.000Z');
     const seenAt = now.toISOString();
     const limits = { fiveHour: 80, sevenDay: 90, priority: 'high' } as const;
@@ -266,13 +266,40 @@ describe('usage windows', () => {
       fiveHour: { utilization: 0.97, resetsAt: '2026-11-25T14:00:00.000Z', seenAt },
       sevenDay: { utilization: 0.93, resetsAt: '2026-11-25T18:00:00.000Z', seenAt },
     };
-    const reached = reachedWindows({ limits, usage: stored, now });
-    const document = usageDocument({ limits, stored, reached, held: ['t1'], open: ['t2'] });
-    const golden = readFileSync(
-      path.join(import.meta.dirname, 'fixtures/usage-document.json'),
-      'utf8',
-    );
-    expect(document).toBe(JSON.stringify(JSON.parse(golden)));
+    const codex = {
+      stored: { fiveHour: { utilization: 0.85, resetsAt: '2026-11-25T15:00:00.000Z', seenAt } },
+      reached: reachedWindows({
+        limits,
+        usage: { fiveHour: { utilization: 0.85, resetsAt: '2026-11-25T15:00:00.000Z', seenAt } },
+        now,
+      }),
+      held: ['t3'],
+    };
+    const status = {
+      limits,
+      stored,
+      reached: reachedWindows({ limits, usage: stored, now }),
+      held: ['t1'],
+      open: ['t2'],
+    };
+    const golden = (): Record<string, unknown> =>
+      JSON.parse(
+        readFileSync(path.join(import.meta.dirname, 'fixtures/usage-document.json'), 'utf8'),
+      ) as Record<string, unknown>;
+
+    it('[cli-223] a machine with a Codex reading adds engines.codex with its own windows, reached list and held tasks to the shape the web client is tested against', () => {
+      expect(usageDocument({ ...status, engines: { codex } })).toBe(JSON.stringify(golden()));
+    });
+
+    it('[cli-223] a Claude-only machine keeps its top level and says engine claude, with no engines key', () => {
+      const claudeOnly = Object.fromEntries(
+        Object.entries(golden()).filter(([key]) => key !== 'engines'),
+      );
+      expect(usageDocument(status)).toBe(JSON.stringify(claudeOnly));
+      expect(
+        usageDocument({ ...status, engines: { codex: { stored: {}, reached: [], held: [] } } }),
+      ).toBe(JSON.stringify(claudeOnly));
+    });
   });
 });
 
