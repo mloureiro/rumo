@@ -211,7 +211,16 @@ export function startCodexRun(options: CodexRunOptions): EngineRun {
       settle();
     }
   };
-  rpc.onNotification(handleNotification);
+  rpc.onNotification((notification) => {
+    try {
+      handleNotification(notification);
+    } catch (error) {
+      onEvent({
+        kind: 'diagnostic',
+        line: `the app-server sent ${notification.method} in a shape this CLI cannot read: ${describe(error)}`,
+      });
+    }
+  });
   rpc.onRequest((request) => answerServerRequest(request, restricted));
 
   const begin = async (): Promise<void> => {

@@ -50,6 +50,7 @@ import {
   fileChange,
   itemCompleted,
   itemStarted,
+  message as codexMessage,
   turnCompleted,
   turnStarted,
 } from './support/codex-notifications.js';
@@ -2273,6 +2274,16 @@ describe('a run on Codex', () => {
     expect(output).toBe('declined');
     expect(existsSync(toolRulesFile(context.dirs.run, TASK))).toBe(false);
   }, 60_000);
+
+  it('[cli-181] a notification in a shape the CLI cannot read is logged and skipped, and the run goes on to its reply', async () => {
+    const { stub, context, deps } = await onCodex({
+      answers: handshake,
+      then: { 'turn/start': [codexMessage('item/started', {}), ...finishes] },
+    });
+    stub.patch(TASK, { autoDone: false });
+    expect(await runWorker(context, TASK, deps)).toBe(0);
+    expect(await agentReplies(stub)).toEqual(['all done']);
+  });
 
   it('[cli-181] a user task runs without a sandbox', async () => {
     const { context, deps, requests } = await onCodex({
